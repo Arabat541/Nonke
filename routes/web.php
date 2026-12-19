@@ -11,6 +11,7 @@ use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\PhoneModelController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SaleWorkflowController;
 use App\Http\Controllers\SettingController;
@@ -96,6 +97,8 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::get('/ventes/articles', [SaleController::class, 'lookup'])->name('ventes.lookup');
         Route::post('/ventes', [SaleController::class, 'store'])->name('ventes.store');
         Route::get('/ventes/{sale}', [SaleController::class, 'show'])->name('ventes.show');
+        Route::get('/ventes/{sale}/ticket', [ReceiptController::class, 'ticket'])->name('ventes.ticket');
+        Route::get('/ventes/{sale}/pdf', [ReceiptController::class, 'pdf'])->name('ventes.pdf');
         Route::post('/ventes/{sale}/validation', [SaleWorkflowController::class, 'review'])->name('ventes.review');
         Route::patch('/ventes/{sale}/remise', [SaleWorkflowController::class, 'discount'])->name('ventes.discount');
         Route::post('/ventes/{sale}/encaissement', [SaleWorkflowController::class, 'collect'])->name('ventes.collect');

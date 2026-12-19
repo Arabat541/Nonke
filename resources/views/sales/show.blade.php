@@ -92,6 +92,13 @@
 
     {{-- Actions selon le statut et les droits --}}
     <div class="mb-6 space-y-4">
+        @if ($sale->number && in_array($sale->status, [\App\Enums\SaleStatus::Payee, \App\Enums\SaleStatus::Annulee], true))
+            <div class="flex flex-col gap-3 sm:flex-row">
+                <a href="{{ route('ventes.ticket', $sale) }}" target="_blank" class="btn-primary">Ticket</a>
+                <a href="{{ route('ventes.pdf', $sale) }}" target="_blank" class="btn-secondary">PDF A5</a>
+            </div>
+        @endif
+
         @if ($canReview)
             <section class="rounded-field border border-slate-200 bg-white p-4">
                 <h2 class="mb-1 text-base font-semibold text-slate-900">Remise à valider</h2>

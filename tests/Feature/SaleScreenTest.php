@@ -63,7 +63,8 @@ class SaleScreenTest extends TestCase
 
         $sale = Sale::firstOrFail();
         $response->assertRedirect(route('ventes.show', $sale));
-        $this->get(route('ventes.show', $sale))->assertSee('Vente enregistrée')->assertSee($sale->number);
+        $this->get(route('ventes.show', $sale))->assertSee('Vente enregistrée')->assertSee($sale->number)
+            ->assertSee(route('ventes.ticket', $sale), false)->assertSee(route('ventes.pdf', $sale), false);
     }
 
     public function test_vente_hors_plafond_depuis_l_ecran(): void
