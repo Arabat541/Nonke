@@ -15,7 +15,7 @@
 
     <x-page-header :title="$sale->displayNumber()" :back="route('ventes.index')" :subtitle="$sale->customer?->name" />
 
-    @foreach (['sale', 'reason', 'discount', 'decision', 'note'] as $key)
+    @foreach (['sale', 'reason', 'discount', 'decision', 'note', 'amount'] as $key)
         @error($key)<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
     @endforeach
 

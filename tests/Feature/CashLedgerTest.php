@@ -144,6 +144,27 @@ class CashLedgerTest extends TestCase
         }
     }
 
+    public function test_annulation_refusee_si_le_tiroir_manque_affiche_le_message(): void
+    {
+        $sale = $this->paidSale();
+        // Les espèces ont quitté le tiroir (correction du patron) : le remboursement ne peut plus en sortir.
+        $this->cashIn($this->a, CashPlace::Tiroir, CashBucket::Especes, -150000);
+
+        $this->actAs($this->patron);
+        $this->from(route('ventes.show', $sale))
+            ->patch(route('ventes.cancel', $sale), ['reason' => 'Client revenu'])
+            ->assertRedirect(route('ventes.show', $sale))
+            ->assertSessionHasErrors('amount');
+
+        $message = "Il n'y a que ".fcfa(50000).' en espèces dans le tiroir.';
+        $this->from(route('ventes.show', $sale))->followingRedirects()
+            ->patch(route('ventes.cancel', $sale), ['reason' => 'Client revenu'])
+            ->assertOk()
+            ->assertSee($message);
+        $this->assertSame('payee', $sale->fresh()->status->value);
+        $this->assertSame(0, CashMovement::withoutGlobalScopes()->where('type', CashMovementType::Remboursement)->count());
+    }
+
     public function test_une_ligne_de_caisse_ne_se_modifie_ni_ne_se_supprime(): void
     {
         $this->paidSale();
