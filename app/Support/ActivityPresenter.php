@@ -16,6 +16,7 @@ class ActivityPresenter
         'reglages' => 'Réglages',
         'connexion' => 'Connexions',
         'contexte' => 'Boutique consultée',
+        'catalogue' => 'Catalogue',
     ];
 
     private const FIELDS = [
@@ -23,7 +24,7 @@ class ActivityPresenter
         'phone_1' => 'Numéro principal', 'phone_2' => 'Second numéro', 'email' => 'E-mail',
         'receipt_prefix' => 'Préfixe des reçus', 'thermal_printer' => 'Imprimante de tickets',
         'a5_printer' => 'Imprimante A5', 'logo_path' => 'Logo', 'is_active' => 'Actif',
-        'shop_id' => 'Boutique',
+        'shop_id' => 'Boutique', 'brand' => 'Marque', 'category' => 'Catégorie',
         'remise_plafond_pct' => 'Plafond de remise (%)', 'credit_acompte_min_pct' => 'Acompte minimum (%)',
         'credit_duree_max_mois' => 'Durée maximale du crédit (mois)', 'penalite_type' => 'Type de pénalité',
         'penalite_valeur' => 'Valeur de la pénalité', 'penalite_rythme' => 'Rythme de la pénalité',

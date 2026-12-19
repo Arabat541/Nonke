@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Controllers\AccessoryController;
 use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\PhoneModelController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShopContextController;
 use App\Http\Controllers\ShopController;
@@ -27,8 +30,22 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::put('/reglages', [SettingController::class, 'update'])->name('reglages.update');
     });
 
+    // Création d'un modèle ou d'un accessoire : le patron, ou depuis un arrivage (droit d'achat).
+    Route::post('/catalogue/modeles', [PhoneModelController::class, 'store'])->name('modeles.store');
+    Route::post('/catalogue/accessoires', [AccessoryController::class, 'store'])->name('accessoires.store');
+
     // Écrans réservés au patron.
     Route::middleware('role:patron')->group(function () {
+        Route::get('/catalogue', [CatalogController::class, 'index'])->name('catalogue.index');
+        Route::resource('catalogue/modeles', PhoneModelController::class)
+            ->names('modeles')->parameters(['modeles' => 'phoneModel'])->only(['create', 'edit', 'update']);
+        Route::patch('/catalogue/modeles/{phoneModel}/archiver', [PhoneModelController::class, 'archive'])->name('modeles.archive');
+        Route::patch('/catalogue/modeles/{phoneModel}/reactiver', [PhoneModelController::class, 'restore'])->name('modeles.restore');
+        Route::resource('catalogue/accessoires', AccessoryController::class)
+            ->names('accessoires')->parameters(['accessoires' => 'accessory'])->only(['create', 'edit', 'update']);
+        Route::patch('/catalogue/accessoires/{accessory}/archiver', [AccessoryController::class, 'archive'])->name('accessoires.archive');
+        Route::patch('/catalogue/accessoires/{accessory}/reactiver', [AccessoryController::class, 'restore'])->name('accessoires.restore');
+
         Route::resource('boutiques', ShopController::class)
             ->parameters(['boutiques' => 'shop'])
             ->except(['show', 'destroy']);
