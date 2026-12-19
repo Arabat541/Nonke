@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\AfterSaleStatus;
 use App\Enums\DeviceCondition;
 use App\Enums\DeviceOrigin;
 use App\Enums\DeviceStatus;
@@ -95,5 +96,13 @@ class Device extends Model
             ->latest('id')->value('sale_id');
 
         return $saleId ? Sale::find($saleId) : null;
+    }
+
+    /** SAV en cours (à décider ou en réparation) sur cet appareil. */
+    public function openAfterSale(): ?AfterSale
+    {
+        return AfterSale::withoutGlobalScope('shop')->where('device_id', $this->id)
+            ->whereIn('status', [AfterSaleStatus::Ouvert, AfterSaleStatus::EnReparation])
+            ->latest('id')->first();
     }
 }

@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Listeners\LogAuthEvents;
+use App\Models\AfterSale;
 use App\Models\CashClosing;
 use App\Models\CashCollection;
 use App\Models\CashMovement;
@@ -54,6 +55,7 @@ class AppServiceProvider extends ServiceProvider
             'cash_closing' => CashClosing::class,
             'cash_collection' => CashCollection::class,
             'recurring_expense' => RecurringExpense::class,
+            'after_sale' => AfterSale::class,
         ]);
 
         // Le patron a tous les droits, quelles que soient ses cases.

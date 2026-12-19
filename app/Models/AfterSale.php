@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\AfterSaleDecision;
+use App\Enums\AfterSaleStatus;
+use App\Models\Concerns\BelongsToShop;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Carbon;
+use LogicException;
+
+/** SAV d'un appareil vendu. Ne se supprime jamais. */
+class AfterSale extends Model
+{
+    use BelongsToShop;
+
+    protected $fillable = [
+        'shop_id', 'number', 'sale_id', 'sale_item_id', 'device_id', 'previous_after_sale_id', 'reason', 'status',
+        'decision', 'opened_by', 'opened_at', 'decided_by', 'decided_at', 'decision_note', 'repair_cost',
+        'replacement_device_id', 'replacement_price', 'replacement_cost', 'complement', 'refund_amount',
+        'closed_by', 'closed_at', 'idempotency_key',
+    ];
+
+    protected static function booted(): void
+    {
+        static::deleting(fn () => throw new LogicException('Un SAV ne se supprime pas.'));
+    }
+
+    protected function casts(): array
+    {
+        return [
+            'status' => AfterSaleStatus::class,
+            'decision' => AfterSaleDecision::class,
+            'opened_at' => 'datetime',
+            'decided_at' => 'datetime',
+            'closed_at' => 'datetime',
+            'repair_cost' => 'integer',
+            'replacement_price' => 'integer',
+            'replacement_cost' => 'integer',
+            'complement' => 'integer',
+            'refund_amount' => 'integer',
+        ];
+    }
+
+    public function sale(): BelongsTo
+    {
+        return $this->belongsTo(Sale::class);
+    }
+
+    public function saleItem(): BelongsTo
+    {
+        return $this->belongsTo(SaleItem::class);
+    }
+
+    public function device(): BelongsTo
+    {
+        return $this->belongsTo(Device::class);
+    }
+
+    public function replacement(): BelongsTo
+    {
+        return $this->belongsTo(Device::class, 'replacement_device_id');
+    }
+
+    /** SAV d'origine quand cet appareil est le remplaçant d'un échange. */
+    public function previous(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'previous_after_sale_id');
+    }
+
+    /** Fin de garantie de la vente d'origine (la même pour un remplaçant). */
+    public function warrantyEndsAt(): ?Carbon
+    {
+        return $this->sale->warrantyEndsAt();
+    }
+
+    /** Ce que le client a payé pour l'appareil d'origine (remise déduite), plus les compléments des échanges précédents. */
+    public function refundableAmount(): int
+    {
+        $amount = $this->saleItem->line_total;
+
+        $previousId = $this->previous_after_sale_id;
+        while ($previousId !== null) {
+            $previous = self::withoutGlobalScope('shop')->findOrFail($previousId);
+            $amount += (int) $previous->complement;
+            $previousId = $previous->previous_after_sale_id;
+        }
+
+        return $amount;
+    }
+}

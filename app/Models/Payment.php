@@ -17,7 +17,7 @@ class Payment extends Model
 
     public const UPDATED_AT = null;
 
-    protected $fillable = ['shop_id', 'sale_id', 'kind', 'method', 'network', 'reference', 'amount', 'user_id'];
+    protected $fillable = ['shop_id', 'sale_id', 'after_sale_id', 'kind', 'method', 'network', 'reference', 'amount', 'user_id'];
 
     protected function casts(): array
     {
@@ -38,6 +38,11 @@ class Payment extends Model
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);
+    }
+
+    public function afterSale(): BelongsTo
+    {
+        return $this->belongsTo(AfterSale::class);
     }
 
     public function user(): BelongsTo

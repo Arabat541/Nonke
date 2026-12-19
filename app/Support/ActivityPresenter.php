@@ -30,6 +30,7 @@ class ActivityPresenter
         'vente' => 'Ventes',
         'client' => 'Clients',
         'caisse' => 'Caisse',
+        'sav' => 'SAV',
     ];
 
     private const FIELDS = [

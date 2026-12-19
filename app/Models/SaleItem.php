@@ -13,7 +13,7 @@ class SaleItem extends Model
 {
     protected $fillable = [
         'sale_id', 'item_type', 'item_id', 'quantity', 'unit_price', 'discount_share', 'line_total',
-        'unit_cost', 'previous_status', 'label',
+        'unit_cost', 'previous_status', 'label', 'after_sale_id', 'returned_at',
     ];
 
     protected static function booted(): void
@@ -30,12 +30,19 @@ class SaleItem extends Model
             'line_total' => 'integer',
             'unit_cost' => 'integer',
             'previous_status' => DeviceStatus::class,
+            'returned_at' => 'datetime',
         ];
     }
 
     public function sale(): BelongsTo
     {
         return $this->belongsTo(Sale::class);
+    }
+
+    /** SAV qui a remboursé ou échangé cette ligne. */
+    public function afterSale(): BelongsTo
+    {
+        return $this->belongsTo(AfterSale::class);
     }
 
     public function item(): MorphTo

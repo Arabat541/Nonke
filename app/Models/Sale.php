@@ -76,6 +76,11 @@ class Sale extends Model
         return $this->hasMany(Payment::class);
     }
 
+    public function afterSales(): HasMany
+    {
+        return $this->hasMany(AfterSale::class);
+    }
+
     /** Remise maximale sans validation : pourcentage réglé par le patron, appliqué au sous-total. */
     public function discountCap(): int
     {
