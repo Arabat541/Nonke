@@ -1,0 +1,43 @@
+<x-layouts.app :title="$device->phoneModel->label()">
+    <x-page-header :title="$device->phoneModel->label()" :back="route('stock.devices')"
+                   :subtitle="$device->condition->label().($device->storage ? ' · '.$device->storage : '').($device->color ? ' · '.$device->color : '')">
+        @if ($canCorrect)
+            <x-slot:actions>
+                <a href="{{ route('appareils.edit', $device) }}" class="btn-secondary">Corriger</a>
+            </x-slot:actions>
+        @endif
+    </x-page-header>
+
+    <dl class="grid grid-cols-2 gap-x-4 gap-y-3 rounded-field border border-slate-200 bg-white p-4 text-sm sm:grid-cols-3">
+        <div class="col-span-2 sm:col-span-3"><dt class="text-slate-500">IMEI</dt><dd class="text-base font-semibold tracking-wide text-slate-900 tabular">{{ $device->imei }}</dd></div>
+        <div><dt class="text-slate-500">Statut</dt><dd class="font-medium text-slate-900">{{ $device->status->label() }}</dd></div>
+        <div><dt class="text-slate-500">Origine</dt><dd class="font-medium text-slate-900">{{ $device->origin->label() }}</dd></div>
+        <div><dt class="text-slate-500">Boutique</dt><dd class="font-medium text-slate-900">{{ $device->shop->displayName() }}</dd></div>
+        <div><dt class="text-slate-500">Prix de vente</dt>
+            <dd @class(['font-semibold tabular', 'text-slate-900' => $device->sale_price !== null, 'text-amber-800' => $device->sale_price === null])>
+                {{ $device->sale_price !== null ? fcfa($device->sale_price) : 'Sans prix : ne peut pas être vendu' }}
+            </dd>
+        </div>
+        @if ($showCosts)
+            <div><dt class="text-slate-500">Prix de revient</dt><dd class="font-medium text-slate-900 tabular">{{ fcfa($device->costPrice()) }}</dd></div>
+            @if ($device->sale_price !== null)
+                <div><dt class="text-slate-500">Marge</dt><dd class="font-medium tabular {{ $device->sale_price < $device->costPrice() ? 'text-red-700' : 'text-slate-900' }}">{{ fcfa($device->sale_price - $device->costPrice()) }}</dd></div>
+            @endif
+        @endif
+    </dl>
+
+    @if ($canPrice)
+        <form method="POST" action="{{ route('appareils.prix', $device) }}" class="mt-4 rounded-field border border-slate-200 bg-white p-4"
+              x-data="{ envoi: false }" @submit="envoi = true">
+            @csrf @method('PATCH')
+            <x-number-field name="sale_price" :label="$device->sale_price === null ? 'Fixer le prix de vente' : 'Changer le prix de vente'"
+                            :value="$device->sale_price" unit="FCFA" />
+            @include('stock._confirm_below_cost')
+            <button class="btn-primary mt-3 w-full sm:w-auto" :disabled="envoi">Enregistrer le prix</button>
+        </form>
+    @elseif ($device->isNew() && $device->sale_price === null)
+        <p class="mt-4 rounded-field bg-slate-50 px-4 py-3 text-sm text-slate-600">Appareil neuf : seul le patron enregistre son prix de vente.</p>
+    @endif
+
+    @include('stock._history')
+</x-layouts.app>

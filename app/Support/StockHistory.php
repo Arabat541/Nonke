@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Activity;
+use App\Models\Device;
+use App\Models\Product;
+use App\Models\Purchase;
+use App\Models\StockMovement;
+use App\Models\User;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Collection;
+
+/**
+ * Historique lisible d'un article : mouvements de stock et lignes du journal (prix, corrections),
+ * du plus récent au plus ancien. Les coûts n'apparaissent qu'à qui peut voir les marges.
+ */
+class StockHistory
+{
+    private const COST_FIELDS = ['acquisition_cost', 'average_cost'];
+
+    /**
+     * @return Collection<int, array{at: CarbonInterface, label: string, detail: ?string, user: ?string, url: ?string}>
+     */
+    public static function forDevice(Device $device, User $viewer): Collection
+    {
+        return self::build($device, $viewer);
+    }
+
+    /**
+     * @return Collection<int, array{at: CarbonInterface, label: string, detail: ?string, user: ?string, url: ?string}>
+     */
+    public static function forProduct(Product $product, User $viewer): Collection
+    {
+        return self::build($product, $viewer);
+    }
+
+    private static function build(Model $item, User $viewer): Collection
+    {
+        $showCosts = $viewer->can('marges.voir');
+
+        $movements = StockMovement::query()
+            ->where('item_type', $item->getMorphClass())->where('item_id', $item->getKey())
+            ->with(['document', 'user'])->get()
+            ->map(function (StockMovement $m) use ($showCosts, $item) {
+                $parts = [];
+                if ($m->document instanceof Purchase) {
+                    $parts[] = $m->document->supplier.($m->document->invoice_number ? ' · facture '.$m->document->invoice_number : '');
+                }
+                if ($item instanceof Product) {
+                    $parts[] = ($m->quantity > 0 ? '+' : '').$m->quantity.' pièce'.(abs($m->quantity) > 1 ? 's' : '');
+                }
+                if ($showCosts && $m->unit_cost > 0) {
+                    $parts[] = ($item instanceof Product ? 'coût unitaire ' : 'prix d\'achat ').fcfa($m->unit_cost);
+                }
+
+                return [
+                    'at' => $m->created_at,
+                    'label' => $m->type->label(),
+                    'detail' => implode(' · ', $parts) ?: null,
+                    'user' => $m->user?->name,
+                    'url' => $m->document instanceof Purchase ? route('arrivages.show', $m->document) : null,
+                    'order' => $m->id,
+                ];
+            });
+
+        $activities = Activity::query()
+            ->where('subject_type', $item->getMorphClass())->where('subject_id', $item->getKey())
+            ->with('causer')->get()
+            ->map(function (Activity $a) use ($showCosts) {
+                $properties = $a->properties->toArray();
+                if (! $showCosts) {
+                    foreach (['old', 'attributes'] as $key) {
+                        $properties[$key] = array_diff_key($properties[$key] ?? [], array_flip(self::COST_FIELDS));
+                    }
+                }
+                $changes = ActivityPresenter::changes($a->log_name, $properties);
+
+                return [
+                    'at' => $a->created_at,
+                    'label' => $a->log_name === 'prix' ? 'Prix modifié' : $a->description,
+                    'detail' => collect($changes)->map(fn ($c) => $c['label'].' : '.($c['old'] !== '' ? $c['old'] : '—').' → '.$c['new'])->implode(' · ') ?: null,
+                    'user' => $a->causer?->name,
+                    'url' => null,
+                    'order' => 0,
+                ];
+            });
+
+        return $movements->concat($activities)
+            ->sortByDesc(fn ($e) => [$e['at']->getTimestamp(), $e['order']])
+            ->values();
+    }
+}

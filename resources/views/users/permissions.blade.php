@@ -21,6 +21,13 @@
                     <p class="border-b border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-900">{{ $group }}</p>
                     <ul class="divide-y divide-slate-100">
                         @foreach ($names as $name)
+                            @if (! $user->isPatron() && in_array($name, config('nonke_permissions.patron_only'), true))
+                                <li class="flex min-h-12 items-start gap-3 px-4 py-3 text-sm text-slate-500">
+                                    <span class="mt-0.5 size-5 shrink-0" aria-hidden="true"></span>
+                                    <span>{{ config('nonke_permissions.labels')[$name] }} <span class="whitespace-nowrap text-xs">(réservé au patron)</span></span>
+                                </li>
+                                @continue
+                            @endif
                             <li>
                                 <label class="flex min-h-12 cursor-pointer items-start gap-3 px-4 py-3 hover:bg-slate-50">
                                     <input type="checkbox" name="permissions[]" value="{{ $name }}" class="mt-0.5 size-5 shrink-0 accent-primary"

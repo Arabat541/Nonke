@@ -79,7 +79,7 @@ Laravel 13 dans la racine du dépôt (`c:\laragon\www\Nonké`). `.env` : base `n
 
 ### 8. Mise en page et couleurs
 - Mobile d'abord : en-tête bleu (nom de la boutique consultée, sélecteur pour le patron), menu en bas d'écran (Accueil, et les entrées que les droits ouvrent), boutons hauts de 48 px minimum. À partir de `lg`, barre latérale.
-- Couleur principale définie une seule fois (variable CSS / thème Tailwind) : proposition `#1D4ED8`, à valider à l'écran en fin d'étape. Fond blanc.
+- Couleur principale définie une seule fois (variable CSS / thème Tailwind) : `#1D4ED8`, validé par le patron le 19/12/2026. Fond blanc.
 - Écrans de l'étape : connexion, accueil (nom de la boutique, rôle, raccourcis), boutiques, comptes et droits, réglages, journal.
 
 ## Tests automatiques (PHPUnit, base `nonke_test`)

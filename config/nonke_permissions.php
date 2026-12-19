@@ -27,15 +27,22 @@ return [
         'transferts.valider' => 'Valider les transferts de stock (envoi et réception)',
         'inventaires.faire' => 'Faire et valider un inventaire de stock',
         'parametres.gerer' => 'Modifier les paramètres, les déductions et les utilisateurs',
+        'stock.acheter' => 'Enregistrer un achat de stock',
     ],
 
     'groups' => [
         'Vente' => ['ventes.vendre', 'remises.accorder', 'remises.valider', 'credits.creer', 'ventes.annuler'],
         'Prix et marges' => ['marges.voir', 'prix.fixer_occasion', 'prix.fixer_neuf', 'reparations.saisir_cout'],
         'Caisse' => ['caisse.sortie', 'depenses.approuver', 'caisse.compter_cloturer', 'caisse.verifier'],
-        'Stock et SAV' => ['sav.valider', 'transferts.valider', 'inventaires.faire'],
+        'Stock et SAV' => ['stock.acheter', 'sav.valider', 'transferts.valider', 'inventaires.faire'],
         'Pilotage' => ['rapports.voir', 'parametres.gerer'],
     ],
+
+    /*
+    | Droits réservés au patron : jamais cochables pour un gérant ou un vendeur
+    | (SPEC : « pour un appareil neuf, le patron seul enregistre le prix »).
+    */
+    'patron_only' => ['prix.fixer_neuf'],
 
     'roles' => [
         'patron' => 'Patron',

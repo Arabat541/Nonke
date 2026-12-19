@@ -2,6 +2,29 @@
     <h1 class="text-xl font-semibold text-slate-900">Accueil</h1>
     <p class="mt-1 text-sm text-slate-600">{{ $user->name }} · {{ config('nonke_permissions.roles.'.$user->roleName()) }}</p>
 
+    <section class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Stock">
+        <a href="{{ route('stock.devices') }}" class="rounded-field border border-slate-200 bg-white px-4 py-3 hover:bg-slate-50">
+            <p class="text-2xl font-semibold text-slate-900 tabular">{{ $stock['devices'] }}</p>
+            <p class="text-sm text-slate-600">{{ $stock['devices'] > 1 ? 'appareils en stock' : 'appareil en stock' }}</p>
+        </a>
+        @if ($stock['newWithoutPrice'] > 0)
+            <a href="{{ route('stock.devices', ['etat' => 'neuf', 'sans_prix' => 1]) }}" class="rounded-field border border-amber-200 bg-amber-50 px-4 py-3 hover:bg-amber-100">
+                <p class="text-2xl font-semibold text-amber-900 tabular">{{ $stock['newWithoutPrice'] }}</p>
+                <p class="text-sm text-amber-900">{{ $stock['newWithoutPrice'] > 1 ? 'appareils neufs sans prix' : 'appareil neuf sans prix' }}</p>
+            </a>
+        @endif
+        @if ($stock['below'] > 0)
+            <a href="{{ route('stock.accessories', ['sous_seuil' => 1]) }}" class="rounded-field border border-amber-200 bg-amber-50 px-4 py-3 hover:bg-amber-100">
+                <p class="text-2xl font-semibold text-amber-900 tabular">{{ $stock['below'] }}</p>
+                <p class="text-sm text-amber-900">{{ $stock['below'] > 1 ? 'accessoires sous le seuil' : 'accessoire sous le seuil' }}</p>
+            </a>
+        @endif
+    </section>
+
+    @can('stock.acheter')
+        <a href="{{ route('arrivages.create') }}" class="btn-primary mt-3 w-full sm:w-auto"><x-icon name="plus" /> Nouvel arrivage</a>
+    @endcan
+
     @if ($shop)
         <section class="mt-5 rounded-field border border-slate-200 bg-white">
             <div class="border-b border-slate-200 px-4 py-3">

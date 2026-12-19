@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Enums\DeviceCondition;
+use App\Models\PhoneModel;
 use App\Models\Shop;
 
 /**
@@ -16,6 +18,9 @@ class ActivityPresenter
         'reglages' => 'Réglages',
         'connexion' => 'Connexions',
         'contexte' => 'Boutique consultée',
+        'catalogue' => 'Catalogue',
+        'prix' => 'Prix de vente',
+        'stock' => 'Stock',
     ];
 
     private const FIELDS = [
@@ -23,13 +28,18 @@ class ActivityPresenter
         'phone_1' => 'Numéro principal', 'phone_2' => 'Second numéro', 'email' => 'E-mail',
         'receipt_prefix' => 'Préfixe des reçus', 'thermal_printer' => 'Imprimante de tickets',
         'a5_printer' => 'Imprimante A5', 'logo_path' => 'Logo', 'is_active' => 'Actif',
-        'shop_id' => 'Boutique',
+        'shop_id' => 'Boutique', 'brand' => 'Marque', 'category' => 'Catégorie',
         'remise_plafond_pct' => 'Plafond de remise (%)', 'credit_acompte_min_pct' => 'Acompte minimum (%)',
         'credit_duree_max_mois' => 'Durée maximale du crédit (mois)', 'penalite_type' => 'Type de pénalité',
         'penalite_valeur' => 'Valeur de la pénalité', 'penalite_rythme' => 'Rythme de la pénalité',
         'penalite_grace_jours' => 'Délai de grâce (jours)', 'penalite_plafond' => 'Plafond de la pénalité (FCFA)',
         'transfert_alerte_heures' => 'Alerte des transferts (heures)',
+        'sale_price' => 'Prix de vente', 'alert_threshold' => "Seuil d'alerte", 'imei' => 'IMEI',
+        'phone_model_id' => 'Modèle', 'condition' => 'État', 'storage' => 'Capacité', 'color' => 'Couleur',
+        'acquisition_cost' => "Prix d'achat",
     ];
+
+    private const MONEY = ['sale_price', 'acquisition_cost', 'average_cost'];
 
     private const EVENTS = ['created' => 'Création', 'updated' => 'Modification', 'deleted' => 'Suppression'];
 
@@ -91,6 +101,9 @@ class ActivityPresenter
             $value === null || $value === '' => '—',
             is_bool($value) => $value ? 'Oui' : 'Non',
             $key === 'shop_id' => Shop::find($value)?->displayName() ?? "#$value",
+            in_array($key, self::MONEY, true) => fcfa((int) $value),
+            $key === 'phone_model_id' => PhoneModel::find($value)?->label() ?? "#$value",
+            $key === 'condition' => DeviceCondition::tryFrom((string) $value)?->label() ?? (string) $value,
             in_array($key, ['phone', 'phone_1', 'phone_2'], true) => Phone::format((string) $value),
             is_array($value) => implode(', ', $value),
             default => (string) $value,
