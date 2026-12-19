@@ -61,6 +61,7 @@ export default (config) => ({
     err(key) { return this.errors[key]?.[0] ?? null; },
 
     async addImei() {
+        if (this.checking) return;
         const imei = this.entry.replace(/\D/g, '');
         this.entryError = '';
         if (imei.length !== 15) { this.entryError = `${imei.length} chiffre${imei.length > 1 ? 's' : ''} sur 15.`; return; }

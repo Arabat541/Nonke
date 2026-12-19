@@ -35,12 +35,11 @@ class RecordPurchase
             return $existing;
         }
 
-        InventoryGuard::ensureNoOpenInventory((int) $data['shop_id']);
-
         $devices = $this->checkImeis($data['devices'] ?? []);
 
         try {
             return DB::transaction(function () use ($actor, $data, $devices) {
+                InventoryGuard::lockAndEnsure((int) $data['shop_id']);
                 $purchase = Purchase::create([
                     'shop_id' => $data['shop_id'],
                     'user_id' => $actor->id,

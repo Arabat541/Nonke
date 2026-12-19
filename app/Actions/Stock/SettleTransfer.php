@@ -48,10 +48,9 @@ class SettleTransfer
             throw new StockRuleViolation(['note' => 'Écrivez une note pour expliquer le règlement.']);
         }
 
-        // Un retour ou un retrait change le stock : jamais pendant un inventaire de l'une des deux boutiques.
-        InventoryGuard::ensureNoOpenInventory($transfer->from_shop_id, $transfer->to_shop_id);
-
         DB::transaction(function () use ($actor, $transfer, $resolutions, $note) {
+            // Un retour ou un retrait change le stock : jamais pendant un inventaire de l'une des deux boutiques.
+            InventoryGuard::lockAndEnsure($transfer->from_shop_id, $transfer->to_shop_id);
             $transfer = StockTransfer::withoutGlobalScopes()->lockForUpdate()->findOrFail($transfer->id);
 
             if ($transfer->status !== TransferStatus::ARegler) {

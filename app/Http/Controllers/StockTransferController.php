@@ -127,6 +127,9 @@ class StockTransferController extends Controller
 
     public function cancel(Request $request, StockTransfer $transfer, CancelTransfer $action): RedirectResponse
     {
+        if ($redirect = $this->alreadyDone($request, $transfer, TransferStatus::EnTransit)) {
+            return $redirect;
+        }
         abort_unless(CancelTransfer::allowed($request->user(), $transfer), 403);
         $data = $request->validate(['reason' => ['nullable', 'string', 'max:500']]);
 
@@ -139,8 +142,11 @@ class StockTransferController extends Controller
         return redirect()->route('transferts.show', $transfer)->with('status', 'Transfert annulé : les articles sont de retour en stock.');
     }
 
-    public function receiveForm(Request $request, StockTransfer $transfer): View
+    public function receiveForm(Request $request, StockTransfer $transfer): View|RedirectResponse
     {
+        if ($redirect = $this->alreadyDone($request, $transfer, TransferStatus::EnTransit)) {
+            return $redirect;
+        }
         abort_unless(ReceiveTransfer::allowed($request->user(), $transfer), 403);
         $transfer->load(['fromShop', 'toShop', 'items.item']);
 
@@ -149,6 +155,9 @@ class StockTransferController extends Controller
 
     public function receive(Request $request, StockTransfer $transfer, ReceiveTransfer $action): RedirectResponse
     {
+        if ($redirect = $this->alreadyDone($request, $transfer, TransferStatus::EnTransit)) {
+            return $redirect;
+        }
         abort_unless(ReceiveTransfer::allowed($request->user(), $transfer), 403);
 
         $data = $request->validate([
@@ -179,8 +188,11 @@ class StockTransferController extends Controller
             : 'Réception enregistrée avec un écart : le patron va le régler.');
     }
 
-    public function settleForm(Request $request, StockTransfer $transfer): View
+    public function settleForm(Request $request, StockTransfer $transfer): View|RedirectResponse
     {
+        if ($request->user()->isPatron() && ($redirect = $this->alreadyDone($request, $transfer, TransferStatus::ARegler))) {
+            return $redirect;
+        }
         abort_unless(SettleTransfer::allowed($request->user(), $transfer), 403);
         $transfer->load(['fromShop', 'toShop', 'items.item', 'extras']);
 
@@ -189,6 +201,9 @@ class StockTransferController extends Controller
 
     public function settle(Request $request, StockTransfer $transfer, SettleTransfer $action): RedirectResponse
     {
+        if ($request->user()->isPatron() && ($redirect = $this->alreadyDone($request, $transfer, TransferStatus::ARegler))) {
+            return $redirect;
+        }
         abort_unless(SettleTransfer::allowed($request->user(), $transfer), 403);
 
         $data = $request->validate([
@@ -204,6 +219,23 @@ class StockTransferController extends Controller
         }
 
         return redirect()->route('transferts.show', $transfer)->with('status', 'Écart réglé, transfert clôturé.');
+    }
+
+    /**
+     * Formulaire renvoyé après coup (bouton retour, double envoi) par quelqu'un de l'une des deux boutiques :
+     * le transfert a déjà changé de statut, on le montre au lieu d'un refus.
+     */
+    private function alreadyDone(Request $request, StockTransfer $transfer, TransferStatus $expected): ?RedirectResponse
+    {
+        if ($transfer->status === $expected) {
+            return null;
+        }
+
+        $user = $request->user();
+        $involved = $user->isPatron() || in_array($user->shop_id, [$transfer->from_shop_id, $transfer->to_shop_id], true);
+        $message = $expected === TransferStatus::ARegler ? "Ce transfert n'a pas ou plus d'écart à régler." : 'Ce transfert a déjà été reçu ou annulé.';
+
+        return $involved ? redirect()->route('transferts.show', $transfer)->with('warning', $message) : null;
     }
 
     /**

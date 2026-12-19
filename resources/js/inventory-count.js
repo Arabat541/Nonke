@@ -19,6 +19,8 @@ export default (config) => ({
     offline: false,
 
     async addScan() {
+        // Douchette + Entrée manuelle : un seul envoi à la fois.
+        if (this.busy) return;
         const imei = this.entry.replace(/\D/g, '');
         this.entryError = '';
         if (imei.length !== 15) { this.entryError = `${imei.length} chiffre${imei.length > 1 ? 's' : ''} sur 15.`; return; }

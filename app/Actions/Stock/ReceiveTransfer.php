@@ -41,13 +41,12 @@ class ReceiveTransfer
             throw new AuthorizationException;
         }
 
-        InventoryGuard::ensureNoOpenInventory($transfer->to_shop_id);
-
         $missing = array_map('intval', $data['missing_item_ids'] ?? []);
         $received = $data['received'] ?? [];
         $extras = $this->extraImeis($data['extra_imeis'] ?? []);
 
         return DB::transaction(function () use ($actor, $transfer, $missing, $received, $extras) {
+            InventoryGuard::lockAndEnsure($transfer->to_shop_id);
             $transfer = StockTransfer::withoutGlobalScopes()->lockForUpdate()->findOrFail($transfer->id);
 
             if ($transfer->status !== TransferStatus::EnTransit) {

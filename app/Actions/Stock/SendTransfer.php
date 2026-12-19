@@ -57,11 +57,11 @@ class SendTransfer
             throw new StockRuleViolation(['to_shop_id' => 'Choisissez une autre boutique, active.']);
         }
 
-        InventoryGuard::ensureNoOpenInventory($from, $to);
-
         try {
             return DB::transaction(function () use ($actor, $data, $from, $to, $imeis, $accessories) {
-                $shop = Shop::lockForUpdate()->findOrFail($from);
+                // Verrou sur les deux boutiques : numéro du transfert et inventaire revérifié sous verrou.
+                InventoryGuard::lockAndEnsure($from, $to);
+                $shop = Shop::findOrFail($from);
                 $sequence = StockTransfer::withoutGlobalScopes()->where('from_shop_id', $from)->count() + 1;
 
                 $transfer = StockTransfer::create([

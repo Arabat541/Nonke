@@ -42,11 +42,14 @@ class StockHistory
     private static function build(Model $item, User $viewer): Collection
     {
         $showCosts = $viewer->can('marges.voir');
+        // Liens seulement vers les pages que le lecteur peut ouvrir.
+        $linkTransfers = $viewer->can('transferts.valider');
+        $linkInventories = $viewer->can('inventaires.faire');
 
         $movements = StockMovement::query()
             ->where('item_type', $item->getMorphClass())->where('item_id', $item->getKey())
             ->with(['document' => fn ($morph) => $morph->morphWith([StockTransfer::class => ['fromShop', 'toShop']])], 'user')->get()
-            ->map(function (StockMovement $m) use ($showCosts, $item) {
+            ->map(function (StockMovement $m) use ($showCosts, $item, $linkTransfers, $linkInventories) {
                 $parts = [];
                 if ($m->document instanceof Purchase) {
                     $parts[] = $m->document->supplier.($m->document->invoice_number ? ' · facture '.$m->document->invoice_number : '');
@@ -78,8 +81,8 @@ class StockHistory
                     'user' => $m->user?->name,
                     'url' => match (true) {
                         $m->document instanceof Purchase => route('arrivages.show', $m->document),
-                        $m->document instanceof StockTransfer => route('transferts.show', $m->document),
-                        $m->document instanceof Inventory => route('inventaires.show', $m->document),
+                        $m->document instanceof StockTransfer && $linkTransfers => route('transferts.show', $m->document),
+                        $m->document instanceof Inventory && $linkInventories => route('inventaires.show', $m->document),
                         default => null,
                     },
                     'order' => $m->id,

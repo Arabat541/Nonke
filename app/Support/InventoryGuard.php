@@ -15,6 +15,20 @@ use Illuminate\Support\Facades\Auth;
  */
 class InventoryGuard
 {
+    /**
+     * À appeler dans la transaction de l'action : verrouille les boutiques (dans l'ordre des id, comme
+     * OpenInventory qui verrouille sa boutique) puis vérifie. Un inventaire ne peut donc pas s'ouvrir
+     * entre la vérification et l'écriture du stock.
+     */
+    public static function lockAndEnsure(int ...$shopIds): void
+    {
+        $ids = array_values(array_unique($shopIds));
+        sort($ids);
+        Shop::whereIn('id', $ids)->orderBy('id')->lockForUpdate()->get();
+
+        self::ensureNoOpenInventory(...$ids);
+    }
+
     public static function ensureNoOpenInventory(int ...$shopIds): void
     {
         foreach ($shopIds as $shopId) {
