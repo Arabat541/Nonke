@@ -265,6 +265,10 @@ class PendingSaleTest extends TestCase
             ->where('type', MovementType::Annulation)->where('reason', 'Vente abandonnée')
             ->where('document_id', $sale->id)->count());
         $this->assertTrue(Activity::withoutGlobalScopes()->where('description', 'Vente abandonnée')->exists());
+
+        $back = StockMovement::withoutGlobalScopes()->where('type', MovementType::Annulation)->where('document_id', $sale->id)->get();
+        $this->assertSame(1, $back->firstWhere('item_type', 'device')->quantity);
+        $this->assertSame(2, $back->firstWhere('item_type', 'product')->quantity);
     }
 
     public function test_une_vente_abandonnee_ne_se_valide_ni_ne_s_encaisse(): void

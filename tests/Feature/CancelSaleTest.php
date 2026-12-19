@@ -80,7 +80,8 @@ class CancelSaleTest extends TestCase
         $this->assertSame('WAVE123', $refunds[1]->reference);
         $this->assertSame(0, $sale->netPaid());
 
-        $log = Activity::withoutGlobalScopes()->where('description', 'Vente annulée')->first();
+        $log = Activity::withoutGlobalScopes()->where('description', 'Vente annulée')
+            ->where('subject_type', 'sale')->where('subject_id', $sale->id)->first();
         $this->assertSame('Client mécontent', $log->properties['reason']);
         $this->assertSame(256000, $log->properties['refunded']);
     }
@@ -99,6 +100,20 @@ class CancelSaleTest extends TestCase
             }
         }
         $this->assertSame(SaleStatus::Payee, $sale->fresh()->status);
+    }
+
+    public function test_le_vendeur_sans_droit_ne_peut_pas_annuler(): void
+    {
+        $sale = $this->paid();
+        $this->actAs($this->vendeurA);
+
+        $this->assertFalse(CancelSale::allowed($this->vendeurA, $sale));
+        try {
+            app(CancelSale::class)->handle($this->vendeurA, $sale, 'Erreur');
+            $this->fail('Annulation par un vendeur acceptée.');
+        } catch (AuthorizationException) {
+            $this->assertSame(SaleStatus::Payee, $sale->fresh()->status);
+        }
     }
 
     public function test_le_gerant_sans_droit_ne_peut_pas_annuler(): void

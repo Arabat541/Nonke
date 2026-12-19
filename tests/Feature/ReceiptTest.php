@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Actions\Sales\CancelSale;
+use App\Http\Controllers\ReceiptController;
 use App\Models\Sale;
 use App\Support\Phone;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -94,12 +95,13 @@ class ReceiptTest extends TestCase
         $this->assertSame(200000, $cost);
         $bare = number_format($cost, 0, '', "\u{00A0}");
 
-        $this->get(route('ventes.ticket', $sale))->assertDontSee($bare)->assertDontSee(fcfa($cost))->assertDontSee('Bénéfice');
+        $this->get(route('ventes.ticket', $sale))->assertDontSee($bare)->assertDontSee((string) $cost)->assertDontSee(fcfa($cost))->assertDontSee('Bénéfice');
 
         // Le PDF est compressé : on contrôle le HTML qui lui sert de source.
-        $html = view('receipts.a5', ['sale' => $sale->load(['shop', 'customer', 'seller', 'items', 'payments']), 'shop' => $sale->shop, 'payments' => $sale->payments])->render();
+        $html = view('receipts.a5', app(ReceiptController::class)->data($sale))->render();
         $this->assertStringContainsString(fcfa(250000), $html);
         $this->assertStringNotContainsString($bare, $html);
+        $this->assertStringNotContainsString((string) $cost, $html);
         $this->assertStringNotContainsString('Bénéfice', $html);
     }
 
