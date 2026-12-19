@@ -9,13 +9,13 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 class InventoryLine extends Model
 {
     protected $fillable = [
-        'inventory_id', 'item_type', 'item_id', 'label', 'imei', 'expected', 'counted', 'difference',
+        'inventory_id', 'item_type', 'item_id', 'label', 'imei', 'expected', 'counted', 'moved', 'difference',
         'outcome', 'reason', 'unit_cost',
     ];
 
     protected function casts(): array
     {
-        return ['expected' => 'integer', 'counted' => 'integer', 'difference' => 'integer', 'unit_cost' => 'integer'];
+        return ['expected' => 'integer', 'counted' => 'integer', 'moved' => 'integer', 'difference' => 'integer', 'unit_cost' => 'integer'];
     }
 
     public function item(): MorphTo

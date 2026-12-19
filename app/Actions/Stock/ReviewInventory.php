@@ -7,14 +7,22 @@ use App\Models\Accessory;
 use App\Models\Device;
 use App\Models\Inventory;
 use App\Models\Product;
+use App\Models\Sale;
+use App\Models\SaleItem;
+use App\Models\StockMovement;
 
 /**
  * Compare le comptage au stock actuel de la boutique, sans rien écrire.
  *
- * - Appareil attendu (en stock, à réparer, prêt à vendre) non lu : « perdu ».
+ * Les ventes restent possibles pendant l'inventaire : ce qui a bougé depuis le comptage est corrigé.
+ *
+ * - Appareil attendu (en stock, à réparer, prêt à vendre) non lu : « perdu », sauf s'il a un mouvement dans la
+ *   boutique depuis l'ouverture (réservé puis abandonné, vente annulée…) : « non vérifié », sans effet.
  * - Appareil perdu de cette boutique, lu : « retrouvé ».
- * - IMEI lu inconnu, vendu ou d'une autre boutique : « inconnu », sans effet.
- * - Accessoire de la boutique : compté (0 s'il n'a pas été compté) contre la quantité en stock.
+ * - Appareil de cette boutique lu puis réservé ou vendu : « sorti », sans effet, avec le numéro de la vente.
+ * - IMEI lu inconnu, d'une autre boutique, ou vendu sans vente enregistrée : « inconnu », sans effet.
+ * - Accessoire de la boutique : compté (0 s'il n'a pas été compté) + mouvements depuis le comptage (`moved`)
+ *   contre la quantité en stock. Sans repère (inventaire ouvert avant la mise à jour) : pas de correction.
  * - Accessoire compté absent de la boutique : nouvelle ligne de stock à la validation.
  */
 class ReviewInventory
@@ -23,7 +31,7 @@ class ReviewInventory
 
     /**
      * @return list<array{item_type: string, item_id: ?int, accessory_id: ?int, label: string, imei: ?string,
-     *     expected: int, counted: int, difference: int, outcome: string, reason: ?string, unit_cost: int}>
+     *     expected: int, counted: int, moved: int, difference: int, outcome: string, reason: ?string, unit_cost: int}>
      */
     public function handle(Inventory $inventory): array
     {
@@ -33,21 +41,33 @@ class ReviewInventory
         $expected = Device::withoutGlobalScope('shop')->with('phoneModel')
             ->where('shop_id', $inventory->shop_id)->whereIn('status', self::EXPECTED)->orderBy('id')->get();
 
+        $movedDevices = $inventory->opened_movement_id === null ? collect() : StockMovement::withoutGlobalScopes()
+            ->where('shop_id', $inventory->shop_id)->where('item_type', 'device')->where('id', '>', $inventory->opened_movement_id)
+            ->whereIn('item_id', $expected->pluck('id'))->distinct()->pluck('item_id')->flip();
+
         foreach ($expected as $device) {
             $seen = $scans->has($device->imei);
-            $lines[] = $this->deviceLine($device, $seen ? 1 : 0, $seen ? 'ok' : 'perdu');
+            $lines[] = $this->deviceLine($device, $seen ? 1 : 0, match (true) {
+                $seen => 'ok',
+                $movedDevices->has($device->id) => 'non_verifie',
+                default => 'perdu',
+            });
             $scans->forget($device->imei);
         }
 
         $found = Device::withoutGlobalScope('shop')->with('phoneModel')
-            ->where('shop_id', $inventory->shop_id)->where('status', DeviceStatus::Perdu)
+            ->where('shop_id', $inventory->shop_id)->whereIn('status', [DeviceStatus::Perdu, DeviceStatus::Reserve, DeviceStatus::Vendu])
             ->whereIn('imei', $scans->keys())->get()->keyBy('imei');
 
         foreach ($scans as $imei => $scan) {
-            $lines[] = isset($found[$imei])
-                ? $this->deviceLine($found[$imei], 1, 'retrouve')
-                : ['item_type' => 'imei', 'item_id' => null, 'accessory_id' => null, 'label' => 'IMEI inconnu dans le stock de cette boutique',
-                    'imei' => $imei, 'expected' => 0, 'counted' => 1, 'difference' => 1, 'outcome' => 'inconnu', 'reason' => null, 'unit_cost' => 0];
+            $device = $found[$imei] ?? null;
+            $sale = $device && $device->status !== DeviceStatus::Perdu ? $this->saleOf($device) : null;
+            $lines[] = match (true) {
+                $device?->status === DeviceStatus::Perdu => $this->deviceLine($device, 1, 'retrouve'),
+                $sale !== null => ['label' => 'Vendu ou réservé : '.$sale->displayNumber()] + $this->deviceLine($device, 1, 'sorti'),
+                default => ['item_type' => 'imei', 'item_id' => null, 'accessory_id' => null, 'label' => 'IMEI inconnu dans le stock de cette boutique',
+                    'imei' => $imei, 'expected' => 0, 'counted' => 1, 'moved' => 0, 'difference' => 1, 'outcome' => 'inconnu', 'reason' => null, 'unit_cost' => 0],
+            };
         }
 
         $counts = $inventory->counts()->get()->keyBy('accessory_id');
@@ -57,11 +77,13 @@ class ReviewInventory
         foreach ($products as $product) {
             $count = $counts->pull($product->accessory_id);
             $counted = $count?->counted_quantity ?? 0;
-            $difference = $counted - $product->quantity;
+            $moved = $count?->movement_mark === null ? 0 : (int) StockMovement::withoutGlobalScopes()
+                ->where('item_type', 'product')->where('item_id', $product->id)->where('id', '>', $count->movement_mark)->sum('quantity');
+            $difference = $counted + $moved - $product->quantity;
             $lines[] = [
                 'item_type' => 'product', 'item_id' => $product->id, 'accessory_id' => $product->accessory_id,
                 'label' => $product->accessory->name, 'imei' => null,
-                'expected' => $product->quantity, 'counted' => $counted, 'difference' => $difference,
+                'expected' => $product->quantity, 'counted' => $counted, 'moved' => $moved, 'difference' => $difference,
                 'outcome' => $difference === 0 ? 'ok' : 'ajuste', 'reason' => $count?->reason, 'unit_cost' => $product->average_cost,
             ];
         }
@@ -71,7 +93,7 @@ class ReviewInventory
             $lines[] = [
                 'item_type' => 'accessory', 'item_id' => $accessoryId, 'accessory_id' => $accessoryId,
                 'label' => $names[$accessoryId] ?? 'Accessoire', 'imei' => null,
-                'expected' => 0, 'counted' => $count->counted_quantity, 'difference' => $count->counted_quantity,
+                'expected' => 0, 'counted' => $count->counted_quantity, 'moved' => 0, 'difference' => $count->counted_quantity,
                 'outcome' => $count->counted_quantity === 0 ? 'ok' : 'ajuste', 'reason' => $count->reason, 'unit_cost' => 0,
             ];
         }
@@ -81,12 +103,23 @@ class ReviewInventory
 
     private function deviceLine(Device $device, int $counted, string $outcome): array
     {
+        $expected = in_array($outcome, ['retrouve', 'sorti'], true) ? 0 : 1;
+
         return [
             'item_type' => 'device', 'item_id' => $device->id, 'accessory_id' => null,
             'label' => $device->phoneModel->label(), 'imei' => $device->imei,
-            'expected' => $outcome === 'retrouve' ? 0 : 1, 'counted' => $counted,
-            'difference' => $counted - ($outcome === 'retrouve' ? 0 : 1),
+            'expected' => $expected, 'counted' => $counted, 'moved' => 0,
+            // « Non vérifié » et « sorti » sont sans effet sur le stock : pas d'écart.
+            'difference' => in_array($outcome, ['non_verifie', 'sorti'], true) ? 0 : $counted - $expected,
             'outcome' => $outcome, 'reason' => null, 'unit_cost' => $device->costPrice(),
         ];
+    }
+
+    /** Dernière vente (en attente ou encaissée) de l'appareil, même boutique : pas de fuite. */
+    private function saleOf(Device $device): ?Sale
+    {
+        $saleId = SaleItem::where('item_type', 'device')->where('item_id', $device->id)->latest('id')->value('sale_id');
+
+        return $saleId ? Sale::withoutGlobalScopes()->where('shop_id', $device->shop_id)->find($saleId) : null;
     }
 }

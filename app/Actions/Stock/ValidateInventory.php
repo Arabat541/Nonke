@@ -10,6 +10,7 @@ use App\Exceptions\StockRuleViolation;
 use App\Models\Device;
 use App\Models\Inventory;
 use App\Models\Product;
+use App\Models\Shop;
 use App\Models\StockMovement;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -18,6 +19,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Valide un inventaire : chaque écart devient un mouvement de stock (perte, ajustement) avec son motif,
  * le résultat est figé dans inventory_lines, avec les accessoires sous leur seuil à ce moment.
+ * Ce qui a été vendu ou rendu depuis le comptage (`moved`) est ajouté au compté : seul le vrai écart est ajusté.
  */
 class ValidateInventory
 {
@@ -30,6 +32,8 @@ class ValidateInventory
         }
 
         return DB::transaction(function () use ($actor, $inventory) {
+            // Boutique d'abord, comme les ventes : aucune vente ne passe entre le calcul de `moved` et l'ajustement.
+            Shop::whereKey($inventory->shop_id)->lockForUpdate()->first();
             $inventory = Inventory::withoutGlobalScope('shop')->lockForUpdate()->findOrFail($inventory->id);
             $this->ensureOpen($inventory);
 
@@ -62,6 +66,7 @@ class ValidateInventory
                     'imei' => $line['imei'],
                     'expected' => $line['expected'],
                     'counted' => $line['counted'],
+                    'moved' => $line['moved'],
                     'difference' => $line['difference'],
                     'outcome' => $line['outcome'],
                     'reason' => $line['reason'],
@@ -107,13 +112,13 @@ class ValidateInventory
                 ?? Product::create(['shop_id' => $inventory->shop_id, 'accessory_id' => $line['accessory_id']]);
         }
 
-        // Écart recalculé sous verrou : la quantité comptée devient la quantité en stock.
-        $difference = $line['counted'] - $product->quantity;
+        // Écart recalculé sous verrou (moved relu sous le verrou de la boutique) : compté + vendu / rendu depuis − stock.
+        $difference = $line['counted'] + $line['moved'] - $product->quantity;
         if ($difference === 0) {
             return;
         }
 
-        $product->quantity = $line['counted'];
+        $product->quantity += $difference;
         $product->save();
 
         $this->movement($actor, $inventory, 'product', $product->id, MovementType::Ajustement, $difference, $product->average_cost, $line['reason']);

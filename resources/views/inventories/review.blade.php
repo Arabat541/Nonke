@@ -21,8 +21,10 @@
                                     @switch($line['outcome'])
                                         @case('perdu') non lu : sera marqué perdu @break
                                         @case('retrouve') déclaré perdu, lu : sera remis en stock @break
+                                        @case('non_verifie') A bougé pendant l'inventaire, non vérifié : aucun effet sur le stock @break
+                                        @case('sorti')
                                         @case('inconnu') aucun effet sur le stock @break
-                                        @default en stock {{ $line['expected'] }}, compté {{ $line['counted'] }}
+                                        @default @include('inventories._counts', ['counted' => $line['counted'], 'moved' => $line['moved'], 'expected' => $line['expected']])
                                     @endswitch
                                 </p>
                             </div>

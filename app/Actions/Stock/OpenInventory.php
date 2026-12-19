@@ -7,6 +7,7 @@ use App\Enums\TransferStatus;
 use App\Exceptions\StockRuleViolation;
 use App\Models\Inventory;
 use App\Models\Shop;
+use App\Models\StockMovement;
 use App\Models\StockTransfer;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -48,6 +49,8 @@ class OpenInventory
                 'shop_id' => $shopId,
                 'status' => InventoryStatus::Ouvert,
                 'opened_by' => $actor->id,
+                // Repère sous le verrou de la boutique : les mouvements d'id supérieur ont eu lieu pendant l'inventaire.
+                'opened_movement_id' => StockMovement::withoutGlobalScopes()->max('id') ?? 0,
             ]);
         });
     }
