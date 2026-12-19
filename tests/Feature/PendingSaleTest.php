@@ -153,6 +153,24 @@ class PendingSaleTest extends TestCase
         $this->assertSame(30000, (int) $sale->items()->sum('discount_share'));
     }
 
+    public function test_changer_la_remise_au_dessus_par_le_gerant_valide_d_office(): void
+    {
+        $sale = $this->pending();
+        $this->actAs($this->gerantA);
+        $sale = app(ReviewDiscount::class)->handle($this->gerantA, $sale, false, 'Trop élevée');
+        $this->assertSame(SaleStatus::Refusee, $sale->status);
+
+        $sale = app(ChangeDiscount::class)->handle($this->gerantA, $sale, 30000);
+
+        $this->assertSame(SaleStatus::AEncaisser, $sale->status);
+        $this->assertSame(30000, $sale->discount);
+        $this->assertSame($this->gerantA->id, $sale->validated_by);
+        $this->assertNotNull($sale->validated_at);
+        $this->assertNull($sale->refused_at);
+        $this->assertTrue(Activity::withoutGlobalScopes()->where('log_name', 'vente')
+            ->where('description', 'Remise validée')->where('subject_id', $sale->id)->exists());
+    }
+
     public function test_changer_la_remise_refuse_un_montant_excessif(): void
     {
         $sale = $this->pending();
