@@ -70,7 +70,8 @@ class RecordSale
 
         try {
             return DB::transaction(fn () => $this->record($actor, $data, $shopId, $imeis, $accessories, $discount, $warranty));
-        } catch (QueryException $e) {
+        } catch (QueryException|StockRuleViolation $e) {
+            // Double envoi : l'autre requête a commis entre-temps (clé unique, ou appareil déjà vendu).
             if ($existing = $this->existing($data['idempotency_key'])) {
                 return $existing;
             }
@@ -81,6 +82,8 @@ class RecordSale
 
     private function record(User $actor, array $data, int $shopId, array $imeis, array $accessories, int $discount, int $warranty): Sale
     {
+        $this->lockShop($shopId);
+
         $customerId = $this->checkCustomer($data['customer_id'] ?? null, $imeis !== []);
 
         // Verrou des lignes avant toute écriture : un IMEI ne se vend qu'une fois.
@@ -248,7 +251,7 @@ class RecordSale
             'unit_price' => $device->sale_price,
             'unit_cost' => $device->costPrice(),
             'previous_status' => $device->status,
-            'label' => trim($device->phoneModel->label().' '.$device->storage),
+            'label' => trim($device->phoneModel->label().' '.$device->storage).' · IMEI '.$device->imei,
         ];
     }
 

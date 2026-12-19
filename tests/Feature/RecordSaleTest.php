@@ -191,6 +191,7 @@ class RecordSaleTest extends TestCase
 
         try {
             $this->sell(['imeis' => [$other->imei]]);
+            $this->fail('Refus attendu.');
         } catch (StockRuleViolation $e) {
             $this->assertStringContainsString('introuvable dans le stock de cette boutique', $e->errors['imeis.0']);
         }
@@ -293,6 +294,23 @@ class RecordSaleTest extends TestCase
         $this->assertSame(1, Payment::count());
     }
 
+    public function test_jeton_utilise_renvoie_la_vente_meme_si_l_appareil_est_deja_vendu(): void
+    {
+        $data = ['imeis' => [$this->phone->imei], 'idempotency_key' => (string) Str::uuid(), 'payments' => $this->cash(250000)];
+
+        $first = $this->sell($data);
+
+        $this->assertSame(DeviceStatus::Vendu, $this->phone->fresh()->status);
+        $this->assertSame($first->id, $this->sell($data)->id);
+    }
+
+    public function test_etiquette_de_l_appareil_porte_l_imei(): void
+    {
+        $sale = $this->sell(['imeis' => [$this->phone->imei], 'payments' => $this->cash(250000)]);
+
+        $this->assertStringContainsString($this->phone->imei, $sale->items()->sole()->label);
+    }
+
     public function test_numeros_par_boutique(): void
     {
         $deviceB = $this->deviceIn($this->b);
@@ -346,7 +364,9 @@ class RecordSaleTest extends TestCase
     {
         try {
             $this->sell(['accessories' => [['product_id' => $this->cable->id, 'quantity' => 2]], 'imeis' => ['350000000000000'], 'payments' => $this->cash(1)]);
-        } catch (StockRuleViolation) {
+            $this->fail('Refus attendu.');
+        } catch (StockRuleViolation $e) {
+            $this->assertArrayHasKey('imeis.0', $e->errors);
         }
 
         $this->assertSame(10, $this->cable->fresh()->quantity);

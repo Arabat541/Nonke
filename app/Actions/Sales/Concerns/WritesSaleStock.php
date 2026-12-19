@@ -20,6 +20,9 @@ use App\Models\User;
 /**
  * Écritures communes aux actions de vente (enregistrement, abandon, annulation, encaissement).
  * À appeler dans une transaction.
+ *
+ * Ordre des verrous, partout : boutique -> vente -> appareils -> lignes d'accessoires (comme SendTransfer et
+ * RecordPurchase, qui verrouillent la boutique d'abord). Chaque action appelle lockShop() en premier.
  */
 trait WritesSaleStock
 {
@@ -141,10 +144,16 @@ trait WritesSaleStock
         }
     }
 
+    /** Premier ordre de la transaction : verrou de la boutique, avant toute autre lecture (instantané frais). */
+    protected function lockShop(int $shopId): Shop
+    {
+        return Shop::whereKey($shopId)->lockForUpdate()->firstOrFail();
+    }
+
     /** Numéro de reçu de la boutique, attribué à l'encaissement sous le verrou de la boutique. */
     protected function assignNumber(Sale $sale): void
     {
-        $shop = Shop::whereKey($sale->shop_id)->lockForUpdate()->firstOrFail();
+        $shop = $this->lockShop($sale->shop_id);
         $sequence = Sale::withoutGlobalScopes()->where('shop_id', $shop->id)->whereNotNull('number')->count() + 1;
 
         $sale->number = sprintf('%s-V%05d', $shop->receipt_prefix, $sequence);
