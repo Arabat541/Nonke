@@ -78,7 +78,22 @@ class AfterSale extends Model
     /** Ce que le client a payé pour l'appareil d'origine (remise déduite), plus les compléments des échanges précédents. */
     public function refundableAmount(): int
     {
-        $amount = $this->saleItem->line_total;
+        return $this->saleItem->line_total + $this->previousComplements();
+    }
+
+    /**
+     * Prix minimum d'un remplaçant : le prix catalogue de l'appareil rendu, soit le prix de la ligne d'origine
+     * (sans sa remise) plus les compléments des échanges précédents.
+     */
+    public function exchangeFloor(): int
+    {
+        return $this->saleItem->unit_price + $this->previousComplements();
+    }
+
+    /** Compléments payés lors des échanges précédents de la chaîne (0 hors remplaçant). */
+    private function previousComplements(): int
+    {
+        $amount = 0;
 
         $previousId = $this->previous_after_sale_id;
         while ($previousId !== null) {
