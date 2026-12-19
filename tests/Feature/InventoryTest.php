@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Actions\Stock\CancelInventory;
 use App\Actions\Stock\OpenInventory;
+use App\Actions\Stock\ReceiveTransfer;
 use App\Actions\Stock\RecordInventoryCount;
 use App\Actions\Stock\RecordInventoryScan;
 use App\Actions\Stock\ReviewInventory;
@@ -77,6 +78,15 @@ class InventoryTest extends TestCase
     public function test_ouverture_refusee_si_transfert_en_transit(): void
     {
         $this->send([$this->deviceIn($this->a)->imei]);
+
+        $this->expectRule('shop', fn () => $this->open());
+    }
+
+    public function test_ouverture_refusee_si_transfert_a_regler(): void
+    {
+        $transfer = $this->send([$this->deviceIn($this->a)->imei]);
+        $this->actAs($this->gerantB);
+        app(ReceiveTransfer::class)->handle($this->gerantB, $transfer, ['missing_item_ids' => $transfer->items()->pluck('id')->all()]);
 
         $this->expectRule('shop', fn () => $this->open());
     }

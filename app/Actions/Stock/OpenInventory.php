@@ -37,10 +37,11 @@ class OpenInventory
                 throw new StockRuleViolation(['shop' => 'Un inventaire est déjà en cours dans cette boutique.']);
             }
 
-            $inTransit = StockTransfer::withoutGlobalScopes()->where('status', TransferStatus::EnTransit)
+            // Un transfert en route ou en attente de règlement changera encore le stock de la boutique.
+            $inTransit = StockTransfer::withoutGlobalScopes()->whereIn('status', [TransferStatus::EnTransit, TransferStatus::ARegler])
                 ->where(fn ($q) => $q->where('from_shop_id', $shopId)->orWhere('to_shop_id', $shopId))->exists();
             if ($inTransit) {
-                throw new StockRuleViolation(['shop' => "Un transfert de cette boutique est en route : recevez-le ou annulez-le avant l'inventaire."]);
+                throw new StockRuleViolation(['shop' => "Un transfert de cette boutique est en route ou attend son règlement par le patron : terminez-le avant l'inventaire."]);
             }
 
             return Inventory::create([

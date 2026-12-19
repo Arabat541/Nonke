@@ -12,6 +12,7 @@ use App\Models\Product;
 use App\Models\StockTransfer;
 use App\Models\StockTransferItem;
 use App\Models\User;
+use App\Support\InventoryGuard;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
@@ -46,6 +47,9 @@ class SettleTransfer
         if ($note === '') {
             throw new StockRuleViolation(['note' => 'Écrivez une note pour expliquer le règlement.']);
         }
+
+        // Un retour ou un retrait change le stock : jamais pendant un inventaire de l'une des deux boutiques.
+        InventoryGuard::ensureNoOpenInventory($transfer->from_shop_id, $transfer->to_shop_id);
 
         DB::transaction(function () use ($actor, $transfer, $resolutions, $note) {
             $transfer = StockTransfer::withoutGlobalScopes()->lockForUpdate()->findOrFail($transfer->id);

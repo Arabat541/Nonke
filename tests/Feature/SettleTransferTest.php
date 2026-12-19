@@ -11,6 +11,7 @@ use App\Exceptions\StockRuleViolation;
 use App\Models\Accessory;
 use App\Models\Activity;
 use App\Models\Device;
+use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\StockMovement;
 use App\Models\StockTransfer;
@@ -194,6 +195,16 @@ class SettleTransferTest extends TestCase
 
         $this->expectException(AuthorizationException::class);
         app(SettleTransfer::class)->handle($this->gerantB, $transfer, $resolutions, 'note');
+    }
+
+    public function test_reglement_refuse_si_inventaire_ouvert(): void
+    {
+        $transfer = $this->withDiscrepancy($this->deviceIn($this->a));
+        $this->actAs($this->patron);
+        Inventory::factory()->create(['shop_id' => $this->a->id]);
+
+        $this->expectRule(fn () => $this->settle($transfer, ['device' => 'retour']));
+        $this->assertSame(TransferStatus::ARegler, $transfer->fresh()->status);
     }
 
     public function test_journal_reglement_avec_la_note(): void
