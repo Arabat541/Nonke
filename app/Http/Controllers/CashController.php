@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Cash\AdjustCash;
+use App\Actions\Cash\ApproveRecurringExpense;
 use App\Actions\Cash\CloseCash;
 use App\Actions\Cash\CollectSafe;
 use App\Actions\Cash\CountCash;
@@ -18,6 +19,7 @@ use App\Http\Requests\CashAmountsRequest;
 use App\Models\CashClosing;
 use App\Models\CashCollection;
 use App\Models\CashMovement;
+use App\Models\RecurringExpense;
 use App\Models\Sale;
 use App\Support\Cash;
 use App\Support\ShopContext;
@@ -64,6 +66,8 @@ class CashController extends Controller
                 ? CashMovement::where('shop_id', $shopId)->where('place', CashPlace::Coffre)->with(['user', 'source'])
                     ->latest('id')->paginate(25, pageName: 'coffre')->withQueryString()
                 : null,
+            'dueExpenses' => RecurringExpense::due()->orderBy('next_due_on')->get()
+                ->filter(fn (RecurringExpense $expense) => ApproveRecurringExpense::allowed($user, $expense))->values(),
             'open' => $open,
             'closings' => CashClosing::where('shop_id', $shopId)->with(['counter', 'verifier'])->latest('id')->limit(10)->get(),
             'collections' => CashCollection::where('shop_id', $shopId)->with('user')->latest('id')->limit(10)->get(),

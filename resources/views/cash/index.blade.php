@@ -36,6 +36,32 @@
             @endif
         </div>
 
+        @if ($dueExpenses->isNotEmpty())
+            <section class="mb-6" aria-label="Dépenses à approuver">
+                <h2 class="mb-3 text-base font-semibold text-slate-900">Dépenses à approuver</h2>
+                <ul class="divide-y divide-slate-100 rounded-field border border-amber-200 bg-amber-50 text-sm">
+                    @foreach ($dueExpenses as $expense)
+                        <li class="flex flex-wrap items-center gap-3 px-4 py-3">
+                            <div class="min-w-0 flex-1">
+                                <p class="font-medium text-slate-900">{{ $expense->label }}</p>
+                                <p class="mt-0.5 text-xs text-slate-600">Échéance du {{ $expense->next_due_on->format('d/m/Y') }} · {{ fcfa($expense->planned_amount) }}</p>
+                            </div>
+                            <a href="{{ route('depenses.approve', $expense->id) }}" class="btn-primary">Approuver</a>
+                            @if (auth()->user()->isPatron())
+                                <form method="POST" action="{{ route('depenses.skip', $expense->id) }}" class="flex w-full gap-2 sm:w-auto" x-data="{ sending: false }" @submit="sending = true">
+                                    @csrf
+                                    <input name="note" maxlength="255" required placeholder="Note (ex. payé par le patron)" aria-label="Note pour ignorer l'échéance" class="field-input min-w-0 flex-1">
+                                    <button type="submit" class="btn-secondary" :disabled="sending">Ignorer</button>
+                                </form>
+                            @endif
+                        </li>
+                    @endforeach
+                </ul>
+                @error('expense')<p class="field-error">{{ $message }}</p>@enderror
+                @error('note')<p class="field-error">{{ $message }}</p>@enderror
+            </section>
+        @endif
+
         @if ($canSeeBalances)
             <section class="mb-6 grid gap-3 sm:grid-cols-2" aria-label="Soldes">
                 @foreach ([['Solde du tiroir', $drawer], ['Solde du coffre', $safe]] as [$label, $balances])

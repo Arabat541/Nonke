@@ -27,11 +27,12 @@
         </section>
     @endif
 
-    @if ($cash['toVerify'] > 0 || $cash['toClose'] > 0)
+    @if ($cash['toVerify'] > 0 || $cash['toClose'] > 0 || $cash['expenses'] > 0)
         <section class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Caisse">
             @foreach ([
                 ['count' => $cash['toVerify'], 'label' => 'Caisse à vérifier', 'tone' => 'amber'],
                 ['count' => $cash['toClose'], 'label' => 'Caisse vérifiée à clôturer', 'tone' => 'blue'],
+                ['count' => $cash['expenses'], 'label' => 'Dépenses à approuver', 'tone' => 'amber'],
             ] as $card)
                 @if ($card['count'] > 0)
                     <a href="{{ route('caisse.index') }}" @class([

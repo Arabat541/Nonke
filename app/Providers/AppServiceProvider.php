@@ -12,6 +12,7 @@ use App\Models\Inventory;
 use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Purchase;
+use App\Models\RecurringExpense;
 use App\Models\Sale;
 use App\Models\StockTransfer;
 use App\Models\User;
@@ -52,6 +53,7 @@ class AppServiceProvider extends ServiceProvider
             'cash_movement' => CashMovement::class,
             'cash_closing' => CashClosing::class,
             'cash_collection' => CashCollection::class,
+            'recurring_expense' => RecurringExpense::class,
         ]);
 
         // Le patron a tous les droits, quelles que soient ses cases.

@@ -14,6 +14,7 @@ use App\Http\Controllers\PhoneModelController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ReceiptController;
+use App\Http\Controllers\RecurringExpenseController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SaleWorkflowController;
 use App\Http\Controllers\SettingController;
@@ -125,6 +126,9 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
     Route::post('/caisse/collecte', [CashOperationController::class, 'collect'])->name('caisse.collect.store');
     Route::get('/caisse/ajustement', [CashOperationController::class, 'adjustForm'])->name('caisse.adjust');
     Route::post('/caisse/ajustement', [CashOperationController::class, 'adjust'])->name('caisse.adjust.store');
+    Route::get('/depenses/{expense}/approbation', [RecurringExpenseController::class, 'approveForm'])->name('depenses.approve');
+    Route::post('/depenses/{expense}/approbation', [RecurringExpenseController::class, 'approve'])->name('depenses.approve.store');
+    Route::post('/depenses/{expense}/saut', [RecurringExpenseController::class, 'skip'])->name('depenses.skip');
 
     // Transferts de stock entre boutiques.
     Route::middleware('can:transferts.valider')->group(function () {
@@ -161,6 +165,11 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
             ->except(['show', 'destroy']);
         Route::patch('/boutiques/{shop}/archiver', [ShopController::class, 'archive'])->name('boutiques.archive');
         Route::patch('/boutiques/{shop}/reactiver', [ShopController::class, 'restore'])->name('boutiques.restore');
+
+        Route::get('/boutiques/{shop}/depenses/creer', [RecurringExpenseController::class, 'create'])->name('boutiques.depenses.create');
+        Route::post('/boutiques/{shop}/depenses', [RecurringExpenseController::class, 'store'])->name('boutiques.depenses.store');
+        Route::get('/boutiques/{shop}/depenses/{expense}/modifier', [RecurringExpenseController::class, 'edit'])->name('boutiques.depenses.edit');
+        Route::put('/boutiques/{shop}/depenses/{expense}', [RecurringExpenseController::class, 'update'])->name('boutiques.depenses.update');
 
         Route::resource('utilisateurs', UserController::class)
             ->parameters(['utilisateurs' => 'user'])

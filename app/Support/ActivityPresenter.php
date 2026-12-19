@@ -6,6 +6,7 @@ use App\Enums\CashBucket;
 use App\Enums\CashPlace;
 use App\Enums\DeviceCondition;
 use App\Enums\DeviceStatus;
+use App\Enums\ExpenseRhythm;
 use App\Models\PhoneModel;
 use App\Models\Shop;
 
@@ -202,8 +203,27 @@ class ActivityPresenter
         $add('Compté', $pockets($properties['counted'] ?? null));
         $add('Collecté', $pockets($properties['collected'] ?? null));
         $add('Écarts', $pockets($properties['differences'] ?? null, true));
+        $add('Échéance', isset($properties['due_on']) ? date('d/m/Y', strtotime($properties['due_on'])) : null);
         $add('Motif', $properties['reason'] ?? null);
         $add('Note', $properties['note'] ?? null);
+
+        // Création ou modification d'une dépense récurrente : valeurs avant/après.
+        $labels = ['label' => 'Libellé', 'planned_amount' => 'Montant prévu', 'rhythm' => 'Rythme', 'next_due_on' => 'Prochaine échéance',
+            'approvable_by_manager' => 'Approuvable par le gérant', 'active' => 'Active'];
+        foreach ($properties['attributes'] ?? [] as $key => $value) {
+            if (! isset($labels[$key])) {
+                continue;
+            }
+            $format = fn ($v) => match (true) {
+                $v === null || $v === '' => '',
+                is_bool($v) => $v ? 'Oui' : 'Non',
+                $key === 'planned_amount' => fcfa((int) $v),
+                $key === 'rhythm' => ExpenseRhythm::tryFrom((string) $v)?->label() ?? (string) $v,
+                $key === 'next_due_on' => date('d/m/Y', strtotime((string) $v)),
+                default => (string) $v,
+            };
+            $rows[] = ['label' => $labels[$key], 'old' => $format($properties['old'][$key] ?? null), 'new' => $format($value)];
+        }
 
         return $rows;
     }
