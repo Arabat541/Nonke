@@ -14,4 +14,11 @@ class PhoneTest extends TestCase
         $this->assertSame('0707070707', Phone::normalize('00225 0707070707'));
         $this->assertSame('0707070707', Phone::normalize('07.07.07.07.07'));
     }
+
+    public function test_affiche_les_numeros_par_paires(): void
+    {
+        $this->assertSame("07\u{00A0}07\u{00A0}07\u{00A0}07\u{00A0}07", Phone::format('0707070707'));
+        $this->assertSame('123', Phone::format('123'));
+        $this->assertSame('', Phone::format(null));
+    }
 }

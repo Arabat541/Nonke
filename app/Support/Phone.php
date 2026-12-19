@@ -19,4 +19,16 @@ class Phone
 
         return $chiffres;
     }
+
+    /**
+     * Affiche un numéro de 10 chiffres par paires : « 07 07 07 07 07 » (espaces insécables).
+     */
+    public static function format(?string $numero): string
+    {
+        if ($numero === null || ! preg_match('/^\d{10}$/', $numero)) {
+            return (string) $numero;
+        }
+
+        return implode("\u{00A0}", str_split($numero, 2));
+    }
 }

@@ -34,6 +34,14 @@ class Shop extends Model
             ->dontSubmitEmptyLogs();
     }
 
+    /**
+     * Nom affiché : « Nonké Abengourou ». Le nom commercial vient de la fiche, jamais du code.
+     */
+    public function displayName(): string
+    {
+        return trim($this->name.' '.$this->city);
+    }
+
     public function users(): HasMany
     {
         return $this->hasMany(User::class);
