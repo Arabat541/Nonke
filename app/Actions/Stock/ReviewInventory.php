@@ -19,10 +19,11 @@ use App\Models\StockMovement;
  * - Appareil attendu (en stock, à réparer, prêt à vendre) non lu : « perdu », sauf s'il a un mouvement dans la
  *   boutique depuis l'ouverture (réservé puis abandonné, vente annulée…) : « non vérifié », sans effet.
  * - Appareil perdu de cette boutique, lu : « retrouvé ».
- * - Appareil de cette boutique lu puis réservé ou vendu : « sorti », sans effet, avec le numéro de la vente.
+ * - Appareil de cette boutique lu, réservé ou vendu pendant l'inventaire (mouvement depuis l'ouverture) : « sorti », sans effet, avec le numéro de la vente.
  * - IMEI lu inconnu, d'une autre boutique, ou vendu sans vente enregistrée : « inconnu », sans effet.
  * - Accessoire de la boutique : compté (0 s'il n'a pas été compté) + mouvements depuis le comptage (`moved`)
  *   contre la quantité en stock. Sans repère (inventaire ouvert avant la mise à jour) : pas de correction.
+ *   Compté + vendu depuis < 0 : « à recompter », la validation est refusée jusqu'au recomptage.
  * - Accessoire compté absent de la boutique : nouvelle ligne de stock à la validation.
  */
 class ReviewInventory
@@ -61,7 +62,7 @@ class ReviewInventory
 
         foreach ($scans as $imei => $scan) {
             $device = $found[$imei] ?? null;
-            $sale = $device && $device->status !== DeviceStatus::Perdu ? $this->saleOf($device) : null;
+            $sale = $device && $device->status !== DeviceStatus::Perdu && $this->movedSinceOpening($inventory, $device) ? $this->saleOf($device) : null;
             $lines[] = match (true) {
                 $device?->status === DeviceStatus::Perdu => $this->deviceLine($device, 1, 'retrouve'),
                 $sale !== null => ['label' => 'Vendu ou réservé : '.$sale->displayNumber()] + $this->deviceLine($device, 1, 'sorti'),
@@ -84,7 +85,12 @@ class ReviewInventory
                 'item_type' => 'product', 'item_id' => $product->id, 'accessory_id' => $product->accessory_id,
                 'label' => $product->accessory->name, 'imei' => null,
                 'expected' => $product->quantity, 'counted' => $counted, 'moved' => $moved, 'difference' => $difference,
-                'outcome' => $difference === 0 ? 'ok' : 'ajuste', 'reason' => $count?->reason, 'unit_cost' => $product->average_cost,
+                // Compté + vendu depuis < 0 : le comptage est forcément faux, on ne devine pas le stock.
+                'outcome' => match (true) {
+                    $counted + $moved < 0 => 'a_recompter',
+                    $difference === 0 => 'ok',
+                    default => 'ajuste',
+                }, 'reason' => $count?->reason, 'unit_cost' => $product->average_cost,
             ];
         }
 
@@ -113,6 +119,13 @@ class ReviewInventory
             'difference' => in_array($outcome, ['non_verifie', 'sorti'], true) ? 0 : $counted - $expected,
             'outcome' => $outcome, 'reason' => null, 'unit_cost' => $device->costPrice(),
         ];
+    }
+
+    private function movedSinceOpening(Inventory $inventory, Device $device): bool
+    {
+        return $inventory->opened_movement_id !== null && StockMovement::withoutGlobalScopes()
+            ->where('shop_id', $inventory->shop_id)->where('item_type', 'device')->where('item_id', $device->id)
+            ->where('id', '>', $inventory->opened_movement_id)->exists();
     }
 
     /** Dernière vente (en attente ou encaissée) de l'appareil, même boutique : pas de fuite. */

@@ -4,6 +4,9 @@
 
     <form method="POST" action="{{ route('inventaires.validate', $inventory) }}" x-data="{ envoi: false }" @submit="envoi = true">
         @csrf
+        @foreach ($errors->getMessages() as $key => $messages)
+            @if (str_starts_with($key, 'counts.'))<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $messages[0] }}</div>@endif
+        @endforeach
         @error('inventory')<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
 
         <p class="mb-4 text-sm text-slate-600">{{ $okCount }} article{{ $okCount > 1 ? 's' : '' }} conforme{{ $okCount > 1 ? 's' : '' }}.
@@ -22,6 +25,10 @@
                                         @case('perdu') non lu : sera marqué perdu @break
                                         @case('retrouve') déclaré perdu, lu : sera remis en stock @break
                                         @case('non_verifie') A bougé pendant l'inventaire, non vérifié : aucun effet sur le stock @break
+                                        @case('a_recompter')
+                                            <span class="font-medium text-red-700">Comptage inférieur aux ventes faites depuis : recomptez cet article</span> ·
+                                            @include('inventories._counts', ['counted' => $line['counted'], 'moved' => $line['moved'], 'expected' => $line['expected']])
+                                        @break
                                         @case('sorti')
                                         @case('inconnu') aucun effet sur le stock @break
                                         @default @include('inventories._counts', ['counted' => $line['counted'], 'moved' => $line['moved'], 'expected' => $line['expected']])

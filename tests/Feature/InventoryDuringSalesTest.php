@@ -12,6 +12,7 @@ use App\Actions\Stock\ValidateInventory;
 use App\Enums\DeviceStatus;
 use App\Enums\MovementType;
 use App\Enums\SaleStatus;
+use App\Exceptions\StockRuleViolation;
 use App\Models\Inventory;
 use App\Models\InventoryCount;
 use App\Models\Product;
@@ -275,5 +276,46 @@ class InventoryDuringSalesTest extends TestCase
             ->assertSee('Compté 10 · Vendu / rendu depuis −2 · Attendu 8')
             ->assertSee('pendant l', false)->assertSee('inventaire, non vérifié')
             ->assertSee('Vendu ou réservé : '.$sale->displayNumber());
+    }
+
+    public function test_comptage_inferieur_aux_ventes_depuis_demande_un_recomptage(): void
+    {
+        $inventory = $this->open();
+        $this->countCoques($inventory, 2, 'Casse');
+        $this->sellCoques(3);
+        $movements = StockMovement::withoutGlobalScopes()->count();
+
+        $this->assertSame('a_recompter', $this->line($this->review($inventory), 'product', $this->coque->id)['outcome']);
+        $this->actAs($this->gerantA);
+        $this->get("/inventaires/{$inventory->id}/revue")->assertOk()->assertSee('Comptage inférieur aux ventes faites depuis : recomptez cet article');
+
+        try {
+            $this->validate($inventory);
+            $this->fail('La validation aurait dû demander un recomptage.');
+        } catch (StockRuleViolation $e) {
+            $this->assertArrayHasKey("counts.{$this->coque->accessory_id}", $e->errors);
+        }
+        $this->assertSame(7, $this->coque->fresh()->quantity);
+        $this->assertSame($movements, StockMovement::withoutGlobalScopes()->count());
+        $this->assertTrue($inventory->fresh()->isOpen());
+        $this->assertSame(0, $inventory->lines()->count());
+
+        $this->countCoques($inventory, 6, 'Casse');
+        $this->validate($inventory);
+        $this->assertSame(6, $this->coque->fresh()->quantity);
+        $this->assertQuantitiesMatchMovements();
+    }
+
+    public function test_appareil_vendu_avant_l_ouverture_et_lu_reste_inconnu(): void
+    {
+        $phone = $this->deviceIn($this->a);
+        $this->sell(['imeis' => [$phone->imei], 'payments' => [['method' => 'especes', 'amount' => 250000]]]);
+        $inventory = $this->open();
+        $this->countCoques($inventory, 10);
+        $this->scan($inventory, $phone->imei);
+
+        $lines = collect($this->review($inventory));
+        $this->assertSame(1, $lines->where('outcome', 'inconnu')->count());
+        $this->assertSame(0, $lines->where('outcome', 'sorti')->count());
     }
 }

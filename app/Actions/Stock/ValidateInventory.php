@@ -39,6 +39,16 @@ class ValidateInventory
 
             $lines = app(ReviewInventory::class)->handle($inventory);
 
+            $recount = [];
+            foreach ($lines as $line) {
+                if ($line['outcome'] === 'a_recompter') {
+                    $recount["counts.{$line['accessory_id']}"] = "Le comptage de « {$line['label']} » est inférieur aux ventes faites depuis le comptage : recomptez cet article.";
+                }
+            }
+            if ($recount) {
+                throw new StockRuleViolation($recount);
+            }
+
             $missingReasons = [];
             foreach ($lines as $line) {
                 if ($line['outcome'] === 'ajuste' && $line['reason'] === null) {
