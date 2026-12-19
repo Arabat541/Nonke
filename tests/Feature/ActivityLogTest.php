@@ -31,12 +31,12 @@ class ActivityLogTest extends TestCase
         $this->actingAs(User::factory()->patron()->create());
         $ancien = $this->a->city;
 
-        $this->a->update(['city' => 'Agnibilékrou']);
+        $this->a->update(['city' => 'Ville hors liste']);
 
         $log = Activity::where('log_name', 'boutiques')->where('event', 'updated')->latest('id')->first();
         $this->assertNotNull($log);
         $this->assertSame($ancien, $log->properties['old']['city']);
-        $this->assertSame('Agnibilékrou', $log->properties['attributes']['city']);
+        $this->assertSame('Ville hors liste', $log->properties['attributes']['city']);
     }
 
     public function test_une_action_dun_vendeur_porte_sa_boutique(): void

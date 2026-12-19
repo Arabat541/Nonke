@@ -12,14 +12,15 @@ class ShopFactory extends Factory
 {
     public function definition(): array
     {
-        $ville = fake()->randomElement(['Abengourou', 'Agnibilékrou', 'Bondoukou', 'Daoukro', 'Bouaké', 'Yamoussoukro', 'Daloa', 'Korhogo', 'Man', 'Gagnoa', 'San-Pédro', 'Divo']);
+        // Noms neutres : un nom réel (Abengourou…) pourrait coïncider avec ceux qu'un test vérifie.
+        $ville = 'Ville '.fake()->unique()->numerify('###');
 
         return [
             'name' => 'Nonké',
             'city' => $ville,
             'address' => 'Quartier Commerce',
             'phone_1' => '07'.fake()->numerify('########'),
-            'receipt_prefix' => strtoupper(substr(preg_replace('/[^A-Za-z]/', '', $ville), 0, 3)).fake()->unique()->numerify('##'),
+            'receipt_prefix' => 'T'.fake()->unique()->numerify('####'),
             'is_active' => true,
         ];
     }
