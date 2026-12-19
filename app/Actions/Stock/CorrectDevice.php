@@ -11,7 +11,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Correction d'une erreur de saisie sur la fiche d'un appareil ni vendu ni en transit, par le patron seul.
+ * Correction d'une erreur de saisie sur la fiche d'un appareil ni vendu, ni réservé, ni en transit, par le patron seul.
  * Chaque correction va au journal « stock » avec les valeurs avant et après.
  */
 class CorrectDevice
@@ -20,7 +20,7 @@ class CorrectDevice
 
     public static function allowed(User $actor, Device $device): bool
     {
-        return $actor->isPatron() && ! in_array($device->status, [DeviceStatus::Vendu, DeviceStatus::EnTransit], true);
+        return $actor->isPatron() && ! in_array($device->status, [DeviceStatus::Vendu, DeviceStatus::EnTransit, DeviceStatus::Reserve], true);
     }
 
     /**

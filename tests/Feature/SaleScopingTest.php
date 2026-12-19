@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Stock\CorrectDevice;
 use App\Actions\Stock\SendTransfer;
 use App\Enums\DeviceStatus;
 use App\Enums\PaymentKind;
@@ -14,6 +15,7 @@ use App\Models\Shop;
 use App\Models\User;
 use App\Support\ShopContext;
 use Database\Seeders\RolesAndPermissionsSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use LogicException;
@@ -108,5 +110,19 @@ class SaleScopingTest extends TestCase
             $this->assertArrayHasKey('imeis.0', $e->errors);
         }
         $this->assertSame(DeviceStatus::Reserve, $device->fresh()->status);
+    }
+
+    public function test_correction_refusee_pour_un_appareil_reserve(): void
+    {
+        $patron = User::factory()->patron()->create();
+        $device = Device::factory()->for($this->shopA)->create(['status' => DeviceStatus::Reserve]);
+
+        $this->assertFalse(CorrectDevice::allowed($patron, $device));
+
+        $this->expectException(AuthorizationException::class);
+        app(CorrectDevice::class)->handle($patron, $device, [
+            'phone_model_id' => $device->phone_model_id, 'imei' => $device->imei,
+            'condition' => $device->condition->value, 'acquisition_cost' => 1,
+        ]);
     }
 }
