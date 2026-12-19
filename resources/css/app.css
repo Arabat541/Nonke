@@ -1,0 +1,14 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    /* Couleur Nonké : à valider par le patron en fin d'étape 1. Seul endroit où elle est définie. */
+    --color-primary: #1D4ED8;
+    --color-primary-dark: #1E40AF;
+    --color-primary-light: #DBEAFE;
+
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+}
