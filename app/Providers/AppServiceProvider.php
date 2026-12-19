@@ -4,8 +4,10 @@ namespace App\Providers;
 
 use App\Listeners\LogAuthEvents;
 use App\Models\Device;
+use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\Purchase;
+use App\Models\StockTransfer;
 use App\Models\User;
 use App\Support\ShopContext;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -36,6 +38,8 @@ class AppServiceProvider extends ServiceProvider
             'device' => Device::class,
             'product' => Product::class,
             'purchase' => Purchase::class,
+            'transfer' => StockTransfer::class,
+            'inventory' => Inventory::class,
         ]);
 
         // Le patron a tous les droits, quelles que soient ses cases.
