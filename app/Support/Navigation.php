@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Http\Controllers\CashController;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 
@@ -22,6 +23,7 @@ class Navigation
             ['label' => 'Ventes', 'route' => 'ventes.index', 'icon' => 'receipt', 'active' => 'ventes.index|ventes.show', 'visible' => $user->can('ventes.vendre')],
             ['label' => 'Stock', 'route' => 'stock.devices', 'icon' => 'box', 'active' => 'stock.*|appareils.*|accessoires-stock.*|arrivages.*', 'visible' => true],
             ['label' => 'Clients', 'route' => 'clients.index', 'icon' => 'users', 'active' => 'clients.*', 'visible' => $user->can('ventes.vendre')],
+            ['label' => 'Caisse', 'route' => 'caisse.index', 'icon' => 'cash', 'active' => 'caisse.*', 'visible' => $user->canAny(CashController::ACCESS)],
             ['label' => 'Transferts', 'route' => 'transferts.index', 'icon' => 'truck', 'active' => 'transferts.*', 'visible' => $user->can('transferts.valider')],
             ['label' => 'Inventaires', 'route' => 'inventaires.index', 'icon' => 'clipboard', 'active' => 'inventaires.*', 'visible' => $user->can('inventaires.faire')],
             ['label' => 'Catalogue', 'route' => 'catalogue.index', 'icon' => 'tag', 'active' => 'catalogue.*|modeles.*|accessoires.*', 'visible' => $user->isPatron()],

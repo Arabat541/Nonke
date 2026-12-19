@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Enums\CashBucket;
+use App\Enums\CashPlace;
 use App\Enums\DeviceCondition;
 use App\Enums\DeviceStatus;
 use App\Models\PhoneModel;
@@ -26,6 +28,7 @@ class ActivityPresenter
         'inventaire' => 'Inventaires',
         'vente' => 'Ventes',
         'client' => 'Clients',
+        'caisse' => 'Caisse',
     ];
 
     private const FIELDS = [
@@ -102,6 +105,10 @@ class ActivityPresenter
             return self::saleRows($properties);
         }
 
+        if ($logName === 'caisse') {
+            return self::cashRows($properties);
+        }
+
         $rows = [];
         foreach ($new as $key => $value) {
             $rows[] = [
@@ -165,6 +172,38 @@ class ActivityPresenter
         $add('Motif', $properties['reason'] ?? null);
         $add('Note', $properties['note'] ?? null);
         $add('Remboursé', isset($properties['refunded']) ? fcfa((int) $properties['refunded']) : null);
+
+        return $rows;
+    }
+
+    /**
+     * Caisse : lieu, moyen, montant, montants par poche (calculé, compté, collecté, écarts), motif, note.
+     *
+     * @return list<array{label: string, old: string, new: string}>
+     */
+    private static function cashRows(array $properties): array
+    {
+        $rows = [];
+        $add = function (string $label, ?string $value) use (&$rows): void {
+            if ($value !== null && $value !== '') {
+                $rows[] = ['label' => $label, 'old' => '', 'new' => $value];
+            }
+        };
+        $pockets = fn (?array $amounts, bool $skipZero = false) => collect($amounts ?? [])
+            ->reject(fn ($amount) => $skipZero && (int) $amount === 0)
+            ->map(fn ($amount, string $key) => (CashBucket::tryFrom($key)?->label() ?? $key).' '.fcfa((int) $amount))
+            ->implode(', ');
+
+        $add('Recomptage', ! empty($properties['recount']) ? 'Oui' : null);
+        $add('Lieu', isset($properties['place']) ? (CashPlace::tryFrom($properties['place'])?->label() ?? $properties['place']) : null);
+        $add('Moyen', isset($properties['bucket']) ? (CashBucket::tryFrom($properties['bucket'])?->label() ?? $properties['bucket']) : null);
+        $add('Montant', isset($properties['amount']) ? fcfa((int) $properties['amount']) : null);
+        $add('Calculé', $pockets($properties['expected'] ?? null));
+        $add('Compté', $pockets($properties['counted'] ?? null));
+        $add('Collecté', $pockets($properties['collected'] ?? null));
+        $add('Écarts', $pockets($properties['differences'] ?? null, true));
+        $add('Motif', $properties['reason'] ?? null);
+        $add('Note', $properties['note'] ?? null);
 
         return $rows;
     }

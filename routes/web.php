@@ -3,6 +3,8 @@
 use App\Http\Controllers\AccessoryController;
 use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\CashController;
+use App\Http\Controllers\CashOperationController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
@@ -105,6 +107,23 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::patch('/ventes/{sale}/abandon', [SaleWorkflowController::class, 'abandon'])->name('ventes.abandon');
         Route::patch('/ventes/{sale}/annulation', [SaleWorkflowController::class, 'cancel'])->name('ventes.cancel');
     });
+
+    // Caisse de la boutique consultée : droits contrôlés par le contrôleur (l'un des droits de caisse, puis allowed()).
+    Route::get('/caisse', [CashController::class, 'index'])->name('caisse.index');
+    Route::get('/caisse/comptage', [CashController::class, 'countForm'])->name('caisse.count');
+    Route::post('/caisse/comptage', [CashController::class, 'count'])->name('caisse.count.store');
+    Route::get('/caisse/clotures/{closing}', [CashController::class, 'show'])->name('caisse.closings.show');
+    Route::get('/caisse/clotures/{closing}/verification', [CashController::class, 'reviewForm'])->name('caisse.review');
+    Route::post('/caisse/clotures/{closing}/verification', [CashController::class, 'review'])->name('caisse.review.store');
+    Route::post('/caisse/clotures/{closing}/cloture', [CashController::class, 'close'])->name('caisse.close');
+    Route::get('/caisse/depense', [CashOperationController::class, 'expenseForm'])->name('caisse.expense');
+    Route::post('/caisse/depense', [CashOperationController::class, 'expense'])->name('caisse.expense.store');
+    Route::get('/caisse/coffre-vers-tiroir', [CashOperationController::class, 'safeMoveForm'])->name('caisse.safe-move');
+    Route::post('/caisse/coffre-vers-tiroir', [CashOperationController::class, 'safeMove'])->name('caisse.safe-move.store');
+    Route::get('/caisse/collecte', [CashOperationController::class, 'collectForm'])->name('caisse.collect');
+    Route::post('/caisse/collecte', [CashOperationController::class, 'collect'])->name('caisse.collect.store');
+    Route::get('/caisse/ajustement', [CashOperationController::class, 'adjustForm'])->name('caisse.adjust');
+    Route::post('/caisse/ajustement', [CashOperationController::class, 'adjust'])->name('caisse.adjust.store');
 
     // Transferts de stock entre boutiques.
     Route::middleware('can:transferts.valider')->group(function () {

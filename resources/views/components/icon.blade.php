@@ -42,6 +42,9 @@
         @case('receipt')
             <path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9.5 8h5M9.5 12h5"/>
             @break
+        @case('cash')
+            <rect x="2.5" y="6" width="19" height="12" rx="1.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v5M18 9.5v5"/>
+            @break
         @case('chevron-right')
             <path d="m9 6 6 6-6 6"/>
             @break
