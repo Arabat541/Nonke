@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\SettingController;
@@ -40,5 +41,7 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::patch('/utilisateurs/{user}/activation', [UserController::class, 'toggle'])->name('utilisateurs.toggle');
         Route::get('/utilisateurs/{user}/droits', [UserPermissionController::class, 'edit'])->name('utilisateurs.droits.edit');
         Route::put('/utilisateurs/{user}/droits', [UserPermissionController::class, 'update'])->name('utilisateurs.droits.update');
+
+        Route::get('/journal', [ActivityLogController::class, 'index'])->name('journal.index');
     });
 });
