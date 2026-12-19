@@ -18,7 +18,7 @@ export PATH="/c/laragon/bin/php/php-8.3.37-Win32-vs16-x64:/c/laragon/bin/nodejs/
 - Tests (MySQL database `nonke_test`, set in phpunit.xml): `php artisan test`; one test: `php artisan test --filter=test_name` or `--filter=ClassName`.
 - Format: `php vendor/bin/pint`.
 - Front: `npm run build` (or `npm run dev`). Serve: `php artisan serve`.
-- Fresh local DB with demo data: `php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder` (patron `0101010101`, gérant/vendeur `020202020x` and `030303030x`, password `password`; the Abengourou gérant has `stock.acheter`; one purchase per shop).
+- Fresh local DB with demo data: `php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder` (patron `0101010101`, gérant/vendeur `020202020x` and `030303030x`, password `password`; the Abengourou gérant has `stock.acheter`; one purchase per shop, one received transfer, one transfer in alert, one validated inventory with a gap in the second shop).
 - First patron in production: `php artisan nonke:create-patron`. `DatabaseSeeder` only seeds roles/permissions and settings (idempotent, safe in production).
 - In Git Bash, set `MSYS_NO_PATHCONV=1` before passing a URL path like `/` to a PHP script, or it is rewritten to a Windows path.
 
@@ -44,6 +44,15 @@ export PATH="/c/laragon/bin/php/php-8.3.37-Win32-vs16-x64:/c/laragon/bin/nodejs/
 - IMEI lookups that must cross shops use `Device::withoutGlobalScope('shop')`; never tell a gérant/vendeur which shop holds an IMEI. To change a row's shop as a non-patron, call `$model->moveToShop($id)` before saving (the trait otherwise reverts it).
 - Prices: new device = patron only (`prix.fixer_neuf` is in `config('nonke_permissions.patron_only')`, never grantable); used device and accessory = `prix.fixer_occasion`; stock purchases = `stock.acheter` (off by default). Costs are shown only with `marges.voir`, including in history (`App\Support\StockHistory`). Price changes are logged (log `prix`, updates only); patron corrections under log `stock`.
 - Mobile bottom bar shows at most 5 entries (`Navigation::bottom`), the rest under `/menu`.
+
+## How stage 3 implemented transfers and inventory
+
+- `StockTransfer` is not `BelongsToShop`: its own global scope `shop` shows a transfer to both its sending and receiving shop. Items (`StockTransferItem`) point to the sender's `device`/`product` row and keep `previous_status` (restored on cancel, receipt, return) and `unit_cost`. Costs are never shown on transfer screens.
+- During transit a device stays in the sending shop with status `en_transit`; `ReceiveTransfer` moves it with `moveToShop()` and keeps its sale price and costs. Accessories leave the sender at send time and join the receiver's product line (created if missing, weighted average cost, sender's price if none).
+- Actions in `app/Actions/Stock`: `SendTransfer` (idempotency key, number `{receipt_prefix}-T0001`), `CancelTransfer`, `ReceiveTransfer`, `SettleTransfer` (patron only, note required), `MarkDeviceFound`, `OpenInventory`, `RecordInventoryScan`, `RecordInventoryCount`, `ReviewInventory` (read-only comparison), `ValidateInventory`, `CancelInventory`. Each exposes a static `allowed()` used by controllers and views instead of policies (`Gate::before` would bypass status checks for the patron).
+- Device status `perdu` (missing after a transfer settlement or an inventory): not sellable, not listed in stock by default. Movement types `transfert_retour` and `perte` (quantity 0, the trace of a loss whose quantity already left); `ajustement` for inventory gaps and found devices.
+- `App\Support\InventoryGuard::ensureNoOpenInventory()`: while a shop has an open inventory, no transfer in or out and no purchase. An inventory cannot open while a transfer of that shop is in transit. Counting is blind (expected quantities never sent to the counting page); `inventory_counts` are keyed by `accessory_id` so an accessory missing from the shop can be counted; results are frozen in `inventory_lines` and `inventories.below_threshold`.
+- Transfer alert computed on read: `StockTransfer::alert()` / `isAlert()` against the `transfert_alerte_heures` setting (no scheduled job).
 
 ## Build order
 

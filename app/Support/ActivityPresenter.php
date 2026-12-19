@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Enums\DeviceCondition;
+use App\Enums\DeviceStatus;
 use App\Models\PhoneModel;
 use App\Models\Shop;
 
@@ -21,6 +22,8 @@ class ActivityPresenter
         'catalogue' => 'Catalogue',
         'prix' => 'Prix de vente',
         'stock' => 'Stock',
+        'transfert' => 'Transferts',
+        'inventaire' => 'Inventaires',
     ];
 
     private const FIELDS = [
@@ -36,7 +39,13 @@ class ActivityPresenter
         'transfert_alerte_heures' => 'Alerte des transferts (heures)',
         'sale_price' => 'Prix de vente', 'alert_threshold' => "Seuil d'alerte", 'imei' => 'IMEI',
         'phone_model_id' => 'Modèle', 'condition' => 'État', 'storage' => 'Capacité', 'color' => 'Couleur',
-        'acquisition_cost' => "Prix d'achat",
+        'acquisition_cost' => "Prix d'achat", 'status' => 'Statut',
+    ];
+
+    /** Résultats d'inventaire : singulier, pluriel. */
+    private const GAPS = [
+        'perdu' => ['perdu', 'perdus'], 'retrouve' => ['retrouvé', 'retrouvés'],
+        'ajuste' => ['ajusté', 'ajustés'], 'inconnu' => ['IMEI inconnu', 'IMEI inconnus'],
     ];
 
     private const MONEY = ['sale_price', 'acquisition_cost', 'average_cost'];
@@ -83,6 +92,10 @@ class ActivityPresenter
             return [['label' => 'Numéro saisi', 'old' => '', 'new' => Phone::format($properties['identifiant'])]];
         }
 
+        if ($logName === 'transfert' || $logName === 'inventaire') {
+            return self::documentRows($properties);
+        }
+
         $rows = [];
         foreach ($new as $key => $value) {
             $rows[] = [
@@ -90,6 +103,34 @@ class ActivityPresenter
                 'old' => isset($old[$key]) && $old[$key] !== '' ? self::value($key, $old[$key]) : '',
                 'new' => self::value($key, $value),
             ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Transferts et inventaires : numéro, destination, note, motif, écarts.
+     *
+     * @return list<array{label: string, old: string, new: string}>
+     */
+    private static function documentRows(array $properties): array
+    {
+        $rows = [];
+        $add = function (string $label, ?string $value) use (&$rows): void {
+            if ($value !== null && $value !== '') {
+                $rows[] = ['label' => $label, 'old' => '', 'new' => $value];
+            }
+        };
+
+        $add('Transfert', $properties['number'] ?? null);
+        $add('Destination', isset($properties['to_shop_id']) ? self::value('shop_id', $properties['to_shop_id']) : null);
+        $add('Note', $properties['note'] ?? null);
+        $add('Motif', $properties['reason'] ?? null);
+
+        if (! empty($properties['gaps'])) {
+            $add('Écarts', collect($properties['gaps'])
+                ->map(fn (int $n, string $outcome) => $n.' '.(self::GAPS[$outcome][$n > 1 ? 1 : 0] ?? $outcome))
+                ->implode(', '));
         }
 
         return $rows;
@@ -104,6 +145,7 @@ class ActivityPresenter
             in_array($key, self::MONEY, true) => fcfa((int) $value),
             $key === 'phone_model_id' => PhoneModel::find($value)?->label() ?? "#$value",
             $key === 'condition' => DeviceCondition::tryFrom((string) $value)?->label() ?? (string) $value,
+            $key === 'status' => DeviceStatus::tryFrom((string) $value)?->label() ?? (string) $value,
             in_array($key, ['phone', 'phone_1', 'phone_2'], true) => Phone::format((string) $value),
             is_array($value) => implode(', ', $value),
             default => (string) $value,
