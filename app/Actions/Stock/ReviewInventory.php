@@ -1,0 +1,92 @@
+<?php
+
+namespace App\Actions\Stock;
+
+use App\Enums\DeviceStatus;
+use App\Models\Accessory;
+use App\Models\Device;
+use App\Models\Inventory;
+use App\Models\Product;
+
+/**
+ * Compare le comptage au stock actuel de la boutique, sans rien écrire.
+ *
+ * - Appareil attendu (en stock, à réparer, prêt à vendre) non lu : « perdu ».
+ * - Appareil perdu de cette boutique, lu : « retrouvé ».
+ * - IMEI lu inconnu, vendu ou d'une autre boutique : « inconnu », sans effet.
+ * - Accessoire de la boutique : compté (0 s'il n'a pas été compté) contre la quantité en stock.
+ * - Accessoire compté absent de la boutique : nouvelle ligne de stock à la validation.
+ */
+class ReviewInventory
+{
+    public const EXPECTED = [DeviceStatus::EnStock, DeviceStatus::AReparer, DeviceStatus::PretAVendre];
+
+    /**
+     * @return list<array{item_type: string, item_id: ?int, accessory_id: ?int, label: string, imei: ?string,
+     *     expected: int, counted: int, difference: int, outcome: string, reason: ?string, unit_cost: int}>
+     */
+    public function handle(Inventory $inventory): array
+    {
+        $lines = [];
+        $scans = $inventory->scans()->get()->keyBy('imei');
+
+        $expected = Device::withoutGlobalScope('shop')->with('phoneModel')
+            ->where('shop_id', $inventory->shop_id)->whereIn('status', self::EXPECTED)->orderBy('id')->get();
+
+        foreach ($expected as $device) {
+            $seen = $scans->has($device->imei);
+            $lines[] = $this->deviceLine($device, $seen ? 1 : 0, $seen ? 'ok' : 'perdu');
+            $scans->forget($device->imei);
+        }
+
+        $found = Device::withoutGlobalScope('shop')->with('phoneModel')
+            ->where('shop_id', $inventory->shop_id)->where('status', DeviceStatus::Perdu)
+            ->whereIn('imei', $scans->keys())->get()->keyBy('imei');
+
+        foreach ($scans as $imei => $scan) {
+            $lines[] = isset($found[$imei])
+                ? $this->deviceLine($found[$imei], 1, 'retrouve')
+                : ['item_type' => 'imei', 'item_id' => null, 'accessory_id' => null, 'label' => 'IMEI inconnu dans le stock de cette boutique',
+                    'imei' => $imei, 'expected' => 0, 'counted' => 1, 'difference' => 1, 'outcome' => 'inconnu', 'reason' => null, 'unit_cost' => 0];
+        }
+
+        $counts = $inventory->counts()->get()->keyBy('accessory_id');
+        $products = Product::withoutGlobalScope('shop')->with('accessory')->where('shop_id', $inventory->shop_id)->get()
+            ->sortBy('accessory.name');
+
+        foreach ($products as $product) {
+            $count = $counts->pull($product->accessory_id);
+            $counted = $count?->counted_quantity ?? 0;
+            $difference = $counted - $product->quantity;
+            $lines[] = [
+                'item_type' => 'product', 'item_id' => $product->id, 'accessory_id' => $product->accessory_id,
+                'label' => $product->accessory->name, 'imei' => null,
+                'expected' => $product->quantity, 'counted' => $counted, 'difference' => $difference,
+                'outcome' => $difference === 0 ? 'ok' : 'ajuste', 'reason' => $count?->reason, 'unit_cost' => $product->average_cost,
+            ];
+        }
+
+        $names = Accessory::whereIn('id', $counts->keys())->pluck('name', 'id');
+        foreach ($counts as $accessoryId => $count) {
+            $lines[] = [
+                'item_type' => 'accessory', 'item_id' => $accessoryId, 'accessory_id' => $accessoryId,
+                'label' => $names[$accessoryId] ?? 'Accessoire', 'imei' => null,
+                'expected' => 0, 'counted' => $count->counted_quantity, 'difference' => $count->counted_quantity,
+                'outcome' => $count->counted_quantity === 0 ? 'ok' : 'ajuste', 'reason' => $count->reason, 'unit_cost' => 0,
+            ];
+        }
+
+        return $lines;
+    }
+
+    private function deviceLine(Device $device, int $counted, string $outcome): array
+    {
+        return [
+            'item_type' => 'device', 'item_id' => $device->id, 'accessory_id' => null,
+            'label' => $device->phoneModel->label(), 'imei' => $device->imei,
+            'expected' => $outcome === 'retrouve' ? 0 : 1, 'counted' => $counted,
+            'difference' => $counted - ($outcome === 'retrouve' ? 0 : 1),
+            'outcome' => $outcome, 'reason' => null, 'unit_cost' => $device->costPrice(),
+        ];
+    }
+}
