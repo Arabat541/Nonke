@@ -3,6 +3,8 @@
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\ShopController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\UserPermissionController;
 use App\Http\Controllers\ShopContextController;
 use App\Http\Middleware\EnsureAccountIsUsable;
 use Illuminate\Support\Facades\Route;
@@ -25,5 +27,12 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
             ->except(['show', 'destroy']);
         Route::patch('/boutiques/{shop}/archiver', [ShopController::class, 'archive'])->name('boutiques.archive');
         Route::patch('/boutiques/{shop}/reactiver', [ShopController::class, 'restore'])->name('boutiques.restore');
+
+        Route::resource('utilisateurs', UserController::class)
+            ->parameters(['utilisateurs' => 'user'])
+            ->except(['show', 'destroy']);
+        Route::patch('/utilisateurs/{user}/activation', [UserController::class, 'toggle'])->name('utilisateurs.toggle');
+        Route::get('/utilisateurs/{user}/droits', [UserPermissionController::class, 'edit'])->name('utilisateurs.droits.edit');
+        Route::put('/utilisateurs/{user}/droits', [UserPermissionController::class, 'update'])->name('utilisateurs.droits.update');
     });
 });
