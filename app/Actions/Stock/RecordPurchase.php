@@ -14,6 +14,7 @@ use App\Models\Shop;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Support\Imei;
+use App\Support\InventoryGuard;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -33,6 +34,8 @@ class RecordPurchase
         if ($existing = $this->existing($data['idempotency_key'])) {
             return $existing;
         }
+
+        InventoryGuard::ensureNoOpenInventory((int) $data['shop_id']);
 
         $devices = $this->checkImeis($data['devices'] ?? []);
 
