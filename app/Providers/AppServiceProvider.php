@@ -2,9 +2,12 @@
 
 namespace App\Providers;
 
+use App\Listeners\LogAuthEvents;
 use App\Models\User;
 use App\Support\ShopContext;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -24,5 +27,11 @@ class AppServiceProvider extends ServiceProvider
     {
         // Le patron a tous les droits, quelles que soient ses cases.
         Gate::before(fn (User $user) => $user->isPatron() ? true : null);
+
+        Event::subscribe(LogAuthEvents::class);
+
+        if ($this->app->isProduction()) {
+            URL::forceScheme('https');
+        }
     }
 }

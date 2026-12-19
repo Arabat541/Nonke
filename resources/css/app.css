@@ -9,6 +9,70 @@
     --color-primary-dark: #1E40AF;
     --color-primary-light: #DBEAFE;
 
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    /* Police du système (Roboto sur Android) : rien à télécharger sur une connexion lente. */
+    --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+    --radius-field: 0.375rem;
 }
+
+@layer base {
+    html {
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+        @apply bg-slate-50 text-slate-900 antialiased;
+    }
+
+    /* Montants alignés en colonnes. */
+    .tabular {
+        font-variant-numeric: tabular-nums;
+    }
+
+    :focus-visible {
+        @apply outline-2 outline-offset-2 outline-primary;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after {
+            transition-duration: 0.01ms !important;
+            animation-duration: 0.01ms !important;
+        }
+    }
+}
+
+/* Composants de formulaire et boutons (Tailwind 4 : @utility pour pouvoir les combiner). */
+@utility field-label {
+    @apply mb-1.5 block text-sm font-medium text-slate-700;
+}
+
+@utility field-input {
+    @apply block h-12 w-full rounded-field border border-slate-300 bg-white px-3 text-base text-slate-900 placeholder:text-slate-400;
+    @apply focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none;
+
+    &[aria-invalid='true'] {
+        @apply border-red-600 focus:ring-red-600/20;
+    }
+}
+
+@utility field-error {
+    @apply mt-1.5 text-sm text-red-700;
+}
+
+@utility btn {
+    @apply inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-field px-5 text-base font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60;
+}
+
+@utility btn-primary {
+    @apply btn bg-primary text-white hover:bg-primary-dark active:bg-primary-dark;
+}
+
+@utility btn-secondary {
+    @apply btn border border-slate-300 bg-white text-slate-800 hover:bg-slate-50 active:bg-slate-100;
+}
+
+@utility btn-danger {
+    @apply btn border border-red-200 bg-white text-red-700 hover:bg-red-50;
+}
+
+[x-cloak] { display: none !important; }
