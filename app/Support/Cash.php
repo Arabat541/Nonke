@@ -7,6 +7,7 @@ use App\Enums\CashMovementType;
 use App\Enums\CashPlace;
 use App\Enums\PaymentKind;
 use App\Exceptions\StockRuleViolation;
+use App\Models\CashClosing;
 use App\Models\CashMovement;
 use App\Models\Payment;
 use App\Models\User;
@@ -21,11 +22,12 @@ use Illuminate\Database\Eloquent\Model;
 class Cash
 {
     /**
-     * Solde de chaque poche d'un lieu (toutes les poches, 0 par défaut), éventuellement après une ligne donnée.
+     * Solde de chaque poche d'un lieu (toutes les poches, 0 par défaut), éventuellement après une ligne donnée
+     * et/ou jusqu'à une ligne donnée (incluse).
      *
      * @return array<string, int>
      */
-    public static function balances(int $shopId, CashPlace $place, ?int $afterId = null): array
+    public static function balances(int $shopId, CashPlace $place, ?int $afterId = null, ?int $upToId = null): array
     {
         $balances = array_fill_keys(array_column(CashBucket::cases(), 'value'), 0);
 
@@ -33,6 +35,7 @@ class Cash
             ->where('shop_id', $shopId)
             ->where('place', $place)
             ->when($afterId !== null, fn ($query) => $query->where('id', '>', $afterId))
+            ->when($upToId !== null, fn ($query) => $query->where('id', '<=', $upToId))
             ->groupBy('method', 'network')
             ->selectRaw('method, network, SUM(amount) AS total')
             ->get();
@@ -44,10 +47,15 @@ class Cash
         return $balances;
     }
 
-    /** Argent disponible pour une sortie dans une poche d'un lieu. */
+    /**
+     * Argent disponible pour une sortie dans une poche d'un lieu. Pendant une clôture non terminée, l'argent compté
+     * du tiroir est réservé au coffre : seules comptent les lignes du tiroir arrivées après le repère du comptage.
+     */
     public static function available(int $shopId, CashPlace $place, CashBucket $bucket): int
     {
-        return self::balances($shopId, $place)[$bucket->value];
+        $mark = $place === CashPlace::Tiroir ? CashClosing::open($shopId)?->movement_mark : null;
+
+        return self::balances($shopId, $place, $mark)[$bucket->value];
     }
 
     /**
