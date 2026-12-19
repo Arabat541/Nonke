@@ -39,5 +39,15 @@
         <p class="mt-4 rounded-field bg-slate-50 px-4 py-3 text-sm text-slate-600">Appareil neuf : seul le patron enregistre son prix de vente.</p>
     @endif
 
+    @if ($canMarkFound)
+        <form method="POST" action="{{ route('appareils.retrouve', $device) }}" class="mt-4 rounded-field border border-slate-200 bg-white p-4"
+              x-data="{ envoi: false }" @submit="envoi = true">
+            @csrf @method('PATCH')
+            <p class="mb-3 text-sm text-slate-600">Cet appareil est déclaré perdu. S'il a été retrouvé, il repasse en stock.</p>
+            <x-field name="reason" label="Motif" placeholder="Ex. retrouvé en réserve" required />
+            <button class="btn-primary mt-3 w-full sm:w-auto" :disabled="envoi">Appareil retrouvé</button>
+        </form>
+    @endif
+
     @include('stock._history')
 </x-layouts.app>

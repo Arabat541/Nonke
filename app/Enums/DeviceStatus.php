@@ -9,6 +9,7 @@ enum DeviceStatus: string
     case PretAVendre = 'pret_a_vendre';
     case EnTransit = 'en_transit';
     case Vendu = 'vendu';
+    case Perdu = 'perdu';
 
     public function label(): string
     {
@@ -18,6 +19,7 @@ enum DeviceStatus: string
             self::PretAVendre => 'Prêt à vendre',
             self::EnTransit => 'En transit',
             self::Vendu => 'Vendu',
+            self::Perdu => 'Perdu',
         };
     }
 

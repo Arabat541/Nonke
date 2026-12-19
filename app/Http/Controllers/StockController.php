@@ -24,8 +24,8 @@ class StockController extends Controller
 
         $devices = Device::query()
             ->with(['phoneModel', 'shop'])
-            // Sans filtre de statut, les appareils vendus ne sont pas listés : ils ne sont plus en stock.
-            ->when($status, fn ($q) => $q->where('status', $status), fn ($q) => $q->where('status', '!=', DeviceStatus::Vendu))
+            // Sans filtre de statut, les appareils vendus ou perdus ne sont pas listés : ils ne sont plus en stock.
+            ->when($status, fn ($q) => $q->where('status', $status), fn ($q) => $q->whereNotIn('status', [DeviceStatus::Vendu, DeviceStatus::Perdu]))
             ->when($condition, fn ($q) => $q->where('condition', $condition))
             ->when($imei !== '', fn ($q) => $q->where('imei', 'like', "%{$imei}%"))
             ->when($modelId, fn ($q) => $q->where('phone_model_id', $modelId))
@@ -77,14 +77,14 @@ class StockController extends Controller
     }
 
     /**
-     * Compteurs des onglets : appareils en stock (non vendus) et accessoires sous le seuil.
+     * Compteurs des onglets : appareils en stock (ni vendus ni perdus) et accessoires sous le seuil.
      *
      * @return array{devices: int, below: int}
      */
     private function counts(): array
     {
         return [
-            'devices' => Device::where('status', '!=', DeviceStatus::Vendu)->count(),
+            'devices' => Device::whereNotIn('status', [DeviceStatus::Vendu, DeviceStatus::Perdu])->count(),
             'below' => Product::where('alert_threshold', '>', 0)->whereColumn('quantity', '<=', 'alert_threshold')->count(),
         ];
     }

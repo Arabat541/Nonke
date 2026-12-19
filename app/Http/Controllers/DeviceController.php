@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Stock\CorrectDevice;
+use App\Actions\Stock\MarkDeviceFound;
 use App\Actions\Stock\SetDevicePrice;
 use App\Enums\DeviceCondition;
 use App\Exceptions\StockRuleViolation;
@@ -27,6 +28,7 @@ class DeviceController extends Controller
             'showCosts' => $user->can('marges.voir'),
             'canPrice' => SetDevicePrice::allowed($user, $device),
             'canCorrect' => CorrectDevice::allowed($user, $device),
+            'canMarkFound' => MarkDeviceFound::allowed($user, $device),
         ]);
     }
 
@@ -75,5 +77,20 @@ class DeviceController extends Controller
         }
 
         return redirect()->route('appareils.show', $device)->with('status', 'Fiche corrigée.');
+    }
+
+    public function markFound(Request $request, Device $device, MarkDeviceFound $action): RedirectResponse
+    {
+        abort_unless($request->user()->isPatron(), 403);
+
+        $data = $request->validate(['reason' => ['required', 'string', 'max:255']], [], ['reason' => 'motif']);
+
+        try {
+            $action->handle($request->user(), $device, $data['reason']);
+        } catch (StockRuleViolation $e) {
+            throw ValidationException::withMessages($e->errors);
+        }
+
+        return redirect()->route('appareils.show', $device)->with('status', 'Appareil retrouvé : il est de nouveau en stock.');
     }
 }
