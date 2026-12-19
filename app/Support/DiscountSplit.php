@@ -6,9 +6,9 @@ namespace App\Support;
 class DiscountSplit
 {
     /**
-     * Part de chaque ligne = remise × total de la ligne ÷ somme, arrondie à l'entier inférieur ; le reste
-     * des arrondis va à la ligne au plus gros total (la première en cas d'égalité). La somme des parts
-     * égale toujours la remise.
+     * Méthode du plus fort reste : part de chaque ligne = remise × total de la ligne ÷ somme, arrondie à l'entier
+     * inférieur ; les francs restants vont un par un aux lignes au plus gros reste (la première en cas d'égalité),
+     * sans jamais dépasser le total de la ligne. La somme des parts égale la remise (jusqu'à la somme des lignes).
      *
      * @param  array<int|string, int>  $lineTotals
      * @return array<int|string, int>
@@ -20,15 +20,25 @@ class DiscountSplit
             return array_map(fn () => 0, $lineTotals);
         }
 
-        $shares = array_map(fn (int $total) => intdiv($total * $discount, $sum), $lineTotals);
-
-        $biggest = array_key_first($lineTotals);
+        $shares = [];
+        $remainders = [];
         foreach ($lineTotals as $key => $total) {
-            if ($total > $lineTotals[$biggest]) {
-                $biggest = $key;
+            $shares[$key] = intdiv($total * $discount, $sum);
+            $remainders[$key] = ($total * $discount) % $sum;
+        }
+
+        // Tri stable (PHP 8) : à reste égal, l'ordre des lignes est conservé.
+        arsort($remainders);
+        $left = min($discount, $sum) - array_sum($shares);
+        foreach (array_keys($remainders) as $key) {
+            if ($left <= 0) {
+                break;
+            }
+            if ($shares[$key] < $lineTotals[$key]) {
+                $shares[$key]++;
+                $left--;
             }
         }
-        $shares[$biggest] += $discount - array_sum($shares);
 
         return $shares;
     }

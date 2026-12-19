@@ -201,6 +201,7 @@ class PendingSaleTest extends TestCase
         $this->assertSame(DeviceStatus::Vendu, $this->phone->fresh()->status);
         $this->assertSame(1, Payment::withoutGlobalScopes()->where('sale_id', $sale->id)->count());
         $this->assertSame(236000, (int) Payment::withoutGlobalScopes()->where('sale_id', $sale->id)->sum('amount'));
+        $this->assertSame($sale->total, $sale->netPaid());
         $this->assertSame($movements, $this->movementCount());
     }
 

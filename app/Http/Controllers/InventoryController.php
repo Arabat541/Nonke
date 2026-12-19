@@ -113,18 +113,24 @@ class InventoryController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    public function saveCount(Request $request, Inventory $inventory, RecordInventoryCount $action): JsonResponse
+    public function saveCount(Request $request, Inventory $inventory, RecordInventoryCount $action): JsonResponse|RedirectResponse
     {
         $data = $request->validate([
             'accessory_id' => ['required', 'integer', Rule::exists('accessories', 'id')],
             'counted' => ['required', 'integer', 'min:0', 'max:100000'],
             'reason' => ['nullable', 'string', 'max:255'],
+            'recount' => ['nullable', 'boolean'],
         ]);
 
         try {
-            $count = $action->handle($inventory, (int) $data['accessory_id'], (int) $data['counted'], $data['reason'] ?? null);
+            $count = $action->handle($inventory, (int) $data['accessory_id'], (int) $data['counted'], $data['reason'] ?? null, $request->boolean('recount'));
         } catch (StockRuleViolation $e) {
             throw ValidationException::withMessages($e->errors);
+        }
+
+        // Recomptage depuis l'écran de revue : formulaire classique, retour à la revue.
+        if ($request->boolean('recount')) {
+            return redirect()->route('inventaires.review', $inventory);
         }
 
         return response()->json(['accessory_id' => $count->accessory_id, 'counted' => $count->counted_quantity]);

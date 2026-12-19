@@ -318,4 +318,54 @@ class InventoryDuringSalesTest extends TestCase
         $this->assertSame(1, $lines->where('outcome', 'inconnu')->count());
         $this->assertSame(0, $lines->where('outcome', 'sorti')->count());
     }
+
+    public function test_articles_reserves_par_une_vente_en_attente_sont_signales_a_la_revue(): void
+    {
+        $sale = $this->sell(['accessories' => [['product_id' => $this->coque->id, 'quantity' => 2]], 'discount' => 1000]);
+        $this->assertSame(SaleStatus::EnAttente, $sale->status);
+        $inventory = $this->open();
+        $this->countCoques($inventory, 10);
+
+        $line = $this->line($this->review($inventory), 'product', $this->coque->id);
+        $this->assertSame([2, 'ajuste'], [$line['difference'], $line['outcome']]);
+        $this->assertSame([['number' => $sale->displayNumber(), 'quantity' => 2]], $line['reserved']);
+
+        $this->actAs($this->gerantA);
+        $this->get("/inventaires/{$inventory->id}/revue")->assertOk()->assertSee('dont 2 réservés')->assertSee('vente en attente n° '.$sale->id);
+        $this->get("/inventaires/{$inventory->id}/comptage")->assertOk()->assertSee('Ne comptez pas les articles mis de côté pour une vente en attente.');
+    }
+
+    public function test_appareil_reserve_avant_l_ouverture_puis_lu_est_sorti(): void
+    {
+        $phone = $this->deviceIn($this->a);
+        $sale = $this->sell(['imeis' => [$phone->imei], 'discount' => 20000]);
+        $this->assertSame(DeviceStatus::Reserve, $phone->fresh()->status);
+        $inventory = $this->open();
+        $this->countCoques($inventory, 10);
+        $this->scan($inventory, $phone->imei);
+
+        $line = $this->line($this->review($inventory), 'device', $phone->id);
+        $this->assertSame('sorti', $line['outcome']);
+        $this->assertSame('Vendu ou réservé : '.$sale->displayNumber(), $line['label']);
+    }
+
+    public function test_recompter_la_meme_quantite_avec_force_bouge_le_repere(): void
+    {
+        $inventory = $this->open();
+        $this->countCoques($inventory, 2, 'Casse');
+        $this->sellCoques(3);
+        $this->assertSame('a_recompter', $this->line($this->review($inventory), 'product', $this->coque->id)['outcome']);
+
+        $this->actAs($this->gerantA);
+        app(RecordInventoryCount::class)->handle($inventory, $this->coque->accessory_id, 2, 'Casse');
+        $this->assertSame('a_recompter', $this->line($this->review($inventory), 'product', $this->coque->id)['outcome']);
+
+        app(RecordInventoryCount::class)->handle($inventory, $this->coque->accessory_id, 2, 'Casse', true);
+        $line = $this->line($this->review($inventory), 'product', $this->coque->id);
+        $this->assertNotSame('a_recompter', $line['outcome']);
+        $this->assertSame(0, $line['moved']);
+
+        $this->validate($inventory);
+        $this->assertSame(2, $this->coque->fresh()->quantity);
+    }
 }

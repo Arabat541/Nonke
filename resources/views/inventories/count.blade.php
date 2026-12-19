@@ -56,6 +56,7 @@
                 <button type="button" class="btn-secondary shrink-0" @click="addAccessory()">Ajouter</button>
             </div>
             <p class="mt-3 text-sm text-slate-500">Un accessoire laissé vide compte pour 0.</p>
+            <p class="mt-1 text-sm text-slate-500">Ne comptez pas les articles mis de côté pour une vente en attente.</p>
         </section>
 
         <div class="flex flex-col gap-3 sm:flex-row">

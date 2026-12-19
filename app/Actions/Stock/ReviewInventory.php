@@ -3,6 +3,7 @@
 namespace App\Actions\Stock;
 
 use App\Enums\DeviceStatus;
+use App\Enums\SaleStatus;
 use App\Models\Accessory;
 use App\Models\Device;
 use App\Models\Inventory;
@@ -19,7 +20,7 @@ use App\Models\StockMovement;
  * - Appareil attendu (en stock, à réparer, prêt à vendre) non lu : « perdu », sauf s'il a un mouvement dans la
  *   boutique depuis l'ouverture (réservé puis abandonné, vente annulée…) : « non vérifié », sans effet.
  * - Appareil perdu de cette boutique, lu : « retrouvé ».
- * - Appareil de cette boutique lu, réservé ou vendu pendant l'inventaire (mouvement depuis l'ouverture) : « sorti », sans effet, avec le numéro de la vente.
+ * - Appareil de cette boutique lu, réservé (même avant l'ouverture) ou vendu pendant l'inventaire (mouvement depuis l'ouverture) : « sorti », sans effet, avec le numéro de la vente.
  * - IMEI lu inconnu, d'une autre boutique, ou vendu sans vente enregistrée : « inconnu », sans effet.
  * - Accessoire de la boutique : compté (0 s'il n'a pas été compté) + mouvements depuis le comptage (`moved`)
  *   contre la quantité en stock. Sans repère (inventaire ouvert avant la mise à jour) : pas de correction.
@@ -62,7 +63,9 @@ class ReviewInventory
 
         foreach ($scans as $imei => $scan) {
             $device = $found[$imei] ?? null;
-            $sale = $device && $device->status !== DeviceStatus::Perdu && $this->movedSinceOpening($inventory, $device) ? $this->saleOf($device) : null;
+            // Réservé : sorti quelle que soit la date de la réservation ; vendu : seulement s'il a bougé depuis l'ouverture.
+            $sale = $device && ($device->status === DeviceStatus::Reserve || ($device->status === DeviceStatus::Vendu && $this->movedSinceOpening($inventory, $device)))
+                ? $this->saleOf($device) : null;
             $lines[] = match (true) {
                 $device?->status === DeviceStatus::Perdu => $this->deviceLine($device, 1, 'retrouve'),
                 $sale !== null => ['label' => 'Vendu ou réservé : '.$sale->displayNumber()] + $this->deviceLine($device, 1, 'sorti'),
@@ -74,6 +77,8 @@ class ReviewInventory
         $counts = $inventory->counts()->get()->keyBy('accessory_id');
         $products = Product::withoutGlobalScope('shop')->with('accessory')->where('shop_id', $inventory->shop_id)->get()
             ->sortBy('accessory.name');
+
+        $reserved = $this->reservedBySales($inventory);
 
         foreach ($products as $product) {
             $count = $counts->pull($product->accessory_id);
@@ -91,6 +96,8 @@ class ReviewInventory
                     $difference === 0 => 'ok',
                     default => 'ajuste',
                 }, 'reason' => $count?->reason, 'unit_cost' => $product->average_cost,
+                // Articles déjà sortis du stock par une vente en attente de la boutique : à ne pas compter.
+                'reserved' => $reserved[$product->id] ?? [],
             ];
         }
 
@@ -105,6 +112,23 @@ class ReviewInventory
         }
 
         return $lines;
+    }
+
+    /**
+     * Quantités tenues par les ventes ouvertes (en attente, refusée, à encaisser) de la boutique.
+     *
+     * @return array<int, list<array{number: string, quantity: int}>> par ligne de stock
+     */
+    private function reservedBySales(Inventory $inventory): array
+    {
+        $sales = Sale::withoutGlobalScopes()->where('shop_id', $inventory->shop_id)
+            ->whereIn('status', [SaleStatus::EnAttente, SaleStatus::Refusee, SaleStatus::AEncaisser])->get()->keyBy('id');
+        $reserved = [];
+        foreach (SaleItem::where('item_type', 'product')->whereIn('sale_id', $sales->keys())->orderBy('id')->get() as $item) {
+            $reserved[$item->item_id][] = ['number' => $sales[$item->sale_id]->displayNumber(), 'quantity' => $item->quantity];
+        }
+
+        return $reserved;
     }
 
     private function deviceLine(Device $device, int $counted, string $outcome): array

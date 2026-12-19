@@ -12,25 +12,26 @@ use Illuminate\Support\Facades\DB;
 /**
  * Enregistre (ou corrige) la quantité comptée d'un accessoire du catalogue et le motif d'un éventuel écart.
  * À chaque nouvelle quantité, le repère `movement_mark` (plus grand id de mouvement) est reposé : la validation
- * ajoute au compté ce qui a bougé depuis. Changer seulement le motif ne le bouge pas.
+ * ajoute au compté ce qui a bougé depuis. Changer seulement le motif ne le bouge pas, sauf recomptage explicite (`$forceMark`) : un recomptage honnête
+ * peut donner le même nombre.
  */
 class RecordInventoryCount
 {
     use RequiresOpenInventory;
 
-    public function handle(Inventory $inventory, int $accessoryId, int $counted, ?string $reason): InventoryCount
+    public function handle(Inventory $inventory, int $accessoryId, int $counted, ?string $reason, bool $forceMark = false): InventoryCount
     {
         $this->ensureOpen($inventory);
 
         $counted = max(0, $counted);
         $reason = trim((string) $reason);
 
-        return DB::transaction(function () use ($inventory, $accessoryId, $counted, $reason) {
+        return DB::transaction(function () use ($inventory, $accessoryId, $counted, $reason, $forceMark) {
             // Verrou de la boutique, comme les ventes : aucune vente en cours n'écrit un mouvement sous le repère.
             Shop::whereKey($inventory->shop_id)->lockForUpdate()->first();
 
             $count = InventoryCount::firstOrNew(['inventory_id' => $inventory->id, 'accessory_id' => $accessoryId]);
-            if (! $count->exists || $count->counted_quantity !== $counted) {
+            if ($forceMark || ! $count->exists || $count->counted_quantity !== $counted) {
                 $count->movement_mark = StockMovement::withoutGlobalScopes()->max('id') ?? 0;
             }
             $count->counted_quantity = $counted;

@@ -84,6 +84,7 @@ class RecordSaleTest extends TestCase
         $payment = $sale->payments()->sole();
         $this->assertSame(PaymentKind::Encaissement, $payment->kind);
         $this->assertSame(256000, $payment->amount);
+        $this->assertSame($sale->total, $sale->netPaid());
     }
 
     public function test_prix_et_cout_copies_sur_la_ligne(): void
