@@ -3,8 +3,12 @@
 namespace App\Providers;
 
 use App\Listeners\LogAuthEvents;
+use App\Models\Device;
+use App\Models\Product;
+use App\Models\Purchase;
 use App\Models\User;
 use App\Support\ShopContext;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -27,6 +31,13 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Noms courts et stables pour les liens polymorphes (historique de stock, journal).
+        Relation::morphMap([
+            'device' => Device::class,
+            'product' => Product::class,
+            'purchase' => Purchase::class,
+        ]);
+
         // Le patron a tous les droits, quelles que soient ses cases.
         Gate::before(fn (User $user) => $user->isPatron() ? true : null);
 

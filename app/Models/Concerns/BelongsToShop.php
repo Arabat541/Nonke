@@ -21,6 +21,8 @@ use Illuminate\Support\Facades\Auth;
  */
 trait BelongsToShop
 {
+    protected bool $shopChangeAllowed = false;
+
     public static function bootBelongsToShop(): void
     {
         static::addGlobalScope('shop', function (Builder $query) {
@@ -47,10 +49,24 @@ trait BelongsToShop
         });
 
         static::updating(function (Model $model) {
-            if ($model->isDirty('shop_id') && static::actorIsRestrictedToOneShop()) {
+            if ($model->isDirty('shop_id') && static::actorIsRestrictedToOneShop() && ! $model->shopChangeAllowed) {
                 $model->shop_id = $model->getOriginal('shop_id');
             }
+
+            $model->shopChangeAllowed = false;
         });
+    }
+
+    /**
+     * Autorise le changement de boutique pour la prochaine sauvegarde seulement, même pour un gérant ou un vendeur.
+     * Réservé aux actions métier qui déplacent un article (réouverture d'un appareil vendu, transfert).
+     */
+    public function moveToShop(int $shopId): static
+    {
+        $this->shop_id = $shopId;
+        $this->shopChangeAllowed = true;
+
+        return $this;
     }
 
     public function shop(): BelongsTo
