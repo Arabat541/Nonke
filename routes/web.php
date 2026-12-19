@@ -4,6 +4,7 @@ use App\Http\Controllers\AccessoryController;
 use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\InventoryController;
@@ -69,6 +70,21 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::get('/inventaires/{inventory}/revue', [InventoryController::class, 'review'])->name('inventaires.review');
         Route::post('/inventaires/{inventory}/valider', [InventoryController::class, 'validateInventory'])->name('inventaires.validate');
         Route::patch('/inventaires/{inventory}/annuler', [InventoryController::class, 'cancel'])->name('inventaires.cancel');
+    });
+
+    // Clients : fiches communes à toutes les boutiques
+    Route::middleware('can:ventes.vendre')->group(function () {
+        Route::get('/clients', [CustomerController::class, 'index'])->name('clients.index');
+        Route::get('/clients/recherche', [CustomerController::class, 'search'])->name('clients.search');
+        Route::get('/clients/creer', [CustomerController::class, 'create'])->name('clients.create');
+        Route::post('/clients', [CustomerController::class, 'store'])->name('clients.store');
+        Route::get('/clients/{customer}', [CustomerController::class, 'show'])->name('clients.show');
+        Route::get('/clients/{customer}/modifier', [CustomerController::class, 'edit'])->name('clients.edit');
+        Route::put('/clients/{customer}', [CustomerController::class, 'update'])->name('clients.update');
+        Route::middleware('role:patron')->group(function () {
+            Route::patch('/clients/{customer}/archiver', [CustomerController::class, 'archive'])->name('clients.archive');
+            Route::patch('/clients/{customer}/reactiver', [CustomerController::class, 'restore'])->name('clients.restore');
+        });
     });
 
     // Transferts de stock entre boutiques.

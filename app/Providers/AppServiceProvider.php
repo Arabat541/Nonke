@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Listeners\LogAuthEvents;
+use App\Models\Customer;
 use App\Models\Device;
 use App\Models\Inventory;
 use App\Models\Product;
@@ -35,6 +36,7 @@ class AppServiceProvider extends ServiceProvider
     {
         // Noms courts et stables pour les liens polymorphes (historique de stock, journal).
         Relation::morphMap([
+            'customer' => Customer::class,
             'device' => Device::class,
             'product' => Product::class,
             'purchase' => Purchase::class,
