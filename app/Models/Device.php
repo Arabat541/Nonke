@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\DeviceCondition;
 use App\Enums\DeviceOrigin;
 use App\Enums\DeviceStatus;
+use App\Enums\SaleStatus;
 use App\Models\Concerns\BelongsToShop;
 use Database\Factories\DeviceFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -84,5 +85,15 @@ class Device extends Model
     public function movements(): MorphMany
     {
         return $this->morphMany(StockMovement::class, 'item');
+    }
+
+    /** Vente non encaissée (en attente, refusée, à encaisser) qui réserve cet appareil. */
+    public function pendingSale(): ?Sale
+    {
+        $saleId = SaleItem::where('item_type', $this->getMorphClass())->where('item_id', $this->id)
+            ->whereHas('sale', fn ($q) => $q->whereIn('status', [SaleStatus::EnAttente, SaleStatus::Refusee, SaleStatus::AEncaisser]))
+            ->latest('id')->value('sale_id');
+
+        return $saleId ? Sale::find($saleId) : null;
     }
 }

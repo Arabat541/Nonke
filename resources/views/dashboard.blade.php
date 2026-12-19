@@ -2,6 +2,31 @@
     <h1 class="text-xl font-semibold text-slate-900">Accueil</h1>
     <p class="mt-1 text-sm text-slate-600">{{ $user->name }} · {{ config('nonke_permissions.roles.'.$user->roleName()) }}</p>
 
+    @if ($sales)
+        <section class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Ventes">
+            <a href="{{ route('ventes.index', ['onglet' => 'jour']) }}" class="col-span-2 rounded-field border border-slate-200 bg-white px-4 py-3 hover:bg-slate-50 sm:col-span-1">
+                <p class="flex flex-wrap items-baseline gap-x-2"><span class="text-sm text-slate-600">Ventes du jour</span> <span class="text-2xl font-semibold text-slate-900 tabular">{{ $sales['todayCount'] }}</span></p>
+                <p class="text-sm text-slate-600 tabular">{{ fcfa($sales['todayTotal']) }}</p>
+            </a>
+            @foreach ([
+                ['count' => $sales['toValidate'], 'label' => 'Ventes à valider', 'tone' => 'amber'],
+                ['count' => $sales['toCollect'], 'label' => 'Ventes à encaisser', 'tone' => 'blue'],
+                ['count' => $sales['refused'], 'label' => 'Remises refusées', 'tone' => 'red'],
+            ] as $card)
+                @if ($card['count'] > 0)
+                    <a href="{{ route('ventes.index', ['onglet' => 'attente']) }}" @class([
+                        'rounded-field border px-4 py-3',
+                        'border-blue-200 bg-blue-50 text-blue-900 hover:bg-blue-100' => $card['tone'] === 'blue',
+                        'border-red-200 bg-red-50 text-red-900 hover:bg-red-100' => $card['tone'] === 'red',
+                        'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100' => $card['tone'] === 'amber',
+                    ])>
+                        <p class="flex flex-wrap items-baseline gap-x-2"><span class="text-sm">{{ $card['label'] }}</span> <span class="text-2xl font-semibold tabular">{{ $card['count'] }}</span></p>
+                    </a>
+                @endif
+            @endforeach
+        </section>
+    @endif
+
     <section class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Stock">
         <a href="{{ route('stock.devices') }}" class="rounded-field border border-slate-200 bg-white px-4 py-3 hover:bg-slate-50">
             <p class="text-2xl font-semibold text-slate-900 tabular">{{ $stock['devices'] }}</p>

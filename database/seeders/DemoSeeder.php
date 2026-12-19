@@ -3,6 +3,8 @@
 namespace Database\Seeders;
 
 use App\Actions\CreateUser;
+use App\Actions\Sales\CancelSale;
+use App\Actions\Sales\RecordSale;
 use App\Actions\Stock\OpenInventory;
 use App\Actions\Stock\ReceiveTransfer;
 use App\Actions\Stock\RecordInventoryCount;
@@ -13,6 +15,7 @@ use App\Actions\Stock\SendTransfer;
 use App\Actions\Stock\ValidateInventory;
 use App\Enums\DeviceStatus;
 use App\Models\Accessory;
+use App\Models\Customer;
 use App\Models\Device;
 use App\Models\PhoneModel;
 use App\Models\Product;
@@ -25,7 +28,7 @@ use RuntimeException;
 
 /**
  * Données d'essai locales (jamais en production) : 2 boutiques, un patron,
- * un gérant et un vendeur par boutique, un catalogue et un arrivage par boutique, un transfert reçu, un transfert en alerte et un inventaire validé. Mot de passe de tous les comptes : « password ».
+ * un gérant et un vendeur par boutique, un catalogue et un arrivage par boutique, un transfert reçu, un transfert en alerte, un inventaire validé, des clients et des ventes (payées dans chaque boutique, une en attente de validation, une annulée). Mot de passe de tous les comptes : « password ».
  *
  *   php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder
  */
@@ -108,6 +111,7 @@ class DemoSeeder extends Seeder
         Product::withoutGlobalScopes()->where('accessory_id', $accessories[2]->id)->get()->each->update(['alert_threshold' => 5]);
 
         $this->seedTransfersAndInventory($patron, $shopIds, $accessories[0]);
+        $this->seedSales($shopIds, $accessories[0]);
         Auth::logout();
     }
 
@@ -144,5 +148,60 @@ class DemoSeeder extends Seeder
             'note' => null, 'imeis' => [$sendable()->value('imei')], 'accessories' => [],
         ]);
         $late->update(['sent_at' => now()->subHours(30)]);
+    }
+
+    /**
+     * Clients et ventes, toujours par les actions, au nom du vendeur de la boutique : une vente payée en deux parts
+     * dans chaque boutique, une vente en attente de validation (remise au-dessus du plafond) dans la première,
+     * une vente payée puis annulée par le patron dans la seconde.
+     *
+     * @param  list<int>  $shopIds
+     */
+    private function seedSales(array $shopIds, Accessory $chargeur): void
+    {
+        foreach ($shopIds as $n => $shopId) {
+            $seller = User::where('shop_id', $shopId)->where('phone', $n === 0 ? '0202020202' : '0303030302')->firstOrFail();
+            $customers = [
+                Customer::create(['name' => $n === 0 ? 'Kouassi Aya' : 'Traoré Moussa', 'phone' => $n === 0 ? '0505050501' : '0505050503', 'origin_shop_id' => $shopId]),
+                Customer::create(['name' => $n === 0 ? 'Koffi Yao' : 'Konaté Awa', 'phone' => $n === 0 ? '0505050502' : '0505050504', 'origin_shop_id' => $shopId]),
+            ];
+            $chargeurId = Product::withoutGlobalScopes()->where('shop_id', $shopId)->where('accessory_id', $chargeur->id)->value('id');
+
+            $this->actAs($seller);
+            $sell = function (Customer $customer, int $discount, bool $payNow) use ($seller, $shopId, $chargeurId) {
+                $device = Device::withoutGlobalScopes()->where('shop_id', $shopId)->where('status', DeviceStatus::EnStock)
+                    ->whereNotNull('sale_price')->orderBy('id')->firstOrFail();
+                $total = $device->sale_price + 2 * 3000 - $discount;
+                $payments = $payNow ? [
+                    ['method' => 'especes', 'amount' => intdiv($total, 2)],
+                    ['method' => 'mobile_money', 'network' => 'wave', 'reference' => 'DEMO'.$device->id, 'amount' => $total - intdiv($total, 2)],
+                ] : [];
+
+                return app(RecordSale::class)->handle($seller, [
+                    'shop_id' => $shopId, 'idempotency_key' => (string) Str::uuid(), 'customer_id' => $customer->id,
+                    'warranty_days' => 90, 'discount' => $discount, 'imeis' => [$device->imei],
+                    'accessories' => [['product_id' => $chargeurId, 'quantity' => 2]], 'payments' => $payments,
+                ]);
+            };
+
+            // Remise de 3 000 FCFA, sous le plafond de 5 % : encaissée tout de suite, en deux parts.
+            $sell($customers[0], 3000, true);
+
+            if ($n === 0) {
+                // Remise de 40 000 FCFA, au-dessus du plafond : en attente de validation, appareil réservé.
+                $sell($customers[1], 40000, false);
+            } else {
+                $cancelled = $sell($customers[1], 0, true);
+                $this->actAs(User::where('phone', '0101010101')->firstOrFail());
+                app(CancelSale::class)->handle(Auth::user(), $cancelled, 'Client revenu sur sa décision');
+            }
+        }
+    }
+
+    /** Se connecte au nom de l'utilisateur et remet à zéro le contexte de boutique mis en cache. */
+    private function actAs(User $user): void
+    {
+        Auth::login($user);
+        app()->forgetScopedInstances();
     }
 }

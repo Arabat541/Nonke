@@ -113,18 +113,24 @@ class InventoryController extends Controller
         return response()->json(['ok' => true]);
     }
 
-    public function saveCount(Request $request, Inventory $inventory, RecordInventoryCount $action): JsonResponse
+    public function saveCount(Request $request, Inventory $inventory, RecordInventoryCount $action): JsonResponse|RedirectResponse
     {
         $data = $request->validate([
             'accessory_id' => ['required', 'integer', Rule::exists('accessories', 'id')],
             'counted' => ['required', 'integer', 'min:0', 'max:100000'],
             'reason' => ['nullable', 'string', 'max:255'],
+            'recount' => ['nullable', 'boolean'],
         ]);
 
         try {
-            $count = $action->handle($inventory, (int) $data['accessory_id'], (int) $data['counted'], $data['reason'] ?? null);
+            $count = $action->handle($inventory, (int) $data['accessory_id'], (int) $data['counted'], $data['reason'] ?? null, $request->boolean('recount'));
         } catch (StockRuleViolation $e) {
             throw ValidationException::withMessages($e->errors);
+        }
+
+        // Recomptage depuis l'écran de revue : formulaire classique, retour à la revue.
+        if ($request->boolean('recount')) {
+            return redirect()->route('inventaires.review', $inventory)->with('status', 'Comptage enregistré.');
         }
 
         return response()->json(['accessory_id' => $count->accessory_id, 'counted' => $count->counted_quantity]);
@@ -138,8 +144,9 @@ class InventoryController extends Controller
 
         return view('inventories.review', [
             'inventory' => $inventory->load('shop'),
-            'lines' => collect($review->handle($inventory))->where('outcome', '!=', 'ok')->values(),
-            'okCount' => collect($review->handle($inventory))->where('outcome', 'ok')->count(),
+            // Une ligne conforme grâce à la correction des ventes reste affichée : on voit ce qui a bougé.
+            'lines' => collect($lines = $review->handle($inventory))->filter(fn ($l) => $l['outcome'] !== 'ok' || $l['moved'] !== 0)->values(),
+            'okCount' => collect($lines)->where('outcome', 'ok')->count(),
         ]);
     }
 
@@ -181,7 +188,7 @@ class InventoryController extends Controller
 
         return view('inventories.show', [
             'inventory' => $inventory->load(['shop', 'opener', 'validator']),
-            'lines' => $inventory->lines()->where('outcome', '!=', 'ok')->orderBy('id')->get(),
+            'lines' => $inventory->lines()->where(fn ($q) => $q->where('outcome', '!=', 'ok')->orWhere('moved', '!=', 0))->orderBy('id')->get(),
             'okCount' => $inventory->lines()->where('outcome', 'ok')->count(),
             'showCosts' => $request->user()->can('marges.voir'),
         ]);

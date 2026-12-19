@@ -4,9 +4,11 @@ namespace App\Http\Controllers;
 
 use App\Enums\DeviceCondition;
 use App\Enums\DeviceStatus;
+use App\Enums\SaleStatus;
 use App\Enums\TransferStatus;
 use App\Models\Device;
 use App\Models\Product;
+use App\Models\Sale;
 use App\Models\Shop;
 use App\Models\StockTransfer;
 use App\Support\ShopContext;
@@ -23,6 +25,8 @@ class DashboardController extends Controller
             ? Shop::active()->withCount(['users as staff_count' => fn ($q) => $q->where('is_active', true)])->orderBy('city')->get()
             : collect();
 
+        $today = [now()->startOfDay(), now()->endOfDay()];
+
         return view('dashboard', [
             'user' => $user,
             'shop' => $context->shop(),
@@ -35,6 +39,13 @@ class DashboardController extends Controller
                     ? Device::where('condition', DeviceCondition::Neuf)->whereNull('sale_price')->whereIn('status', DeviceStatus::sellable())->count()
                     : 0,
             ],
+            'sales' => $user->can('ventes.vendre') ? [
+                'toValidate' => $user->can('remises.valider') ? Sale::where('status', SaleStatus::EnAttente)->count() : 0,
+                'toCollect' => Sale::where('status', SaleStatus::AEncaisser)->count(),
+                'refused' => Sale::where('status', SaleStatus::Refusee)->count(),
+                'todayCount' => Sale::where('status', SaleStatus::Payee)->whereBetween('paid_at', $today)->count(),
+                'todayTotal' => (int) Sale::where('status', SaleStatus::Payee)->whereBetween('paid_at', $today)->sum('total'),
+            ] : null,
             'transfers' => $user->can('transferts.valider') ? [
                 'toReceive' => StockTransfer::where('status', TransferStatus::EnTransit)
                     ->when($context->shopId(), fn ($q, $id) => $q->where('to_shop_id', $id))->count(),

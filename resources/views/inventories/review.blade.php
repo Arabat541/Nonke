@@ -4,6 +4,9 @@
 
     <form method="POST" action="{{ route('inventaires.validate', $inventory) }}" x-data="{ envoi: false }" @submit="envoi = true">
         @csrf
+        @foreach ($errors->getMessages() as $key => $messages)
+            @if (str_starts_with($key, 'counts.'))<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $messages[0] }}</div>@endif
+        @endforeach
         @error('inventory')<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
 
         <p class="mb-4 text-sm text-slate-600">{{ $okCount }} article{{ $okCount > 1 ? 's' : '' }} conforme{{ $okCount > 1 ? 's' : '' }}.
@@ -21,13 +24,31 @@
                                     @switch($line['outcome'])
                                         @case('perdu') non lu : sera marqué perdu @break
                                         @case('retrouve') déclaré perdu, lu : sera remis en stock @break
+                                        @case('non_verifie') A bougé pendant l'inventaire, non vérifié : aucun effet sur le stock @break
+                                        @case('a_recompter')
+                                            <span class="font-medium text-red-700">Comptage inférieur aux ventes faites depuis : recomptez cet article</span> ·
+                                            @include('inventories._counts', ['counted' => $line['counted'], 'moved' => $line['moved'], 'expected' => $line['expected']])
+                                        @break
+                                        @case('sorti')
                                         @case('inconnu') aucun effet sur le stock @break
-                                        @default en stock {{ $line['expected'] }}, compté {{ $line['counted'] }}
+                                        @default @include('inventories._counts', ['counted' => $line['counted'], 'moved' => $line['moved'], 'expected' => $line['expected']])
                                     @endswitch
                                 </p>
+                                @if (! empty($line['reserved']))
+                                    <p class="text-xs text-slate-500">dont {{ collect($line['reserved'])->sum('quantity') }} réservé{{ collect($line['reserved'])->sum('quantity') > 1 ? 's' : '' }} :
+                                        {{ collect($line['reserved'])->map(fn ($r) => mb_strtolower(mb_substr($r['number'], 0, 1)).mb_substr($r['number'], 1))->join(', ') }}</p>
+                                @endif
                             </div>
                             @include('inventories._difference', ['value' => $line['difference']])
                         </div>
+                        @if ($line['outcome'] === 'a_recompter')
+                            <div class="mt-2 flex gap-2">
+                                <label for="recount-{{ $line['accessory_id'] }}" class="sr-only">Nouvelle quantité comptée</label>
+                                <input id="recount-{{ $line['accessory_id'] }}" form="recount-form-{{ $line['accessory_id'] }}" name="counted" type="number" min="0" step="1"
+                                       inputmode="numeric" class="field-input w-24 tabular" required>
+                                <button form="recount-form-{{ $line['accessory_id'] }}" class="btn-secondary shrink-0">Recompter</button>
+                            </div>
+                        @endif
                         @if ($line['outcome'] === 'ajuste')
                             @php $key = 'reasons.'.$line['accessory_id']; @endphp
                             <div class="mt-2">
@@ -50,4 +71,13 @@
             <a href="{{ route('inventaires.count', $inventory) }}" class="btn-secondary">Reprendre le comptage</a>
         </div>
     </form>
+
+    @foreach ($lines->where('outcome', 'a_recompter') as $line)
+        <form id="recount-form-{{ $line['accessory_id'] }}" method="POST" action="{{ route('inventaires.counts', $inventory) }}">
+            @csrf
+            <input type="hidden" name="accessory_id" value="{{ $line['accessory_id'] }}">
+            <input type="hidden" name="reason" value="{{ $line['reason'] }}">
+            <input type="hidden" name="recount" value="1">
+        </form>
+    @endforeach
 </x-layouts.app>

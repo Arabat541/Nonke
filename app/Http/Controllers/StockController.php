@@ -14,6 +14,8 @@ use Illuminate\View\View;
 
 class StockController extends Controller
 {
+    private const NOT_IN_STOCK = [DeviceStatus::Vendu, DeviceStatus::Reserve, DeviceStatus::Perdu];
+
     public function devices(Request $request, ShopContext $context): View
     {
         $status = DeviceStatus::tryFrom((string) $request->query('statut'));
@@ -24,8 +26,8 @@ class StockController extends Controller
 
         $devices = Device::query()
             ->with(['phoneModel', 'shop'])
-            // Sans filtre de statut, les appareils vendus ou perdus ne sont pas listés : ils ne sont plus en stock.
-            ->when($status, fn ($q) => $q->where('status', $status), fn ($q) => $q->whereNotIn('status', [DeviceStatus::Vendu, DeviceStatus::Perdu]))
+            // Sans filtre de statut, les appareils vendus, réservés ou perdus ne sont pas listés : ils ne sont plus en stock.
+            ->when($status, fn ($q) => $q->where('status', $status), fn ($q) => $q->whereNotIn('status', self::NOT_IN_STOCK))
             ->when($condition, fn ($q) => $q->where('condition', $condition))
             ->when($imei !== '', fn ($q) => $q->where('imei', 'like', "%{$imei}%"))
             ->when($modelId, fn ($q) => $q->where('phone_model_id', $modelId))
@@ -77,14 +79,14 @@ class StockController extends Controller
     }
 
     /**
-     * Compteurs des onglets : appareils en stock (ni vendus ni perdus) et accessoires sous le seuil.
+     * Compteurs des onglets : appareils en stock (ni vendus, réservés ni perdus) et accessoires sous le seuil.
      *
      * @return array{devices: int, below: int}
      */
     private function counts(): array
     {
         return [
-            'devices' => Device::whereNotIn('status', [DeviceStatus::Vendu, DeviceStatus::Perdu])->count(),
+            'devices' => Device::whereNotIn('status', self::NOT_IN_STOCK)->count(),
             'below' => Product::where('alert_threshold', '>', 0)->whereColumn('quantity', '<=', 'alert_threshold')->count(),
         ];
     }

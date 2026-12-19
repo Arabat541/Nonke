@@ -13,7 +13,8 @@
         @endif
     </dl>
 
-    @php $outcomes = ['perdu' => 'Marqué perdu', 'retrouve' => 'Retrouvé, remis en stock', 'inconnu' => 'IMEI inconnu, sans effet', 'ajuste' => 'Quantité ajustée']; @endphp
+    @php $outcomes = ['ok' => 'Conforme', 'perdu' => 'Marqué perdu', 'retrouve' => 'Retrouvé, remis en stock', 'inconnu' => 'IMEI inconnu, sans effet',
+        'ajuste' => 'Quantité ajustée', 'non_verifie' => "A bougé pendant l'inventaire, non vérifié", 'sorti' => 'Sans effet sur le stock']; @endphp
     <h2 class="mb-3 text-base font-semibold text-slate-900">Écarts</h2>
     @if ($lines->isEmpty())
         <div class="mb-6 rounded-field border border-dashed border-slate-300 bg-white px-4 py-6 text-center text-sm text-slate-600">Aucun écart.</div>
@@ -25,9 +26,9 @@
                         <p class="truncate text-sm font-medium text-slate-900">{{ $line->label }}</p>
                         <p class="text-xs text-slate-500 tabular">
                             @if ($line->imei) IMEI {{ $line->imei }} · @endif{{ $outcomes[$line->outcome] }}
-                            @if ($line->outcome === 'ajuste') · {{ $line->expected }} → {{ $line->counted }} @endif
+                            @if (in_array($line->outcome, ['ok', 'ajuste'], true)) · @include('inventories._counts', ['counted' => $line->counted, 'moved' => $line->moved, 'expected' => $line->expected]) @endif
                             @if ($line->reason) · {{ $line->reason }} @endif
-                            @if ($showCosts && $line->outcome !== 'inconnu' && $line->unit_cost) · {{ fcfa(abs($line->difference) * $line->unit_cost) }} @endif
+                            @if ($showCosts && $line->outcome !== 'inconnu' && $line->unit_cost && $line->difference !== 0) · {{ fcfa(abs($line->difference) * $line->unit_cost) }} @endif
                         </p>
                     </div>
                     @include('inventories._difference', ['value' => $line->difference])

@@ -18,14 +18,14 @@ export PATH="/c/laragon/bin/php/php-8.3.37-Win32-vs16-x64:/c/laragon/bin/nodejs/
 - Tests (MySQL database `nonke_test`, set in phpunit.xml): `php artisan test`; one test: `php artisan test --filter=test_name` or `--filter=ClassName`.
 - Format: `php vendor/bin/pint`.
 - Front: `npm run build` (or `npm run dev`). Serve: `php artisan serve`.
-- Fresh local DB with demo data: `php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder` (patron `0101010101`, gérant/vendeur `020202020x` and `030303030x`, password `password`; the Abengourou gérant has `stock.acheter`; one purchase per shop, one received transfer, one transfer in alert, one validated inventory with a gap in the second shop).
+- Fresh local DB with demo data: `php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder` (patron `0101010101`, gérant/vendeur `020202020x` and `030303030x`, password `password`; the Abengourou gérant has `stock.acheter`; one purchase per shop, one received transfer, one transfer in alert, one validated inventory with a gap in the second shop; a few customers, one paid sale per shop, one pending sale with an over-cap discount in the first shop, one cancelled sale in the second, all created through the sales actions).
 - First patron in production: `php artisan nonke:create-patron`. `DatabaseSeeder` only seeds roles/permissions and settings (idempotent, safe in production).
 - In Git Bash, set `MSYS_NO_PATHCONV=1` before passing a URL path like `/` to a PHP script, or it is rewritten to a Windows path.
 
 ## Stack and environment
 
 - Laravel 13 + PHP 8.3 (pinned: `config.platform.php = 8.3.0`) + MySQL 8.4, Blade + Alpine.js 3 + Tailwind 4 (`@tailwindcss/vite`). Production on Hostinger (PHP 8.3 per site; `exec`/`proc_open` disabled, so queues run on the database driver via cron). Code goes in `domains/<domain>/app_laravel`, only `public/` exposed, like the owner's other projects. Production `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`; run `php artisan storage:link` (shop logos). `ForceHttps` middleware redirects http→https in production; proxies are trusted.
-- Packages: `spatie/laravel-permission` 8, `spatie/laravel-activitylog` **4.12** (v5 needs PHP 8.4). Still to add when needed: `barryvdh/laravel-dompdf`, `maatwebsite/excel`.
+- Packages: `spatie/laravel-permission` 8, `spatie/laravel-activitylog` **4.12** (v5 needs PHP 8.4). `barryvdh/laravel-dompdf` (A5 receipts). Still to add when needed: `maatwebsite/excel`.
 - Locale: French UI (`lang/fr`), currency FCFA, timezone `Africa/Abidjan`. Mobile-first UI (sellers work standing, big buttons, short inputs).
 - MySQL tests: a plain `Schema::create` inside a test commits the RefreshDatabase transaction and leaks data; use `$table->temporary()` for test-only tables (see `tests/Fixtures/ScopedThing.php`). Shop factory uses neutral city names on purpose.
 
@@ -53,6 +53,19 @@ export PATH="/c/laragon/bin/php/php-8.3.37-Win32-vs16-x64:/c/laragon/bin/nodejs/
 - Device status `perdu` (missing after a transfer settlement or an inventory): not sellable, not listed in stock by default. Movement types `transfert_retour` and `perte` (quantity 0, the trace of a loss whose quantity already left); `ajustement` for inventory gaps and found devices.
 - `App\Support\InventoryGuard::lockAndEnsure()` (inside the action's transaction: locks the shop rows, as `OpenInventory` does, then checks): while a shop has an open inventory, no transfer in or out, no settlement and no purchase. An inventory cannot open while a transfer of that shop is in transit. Counting is blind (expected quantities never sent to the counting page); `inventory_counts` are keyed by `accessory_id` so an accessory missing from the shop can be counted; results are frozen in `inventory_lines` and `inventories.below_threshold`.
 - Transfer alert computed on read: `StockTransfer::alert()` / `isAlert()` against the `transfert_alerte_heures` setting (no scheduled job).
+
+## How stage 4 implemented customers and cash sales
+
+- `Customer` is shared (no `shop_id`, `origin_shop_id` only), keyed by a unique normalized phone, archived never deleted; journal log `client`.
+- `Sale` (shop-scoped) statuses: `en_attente` (discount over the cap, waiting for validation), `refusee`, `a_encaisser`, `payee`, `abandonnee`, `annulee`. While pending, its devices are `reserve` (not sellable, not in the default stock list, `?statut=reserve` shows them; the device sheet links to the pending sale) and accessory quantity has already left the product line (movement `vente`); abandoning (or cancelling) puts them back (`annulation`, reason « Vente abandonnée »); a refusal does not move stock (the sale stays held).
+- Actions in `app/Actions/Sales`: `RecordSale` (idempotency key; under the cap, or by an author with `remises.valider`, it is paid at once), `ReviewDiscount`, `ChangeDiscount`, `CollectSale`, `AbandonSale`, `CancelSale` (reason required). Each exposes a static `allowed()` used by controllers and views. Shared code in `Concerns/WritesSaleStock`. Journal log `vente` (« Remise accordée/validée/refusée/modifiée », « Vente abandonnée/annulée »), rendered by `ActivityPresenter::saleRows`.
+- Lock order is always shop, then sale, then lines/items (same as inventory actions), so a sale and an inventory validation never deadlock. Selling during an inventory is allowed (`InventoryGuard` blocks only transfers and purchases); the inventory corrects itself.
+- `payments` are append-only: a cancel writes `remboursement` rows mirroring each original payment (same method, network and reference), never edits or deletes. `Sale::netPaid()` = collected − refunded.
+- Receipt number `{receipt_prefix}-V00001` is assigned when the sale is paid (at record or at `CollectSale`), under the shop lock; pending sales show « Vente en attente n° id » (`displayNumber()`).
+- The discount is split across lines in proportion to their price (`App\Support\DiscountSplit`, remainder to the largest line); lines copy `unit_price`, `unit_cost`, `discount_share`, `line_total`, so later price changes never alter past margins. Costs/margins only with `marges.voir`.
+- Inventory marks: `inventories.opened_movement_id` (last movement id when opened) and `inventory_counts.movement_mark` (last movement id when that quantity was entered). `ReviewInventory` reads the movements after the mark: accessory difference = counted + moved since the mark − current quantity, so selling during the count needs no recount. Outcomes `non_verifie` (expected device not scanned that moved since opening and came back, e.g. reserved then abandoned or sale cancelled), `sorti` (scanned device sold since opening, or reserved at any time), `a_recompter` (counted + moved < 0, the count cannot be right; validation refuses until recounted). `ValidateInventory` locks the shop first.
+- Receipts: `ventes.ticket` (HTML sized for 58 mm thermal paper, print from the browser) and `ventes.pdf` (A5 via dompdf), both from the shop record, `--color-primary`, cancelled sales stamped « ANNULÉE » with the reason.
+- Stock history (`StockHistory`) links `vente`/`annulation` movements to `ventes.show` for users with `ventes.vendre`. Stock list default excludes `vendu`, `reserve` and `perdu`.
 
 ## Build order
 

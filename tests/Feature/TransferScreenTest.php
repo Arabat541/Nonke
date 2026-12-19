@@ -167,7 +167,7 @@ class TransferScreenTest extends TestCase
 
         foreach (["/transferts/{$transfer->id}", "/transferts/{$transfer->id}/reception"] as $url) {
             $this->actingAs($this->gerantB)->get($url)->assertOk()
-                ->assertDontSee('1 777')->assertDontSee('1777')->assertDontSee('88 888')->assertDontSee('88888');
+                ->assertDontSee("1\u{00A0}777")->assertDontSee('1777')->assertDontSee("88\u{00A0}888")->assertDontSee('88888');
         }
     }
 

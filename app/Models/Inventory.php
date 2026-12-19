@@ -19,13 +19,14 @@ class Inventory extends Model
     /** @use HasFactory<InventoryFactory> */
     use BelongsToShop, HasFactory;
 
-    protected $fillable = ['shop_id', 'status', 'opened_by', 'validated_by', 'validated_at', 'note', 'below_threshold'];
+    protected $fillable = ['shop_id', 'status', 'opened_by', 'opened_movement_id', 'validated_by', 'validated_at', 'note', 'below_threshold'];
 
     protected function casts(): array
     {
         return [
             'status' => InventoryStatus::class,
             'validated_at' => 'datetime',
+            'opened_movement_id' => 'integer',
             'below_threshold' => 'array',
         ];
     }
