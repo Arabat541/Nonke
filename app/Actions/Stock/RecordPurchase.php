@@ -14,6 +14,7 @@ use App\Models\Shop;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Support\Imei;
+use App\Support\InventoryGuard;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -38,6 +39,7 @@ class RecordPurchase
 
         try {
             return DB::transaction(function () use ($actor, $data, $devices) {
+                InventoryGuard::lockAndEnsure((int) $data['shop_id']);
                 $purchase = Purchase::create([
                     'shop_id' => $data['shop_id'],
                     'user_id' => $actor->id,

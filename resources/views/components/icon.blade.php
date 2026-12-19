@@ -9,6 +9,12 @@
         @case('box')
             <path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>
             @break
+        @case('truck')
+            <path d="M3 6h11v10H3Z"/><path d="M14 9h4l3 3v4h-7"/><circle cx="7" cy="17.5" r="1.5"/><circle cx="17" cy="17.5" r="1.5"/>
+            @break
+        @case('clipboard')
+            <path d="M9 4h6v3H9Z"/><path d="M9 5.5H6v15h12v-15h-3"/><path d="m9 13 2 2 4-4"/>
+            @break
         @case('tag')
             <path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9Z"/><circle cx="7.5" cy="7.5" r="1.5"/>
             @break

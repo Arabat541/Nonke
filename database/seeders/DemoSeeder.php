@@ -3,8 +3,17 @@
 namespace Database\Seeders;
 
 use App\Actions\CreateUser;
+use App\Actions\Stock\OpenInventory;
+use App\Actions\Stock\ReceiveTransfer;
+use App\Actions\Stock\RecordInventoryCount;
+use App\Actions\Stock\RecordInventoryScan;
 use App\Actions\Stock\RecordPurchase;
+use App\Actions\Stock\ReviewInventory;
+use App\Actions\Stock\SendTransfer;
+use App\Actions\Stock\ValidateInventory;
+use App\Enums\DeviceStatus;
 use App\Models\Accessory;
+use App\Models\Device;
 use App\Models\PhoneModel;
 use App\Models\Product;
 use App\Models\Shop;
@@ -16,7 +25,7 @@ use RuntimeException;
 
 /**
  * Données d'essai locales (jamais en production) : 2 boutiques, un patron,
- * un gérant et un vendeur par boutique, un catalogue et un arrivage par boutique. Mot de passe de tous les comptes : « password ».
+ * un gérant et un vendeur par boutique, un catalogue et un arrivage par boutique, un transfert reçu, un transfert en alerte et un inventaire validé. Mot de passe de tous les comptes : « password ».
  *
  *   php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder
  */
@@ -97,6 +106,43 @@ class DemoSeeder extends Seeder
             ]);
         }
         Product::withoutGlobalScopes()->where('accessory_id', $accessories[2]->id)->get()->each->update(['alert_threshold' => 5]);
+
+        $this->seedTransfersAndInventory($patron, $shopIds, $accessories[0]);
         Auth::logout();
+    }
+
+    /**
+     * Un transfert reçu, un inventaire validé avec un écart (dans la 2e boutique), puis un transfert
+     * toujours en route depuis 30 heures, donc en alerte.
+     *
+     * @param  list<int>  $shopIds
+     */
+    private function seedTransfersAndInventory(User $patron, array $shopIds, Accessory $chargeur): void
+    {
+        [$from, $to] = $shopIds;
+        $sendable = fn () => Device::withoutGlobalScopes()->where('shop_id', $from)->where('status', DeviceStatus::EnStock)
+            ->whereNotNull('sale_price')->orderBy('id');
+
+        $received = app(SendTransfer::class)->handle($patron, [
+            'from_shop_id' => $from, 'to_shop_id' => $to, 'idempotency_key' => (string) Str::uuid(),
+            'note' => 'Par le car du matin', 'imeis' => [$sendable()->value('imei')], 'accessories' => [],
+        ]);
+        app(ReceiveTransfer::class)->handle($patron, $received, []);
+
+        $inventory = app(OpenInventory::class)->handle($patron, $to);
+        foreach (Device::withoutGlobalScopes()->where('shop_id', $to)->whereIn('status', ReviewInventory::EXPECTED)->pluck('imei') as $imei) {
+            app(RecordInventoryScan::class)->handle($inventory, $imei);
+        }
+        foreach (Product::withoutGlobalScopes()->where('shop_id', $to)->get() as $product) {
+            $broken = $product->accessory_id === $chargeur->id;
+            app(RecordInventoryCount::class)->handle($inventory, $product->accessory_id, $product->quantity - ($broken ? 1 : 0), $broken ? 'Casse' : null);
+        }
+        app(ValidateInventory::class)->handle($patron, $inventory);
+
+        $late = app(SendTransfer::class)->handle($patron, [
+            'from_shop_id' => $from, 'to_shop_id' => $to, 'idempotency_key' => (string) Str::uuid(),
+            'note' => null, 'imeis' => [$sendable()->value('imei')], 'accessories' => [],
+        ]);
+        $late->update(['sent_at' => now()->subHours(30)]);
     }
 }
