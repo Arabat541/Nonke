@@ -2,6 +2,7 @@
 
 namespace App\Actions\Sales\Concerns;
 
+use App\Enums\CashPlace;
 use App\Enums\DeviceStatus;
 use App\Enums\MobileNetwork;
 use App\Enums\MovementType;
@@ -16,6 +17,7 @@ use App\Models\SaleItem;
 use App\Models\Shop;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Support\Cash;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -129,11 +131,15 @@ trait WritesSaleStock
         return $clean;
     }
 
-    /** @param  list<array{method: PaymentMethod, network: ?MobileNetwork, reference: ?string, amount: int}>  $parts */
-    protected function writePayments(User $actor, Sale $sale, array $parts, PaymentKind $kind): void
+    /**
+     * Chaque paiement écrit aussi sa ligne de caisse (même transaction, sous le verrou de la boutique).
+     *
+     * @param  list<array{method: PaymentMethod, network: ?MobileNetwork, reference: ?string, amount: int}>  $parts
+     */
+    protected function writePayments(User $actor, Sale $sale, array $parts, PaymentKind $kind, CashPlace $place = CashPlace::Tiroir): void
     {
         foreach ($parts as $part) {
-            Payment::create([
+            $payment = Payment::create([
                 'shop_id' => $sale->shop_id,
                 'sale_id' => $sale->id,
                 'kind' => $kind,
@@ -143,6 +149,7 @@ trait WritesSaleStock
                 'amount' => $part['amount'],
                 'user_id' => $actor->id,
             ]);
+            Cash::recordPayment($payment, $place);
         }
     }
 

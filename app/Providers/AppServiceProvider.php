@@ -3,9 +3,11 @@
 namespace App\Providers;
 
 use App\Listeners\LogAuthEvents;
+use App\Models\CashMovement;
 use App\Models\Customer;
 use App\Models\Device;
 use App\Models\Inventory;
+use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\Sale;
@@ -44,6 +46,8 @@ class AppServiceProvider extends ServiceProvider
             'transfer' => StockTransfer::class,
             'inventory' => Inventory::class,
             'sale' => Sale::class,
+            'payment' => Payment::class,
+            'cash_movement' => CashMovement::class,
         ]);
 
         // Le patron a tous les droits, quelles que soient ses cases.
