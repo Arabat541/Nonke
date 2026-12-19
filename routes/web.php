@@ -13,6 +13,7 @@ use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShopContextController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\StockController;
+use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\SuggestedPriceController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserPermissionController;
@@ -54,6 +55,20 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::get('/stock/prix-suggere', SuggestedPriceController::class)->name('prix-suggere');
     });
     Route::get('/arrivages/{purchase}', [PurchaseController::class, 'show'])->name('arrivages.show');
+
+    // Transferts de stock entre boutiques.
+    Route::middleware('can:transferts.valider')->group(function () {
+        Route::get('/transferts', [StockTransferController::class, 'index'])->name('transferts.index');
+        Route::get('/transferts/creer', [StockTransferController::class, 'create'])->name('transferts.create');
+        Route::post('/transferts', [StockTransferController::class, 'store'])->name('transferts.store');
+        Route::get('/transferts/imei', [StockTransferController::class, 'lookup'])->name('transferts.imei');
+        Route::get('/transferts/{transfer}', [StockTransferController::class, 'show'])->name('transferts.show');
+        Route::patch('/transferts/{transfer}/annuler', [StockTransferController::class, 'cancel'])->name('transferts.cancel');
+        Route::get('/transferts/{transfer}/reception', [StockTransferController::class, 'receiveForm'])->name('transferts.reception.create');
+        Route::post('/transferts/{transfer}/reception', [StockTransferController::class, 'receive'])->name('transferts.reception.store');
+        Route::get('/transferts/{transfer}/reglement', [StockTransferController::class, 'settleForm'])->name('transferts.reglement.create');
+        Route::post('/transferts/{transfer}/reglement', [StockTransferController::class, 'settle'])->name('transferts.reglement.store');
+    });
 
     // Création d'un modèle ou d'un accessoire : le patron, ou depuis un arrivage (droit d'achat).
     Route::post('/catalogue/modeles', [PhoneModelController::class, 'store'])->name('modeles.store');

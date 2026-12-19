@@ -28,6 +28,11 @@ class SettleTransfer
 
     public const EXTRA = ['retire_envoi', 'garde'];
 
+    public static function allowed(User $actor, StockTransfer $transfer): bool
+    {
+        return $actor->isPatron() && $transfer->status === TransferStatus::ARegler;
+    }
+
     /**
      * @param  array<int, string>  $resolutions  choix par id de ligne en écart
      */

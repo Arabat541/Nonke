@@ -19,6 +19,25 @@
                 <p class="text-sm text-amber-900">{{ $stock['below'] > 1 ? 'accessoires sous le seuil' : 'accessoire sous le seuil' }}</p>
             </a>
         @endif
+        @if ($transfers)
+            @foreach ([
+                ['count' => $transfers['toReceive'], 'one' => 'transfert à recevoir', 'many' => 'transferts à recevoir', 'tab' => 'recevoir', 'tone' => 'blue'],
+                ['count' => $transfers['alert'], 'one' => 'transfert en alerte', 'many' => 'transferts en alerte', 'tab' => 'historique', 'tone' => 'red'],
+                ['count' => $transfers['toSettle'], 'one' => 'transfert à régler', 'many' => 'transferts à régler', 'tab' => 'regler', 'tone' => 'amber'],
+            ] as $card)
+                @if ($card['count'] > 0)
+                    <a href="{{ route('transferts.index', ['onglet' => $card['tab']]) }}" @class([
+                        'rounded-field border px-4 py-3',
+                        'border-blue-200 bg-blue-50 text-blue-900 hover:bg-blue-100' => $card['tone'] === 'blue',
+                        'border-red-200 bg-red-50 text-red-900 hover:bg-red-100' => $card['tone'] === 'red',
+                        'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100' => $card['tone'] === 'amber',
+                    ])>
+                        <p class="text-2xl font-semibold tabular">{{ $card['count'] }}</p>
+                        <p class="text-sm">{{ $card['count'] > 1 ? $card['many'] : $card['one'] }}</p>
+                    </a>
+                @endif
+            @endforeach
+        @endif
     </section>
 
     @can('stock.acheter')
