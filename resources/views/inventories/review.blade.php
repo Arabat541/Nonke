@@ -1,0 +1,53 @@
+<x-layouts.app title="Écarts de l'inventaire">
+    <x-page-header title="Écarts de l'inventaire" :back="route('inventaires.count', $inventory)"
+                   :subtitle="$inventory->shop->displayName().' · comparé au stock de maintenant'" />
+
+    <form method="POST" action="{{ route('inventaires.validate', $inventory) }}" x-data="{ envoi: false }" @submit="envoi = true">
+        @csrf
+        @error('inventory')<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
+
+        <p class="mb-4 text-sm text-slate-600">{{ $okCount }} article{{ $okCount > 1 ? 's' : '' }} conforme{{ $okCount > 1 ? 's' : '' }}.
+            {{ $lines->isEmpty() ? 'Aucun écart : la validation confirme le stock.' : 'Vérifiez les écarts ci-dessous avant de valider.' }}</p>
+
+        @if ($lines->isNotEmpty())
+            <ul class="mb-6 divide-y divide-slate-100 rounded-field border border-slate-200 bg-white">
+                @foreach ($lines as $line)
+                    <li class="px-4 py-3">
+                        <div class="flex items-center gap-3">
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-sm font-medium text-slate-900">{{ $line['label'] }}</p>
+                                <p class="text-xs text-slate-500 tabular">
+                                    @if ($line['imei']) IMEI {{ $line['imei'] }} · @endif
+                                    @switch($line['outcome'])
+                                        @case('perdu') non lu : sera marqué perdu @break
+                                        @case('retrouve') déclaré perdu, lu : sera remis en stock @break
+                                        @case('inconnu') aucun effet sur le stock @break
+                                        @default en stock {{ $line['expected'] }}, compté {{ $line['counted'] }}
+                                    @endswitch
+                                </p>
+                            </div>
+                            @include('inventories._difference', ['value' => $line['difference']])
+                        </div>
+                        @if ($line['outcome'] === 'ajuste')
+                            @php $key = 'reasons.'.$line['accessory_id']; @endphp
+                            <div class="mt-2">
+                                <label for="reason-{{ $line['accessory_id'] }}" class="sr-only">Motif de l'écart</label>
+                                <input id="reason-{{ $line['accessory_id'] }}" name="reasons[{{ $line['accessory_id'] }}]" class="field-input" list="motifs"
+                                       value="{{ old($key, $line['reason']) }}" maxlength="255" placeholder="Motif (obligatoire)" required>
+                                @error($key)<p class="field-error">{{ $message }}</p>@enderror
+                            </div>
+                        @endif
+                    </li>
+                @endforeach
+            </ul>
+            <datalist id="motifs">
+                <option value="Casse"><option value="Vol"><option value="Erreur de saisie"><option value="Oubli d'arrivage">
+            </datalist>
+        @endif
+
+        <div class="flex flex-col gap-3 sm:flex-row">
+            <button class="btn-primary" :disabled="envoi">Valider l'inventaire</button>
+            <a href="{{ route('inventaires.count', $inventory) }}" class="btn-secondary">Reprendre le comptage</a>
+        </div>
+    </form>
+</x-layouts.app>

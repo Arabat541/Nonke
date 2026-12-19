@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeviceController;
+use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\PhoneModelController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
@@ -55,6 +56,20 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::get('/stock/prix-suggere', SuggestedPriceController::class)->name('prix-suggere');
     });
     Route::get('/arrivages/{purchase}', [PurchaseController::class, 'show'])->name('arrivages.show');
+
+    // Inventaires de stock.
+    Route::middleware('can:inventaires.faire')->group(function () {
+        Route::get('/inventaires', [InventoryController::class, 'index'])->name('inventaires.index');
+        Route::post('/inventaires', [InventoryController::class, 'store'])->name('inventaires.store');
+        Route::get('/inventaires/{inventory}', [InventoryController::class, 'show'])->name('inventaires.show');
+        Route::get('/inventaires/{inventory}/comptage', [InventoryController::class, 'count'])->name('inventaires.count');
+        Route::post('/inventaires/{inventory}/scans', [InventoryController::class, 'scan'])->name('inventaires.scan');
+        Route::delete('/inventaires/{inventory}/scans', [InventoryController::class, 'unscan'])->name('inventaires.scan.destroy');
+        Route::post('/inventaires/{inventory}/comptes', [InventoryController::class, 'saveCount'])->name('inventaires.counts');
+        Route::get('/inventaires/{inventory}/revue', [InventoryController::class, 'review'])->name('inventaires.review');
+        Route::post('/inventaires/{inventory}/valider', [InventoryController::class, 'validateInventory'])->name('inventaires.validate');
+        Route::patch('/inventaires/{inventory}/annuler', [InventoryController::class, 'cancel'])->name('inventaires.cancel');
+    });
 
     // Transferts de stock entre boutiques.
     Route::middleware('can:transferts.valider')->group(function () {
