@@ -42,7 +42,7 @@ class RecurringExpenseTest extends TestCase
     {
         $this->actAs($actor);
 
-        return app(ApproveRecurringExpense::class)->handle($actor, $expense, CashPlace::Tiroir, CashBucket::Especes, $amount, null);
+        return app(ApproveRecurringExpense::class)->handle($actor, $expense, CashPlace::Tiroir, CashBucket::Especes, $amount, null, $expense->next_due_on->toDateString());
     }
 
     public function test_a_approuver_a_l_echeance(): void
@@ -132,26 +132,51 @@ class RecurringExpenseTest extends TestCase
         $this->approve($this->gerantA, $expense->fresh());
     }
 
+    public function test_double_envoi_ne_paie_qu_une_echeance(): void
+    {
+        $expense = $this->rent('2026-12-01');
+        $url = route('depenses.approve.store', $expense->id);
+        $form = ['place' => 'tiroir', 'bucket' => 'especes', 'amount' => 50000, 'due_on' => '2026-12-01'];
+
+        $this->actingAs($this->gerantA)->post($url, $form)->assertRedirect(route('caisse.index'));
+        $this->actingAs($this->gerantA)->post($url, $form)->assertSessionHasErrors('expense');
+
+        $this->assertSame(1, CashMovement::where('type', CashMovementType::Depense)->count());
+        $this->assertSame('2027-01-01', $expense->fresh()->next_due_on->toDateString());
+    }
+
+    public function test_double_saut_n_avance_qu_une_fois(): void
+    {
+        $expense = $this->rent('2026-12-01');
+        $url = route('depenses.skip', $expense->id);
+        $form = ['note' => 'Payé par le patron', 'due_on' => '2026-12-01'];
+
+        $this->actingAs($this->patron)->post($url, $form)->assertRedirect(route('caisse.index'));
+        $this->actingAs($this->patron)->post($url, $form)->assertSessionHasErrors('expense');
+
+        $this->assertSame('2027-01-01', $expense->fresh()->next_due_on->toDateString());
+    }
+
     public function test_saut_par_le_patron_note_obligatoire(): void
     {
         $expense = $this->rent();
         $this->actAs($this->patron);
 
         try {
-            app(SkipRecurringExpense::class)->handle($this->patron, $expense, '  ');
+            app(SkipRecurringExpense::class)->handle($this->patron, $expense, '  ', '2027-01-31');
             $this->fail('Saut sans note accepté.');
         } catch (StockRuleViolation $e) {
             $this->assertArrayHasKey('note', $e->errors);
         }
 
-        app(SkipRecurringExpense::class)->handle($this->patron, $expense, 'Payé par le patron');
+        app(SkipRecurringExpense::class)->handle($this->patron, $expense, 'Payé par le patron', '2027-01-31');
 
         $this->assertSame('2027-02-28', $expense->fresh()->next_due_on->toDateString());
         $this->assertSame(0, CashMovement::where('type', CashMovementType::Depense)->count());
         $this->assertTrue(Activity::where('description', 'Échéance ignorée')->exists());
 
         $this->expectException(AuthorizationException::class);
-        app(SkipRecurringExpense::class)->handle($this->gerantA, $expense, 'Non');
+        app(SkipRecurringExpense::class)->handle($this->gerantA, $expense, 'Non', '2027-01-31');
     }
 
     public function test_vendeur_ne_peut_pas_approuver(): void
@@ -175,11 +200,11 @@ class RecurringExpenseTest extends TestCase
         $this->actingAs($this->gerantA)->get(route('boutiques.depenses.create', $this->a))->assertForbidden();
 
         $this->actingAs($this->gerantA)->post(route('depenses.approve.store', $expense->id), [
-            'place' => 'tiroir', 'bucket' => 'especes', 'amount' => 50000,
+            'place' => 'tiroir', 'bucket' => 'especes', 'amount' => 50000, 'due_on' => '2027-01-31',
         ])->assertRedirect(route('caisse.index'));
         $this->assertSame('2027-02-28', $expense->fresh()->next_due_on->toDateString());
 
-        $this->actingAs($this->gerantA)->post(route('depenses.skip', $expense->id), ['note' => 'x'])->assertForbidden();
+        $this->actingAs($this->gerantA)->post(route('depenses.skip', $expense->id), ['note' => 'x', 'due_on' => '2027-01-31'])->assertForbidden();
     }
 
     public function test_le_patron_gere_les_depenses_d_une_boutique(): void

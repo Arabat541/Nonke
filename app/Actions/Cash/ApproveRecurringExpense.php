@@ -26,7 +26,7 @@ class ApproveRecurringExpense
             || ($actor->can('depenses.approuver') && $actor->shop_id === $expense->shop_id && $expense->approvable_by_manager);
     }
 
-    public function handle(User $actor, RecurringExpense $expense, CashPlace $place, CashBucket $bucket, mixed $amount, ?string $reference): CashMovement
+    public function handle(User $actor, RecurringExpense $expense, CashPlace $place, CashBucket $bucket, mixed $amount, ?string $reference, ?string $dueOn): CashMovement
     {
         if (! self::allowed($actor, $expense)) {
             throw new AuthorizationException;
@@ -38,12 +38,15 @@ class ApproveRecurringExpense
         $amount = $this->positiveAmount($amount);
         $reference = $this->referenceFor($bucket, $reference);
 
-        return DB::transaction(function () use ($actor, $expense, $place, $bucket, $amount, $reference) {
+        return DB::transaction(function () use ($actor, $expense, $place, $bucket, $amount, $reference, $dueOn) {
             $this->lockShop($expense->shop_id);
             $locked = RecurringExpense::withoutGlobalScopes()->whereKey($expense->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->isDue()) {
                 throw new StockRuleViolation(['expense' => "Cette dépense n'est pas à approuver : aucune échéance n'est atteinte."]);
+            }
+            if ($dueOn !== $locked->next_due_on->toDateString()) {
+                throw new StockRuleViolation(['expense' => 'Cette échéance a déjà été traitée.']);
             }
             if (! $actor->isPatron() && $amount !== $locked->planned_amount) {
                 throw new StockRuleViolation(['amount' => 'Le gérant approuve au montant prévu ('.fcfa($locked->planned_amount).'). Pour un autre montant, demandez au patron.']);

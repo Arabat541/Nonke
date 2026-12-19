@@ -68,9 +68,10 @@ class RecurringExpenseController extends Controller
             'bucket' => ['required', Rule::enum(CashBucket::class)],
             'amount' => ['required', 'integer', 'min:1'],
             'reference' => ['nullable', 'string', 'max:100'],
+            'due_on' => ['required', 'date_format:Y-m-d'],
         ], [], ['place' => 'lieu', 'bucket' => 'moyen', 'amount' => 'montant', 'reference' => 'référence']);
 
-        $this->run(fn () => $action->handle($request->user(), $expense, CashPlace::from($data['place']), CashBucket::from($data['bucket']), $data['amount'], $data['reference'] ?? null));
+        $this->run(fn () => $action->handle($request->user(), $expense, CashPlace::from($data['place']), CashBucket::from($data['bucket']), $data['amount'], $data['reference'] ?? null, $data['due_on']));
 
         return redirect()->route('caisse.index')->with('status', 'Dépense approuvée et enregistrée.');
     }
@@ -80,8 +81,8 @@ class RecurringExpenseController extends Controller
         $expense = RecurringExpense::findOrFail($expense);
         abort_unless(SkipRecurringExpense::allowed($request->user()), 403);
 
-        $data = $request->validate(['note' => ['nullable', 'string', 'max:255']], [], ['note' => 'note']);
-        $this->run(fn () => $action->handle($request->user(), $expense, $data['note'] ?? null));
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:255'], 'due_on' => ['required', 'date_format:Y-m-d']], [], ['note' => 'note']);
+        $this->run(fn () => $action->handle($request->user(), $expense, $data['note'] ?? null, $data['due_on']));
 
         return redirect()->route('caisse.index')->with('status', 'Échéance ignorée.');
     }

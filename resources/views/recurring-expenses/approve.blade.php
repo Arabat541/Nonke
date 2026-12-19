@@ -5,6 +5,7 @@
     @error('expense')<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
     <form method="POST" action="{{ route('depenses.approve.store', $expense->id) }}" class="space-y-4 rounded-field border border-slate-200 bg-white p-4" x-data="{ sending: false }" @submit="sending = true">
         @csrf
+        <input type="hidden" name="due_on" value="{{ $expense->next_due_on->toDateString() }}">
         <div>
             <label for="f-place" class="field-label">Payée depuis</label>
             <select id="f-place" name="place" class="field-input" required>

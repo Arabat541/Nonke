@@ -50,6 +50,7 @@
                             @if (auth()->user()->isPatron())
                                 <form method="POST" action="{{ route('depenses.skip', $expense->id) }}" class="flex w-full gap-2 sm:w-auto" x-data="{ sending: false }" @submit="sending = true">
                                     @csrf
+                                    <input type="hidden" name="due_on" value="{{ $expense->next_due_on->toDateString() }}">
                                     <input name="note" maxlength="255" required placeholder="Note (ex. payé par le patron)" aria-label="Note pour ignorer l'échéance" class="field-input min-w-0 flex-1">
                                     <button type="submit" class="btn-secondary" :disabled="sending">Ignorer</button>
                                 </form>

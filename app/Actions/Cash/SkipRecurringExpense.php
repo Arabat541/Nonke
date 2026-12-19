@@ -19,7 +19,7 @@ class SkipRecurringExpense
         return $actor->isPatron();
     }
 
-    public function handle(User $actor, RecurringExpense $expense, ?string $note): void
+    public function handle(User $actor, RecurringExpense $expense, ?string $note, ?string $dueOn): void
     {
         if (! self::allowed($actor)) {
             throw new AuthorizationException;
@@ -33,12 +33,16 @@ class SkipRecurringExpense
             throw new StockRuleViolation(['note' => 'La note ne doit pas dépasser 255 caractères.']);
         }
 
-        DB::transaction(function () use ($actor, $expense, $note) {
+        DB::transaction(function () use ($actor, $expense, $note, $dueOn) {
             $this->lockShop($expense->shop_id);
             $locked = RecurringExpense::withoutGlobalScopes()->whereKey($expense->id)->lockForUpdate()->firstOrFail();
 
             if (! $locked->isDue()) {
                 throw new StockRuleViolation(['expense' => "Cette dépense n'est pas à approuver : aucune échéance n'est atteinte."]);
+            }
+
+            if ($dueOn !== $locked->next_due_on->toDateString()) {
+                throw new StockRuleViolation(['expense' => 'Cette échéance a déjà été traitée.']);
             }
 
             $due = $locked->next_due_on;
