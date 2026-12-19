@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShopController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserPermissionController;
@@ -19,6 +20,11 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
 
     Route::get('/', DashboardController::class)->name('dashboard');
     Route::post('/boutique-consultee', [ShopContextController::class, 'update'])->name('shop-context.update');
+
+    Route::middleware('can:parametres.gerer')->group(function () {
+        Route::get('/reglages', [SettingController::class, 'edit'])->name('reglages.edit');
+        Route::put('/reglages', [SettingController::class, 'update'])->name('reglages.update');
+    });
 
     // Écrans réservés au patron.
     Route::middleware('role:patron')->group(function () {
