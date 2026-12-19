@@ -46,7 +46,7 @@
 
 <div class="center warranty">
     @if ($sale->warranty_days > 0)
-        Garantie : {{ $sale->warranty_days }} jours, jusqu'au {{ $sale->warrantyEndsAt()?->format('d/m/Y') }}
+        Garantie : {{ $sale->warranty_days }} {{ $sale->warranty_days > 1 ? 'jours' : 'jour' }}, jusqu'au {{ $sale->warrantyEndsAt()?->format('d/m/Y') }}
     @else
         Sans garantie
     @endif

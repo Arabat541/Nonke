@@ -25,7 +25,8 @@ class ReceiptController extends Controller
             ->stream('recu-'.$sale->number.'.pdf');
     }
 
-    private function data(Sale $sale): array
+    /** Données communes au ticket, au PDF et à leurs tests. */
+    public function data(Sale $sale): array
     {
         abort_if($sale->number === null || ! in_array($sale->status, [SaleStatus::Payee, SaleStatus::Annulee], true), 404);
 
