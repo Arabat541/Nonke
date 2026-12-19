@@ -52,6 +52,9 @@ class CollectSale
             foreach ($sale->items()->get() as $item) {
                 if ($item->isDevice()) {
                     $device = Device::withoutGlobalScope('shop')->lockForUpdate()->findOrFail($item->item_id);
+                    if ($device->status !== DeviceStatus::Reserve) {
+                        throw new StockRuleViolation(['sale' => "L'appareil {$device->imei} n'est plus réservé pour cette vente."]);
+                    }
                     $device->status = DeviceStatus::Vendu;
                     $device->save();
                 }

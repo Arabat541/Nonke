@@ -6,6 +6,7 @@ use App\Enums\DeviceStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use LogicException;
 
 /** Ligne de vente : prix et coût copiés à la création, jamais recalculés. */
 class SaleItem extends Model
@@ -14,6 +15,11 @@ class SaleItem extends Model
         'sale_id', 'item_type', 'item_id', 'quantity', 'unit_price', 'discount_share', 'line_total',
         'unit_cost', 'previous_status', 'label',
     ];
+
+    protected static function booted(): void
+    {
+        static::deleting(fn () => throw new LogicException('Une ligne de vente ne se supprime pas.'));
+    }
 
     protected function casts(): array
     {

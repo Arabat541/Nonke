@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Actions\Sales\CollectSale;
+use App\Enums\SaleStatus;
+use App\Models\Sale;
 use Illuminate\Foundation\Http\FormRequest;
 
 /** Parts de paiement d'une vente (encaissement d'une vente validée) ; les règles servent aussi à SaleRequest. */
@@ -17,6 +20,16 @@ class PaymentPartsRequest extends FormRequest
             'payments.*.network' => ['nullable', 'string', 'max:20'],
             'payments.*.reference' => ['nullable', 'string', 'max:100'],
         ];
+    }
+
+    /** 403 avant toute validation (422) pour qui ne peut pas encaisser ; une vente déjà payée passe (double appui). */
+    public function authorize(): bool
+    {
+        $sale = $this->route('sale');
+
+        return ! $sale instanceof Sale
+            || $sale->status === SaleStatus::Payee
+            || CollectSale::allowed($this->user(), $sale);
     }
 
     public function rules(): array

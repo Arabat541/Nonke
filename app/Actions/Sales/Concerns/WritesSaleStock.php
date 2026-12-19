@@ -161,7 +161,10 @@ trait WritesSaleStock
     protected function assignNumber(Sale $sale): void
     {
         $shop = $this->lockShop($sale->shop_id);
-        $sequence = Sale::withoutGlobalScopes()->where('shop_id', $shop->id)->whereNotNull('number')->count() + 1;
+        // Suite du plus grand numéro de la boutique (pas un décompte : un trou ne doit jamais provoquer de doublon).
+        $max = Sale::withoutGlobalScopes()->where('shop_id', $shop->id)->whereNotNull('number')->pluck('number')
+            ->map(fn (string $n) => (int) substr($n, strrpos($n, '-V') + 2))->max() ?? 0;
+        $sequence = $max + 1;
 
         $sale->number = sprintf('%s-V%05d', $shop->receipt_prefix, $sequence);
         $sale->save();

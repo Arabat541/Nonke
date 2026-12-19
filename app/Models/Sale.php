@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
+use LogicException;
 
 class Sale extends Model
 {
@@ -23,6 +24,11 @@ class Sale extends Model
         'warranty_days', 'validated_by', 'validated_at', 'refused_by', 'refused_at', 'refusal_note', 'paid_at',
         'abandoned_by', 'abandoned_at', 'cancelled_by', 'cancelled_at', 'cancellation_reason', 'idempotency_key',
     ];
+
+    protected static function booted(): void
+    {
+        static::deleting(fn () => throw new LogicException('Une vente ne se supprime pas : on l\'abandonne ou on l\'annule.'));
+    }
 
     protected function casts(): array
     {
@@ -73,7 +79,13 @@ class Sale extends Model
     /** Remise maximale sans validation : pourcentage réglé par le patron, appliqué au sous-total. */
     public function discountCap(): int
     {
-        return (int) floor($this->subtotal * (int) app(Settings::class)->get('remise_plafond_pct') / 100);
+        return self::capFor($this->subtotal);
+    }
+
+    /** Plafond pour un sous-total donné : une seule formule pour l'enregistrement et les changements de remise. */
+    public static function capFor(int $subtotal): int
+    {
+        return (int) floor($subtotal * (int) app(Settings::class)->get('remise_plafond_pct') / 100);
     }
 
     /** Encaissements moins remboursements. */

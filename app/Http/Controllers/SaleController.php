@@ -133,6 +133,10 @@ class SaleController extends Controller
             'au' => ['nullable', 'date'],
         ]);
 
+        if (! empty($filters['du']) && ! empty($filters['au']) && Carbon::parse($filters['du'])->gt(Carbon::parse($filters['au']))) {
+            [$filters['du'], $filters['au']] = [$filters['au'], $filters['du']];
+        }
+
         $sales = Sale::query()
             ->with(['customer', 'seller', 'shop'])->withCount('items')
             ->when($tab === 'jour', fn ($q) => $q->where('status', SaleStatus::Payee)->whereBetween('paid_at', [now()->startOfDay(), now()->endOfDay()]))

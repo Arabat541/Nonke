@@ -50,7 +50,7 @@ class ChangeDiscount
             }
 
             $before = $sale->discount;
-            $cap = $sale->discountCap();
+            $cap = Sale::capFor($sale->subtotal);
             $selfValidated = $discount > $cap && $actor->can('remises.valider');
             $collectable = $discount <= $cap || $selfValidated;
 

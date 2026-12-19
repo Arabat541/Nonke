@@ -14,7 +14,6 @@ use App\Models\Sale;
 use App\Models\User;
 use App\Support\DiscountSplit;
 use App\Support\Imei;
-use App\Support\Settings;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -55,18 +54,12 @@ class RecordSale
             throw new StockRuleViolation(['imeis' => 'Ajoutez au moins un appareil ou un accessoire.']);
         }
 
-        $discount = (int) ($data['discount'] ?? 0);
-        if ($discount < 0) {
-            throw new StockRuleViolation(['discount' => 'La remise ne peut pas être négative.']);
-        }
+        $discount = $this->wholeNumber($data['discount'] ?? 0, 'discount', 'La remise doit être un nombre entier de FCFA, 0 ou plus.');
         if ($discount > 0 && ! $actor->can('remises.accorder')) {
             throw new StockRuleViolation(['discount' => "Vous n'avez pas le droit d'accorder une remise."]);
         }
 
-        $warranty = (int) ($data['warranty_days'] ?? 0);
-        if ($warranty < 0) {
-            throw new StockRuleViolation(['warranty_days' => 'La garantie ne peut pas être négative.']);
-        }
+        $warranty = $this->wholeNumber($data['warranty_days'] ?? 0, 'warranty_days', 'La garantie doit être un nombre entier de jours, 0 ou plus.');
 
         try {
             return DB::transaction(fn () => $this->record($actor, $data, $shopId, $imeis, $accessories, $discount, $warranty));
@@ -80,9 +73,25 @@ class RecordSale
         }
     }
 
-    private function record(User $actor, array $data, int $shopId, array $imeis, array $accessories, int $discount, int $warranty): Sale
+    /** Entier ≥ 0 exigé par l'action elle-même : les chaînes non entières, décimales et négatifs sont refusés. */
+    private function wholeNumber(mixed $value, string $field, string $message): int
     {
-        $this->lockShop($shopId);
+        if ($value === null || $value === '') {
+            return 0;
+        }
+        if (is_string($value) ? ! preg_match('/^\d+$/', trim($value)) : ! is_int($value) || $value < 0) {
+            throw new StockRuleViolation([$field => $message]);
+        }
+
+        return (int) $value;
+    }
+
+    protected function record(User $actor, array $data, int $shopId, array $imeis, array $accessories, int $discount, int $warranty): Sale
+    {
+        $shop = $this->lockShop($shopId);
+        if (! $shop->is_active) {
+            throw new StockRuleViolation(['shop' => 'Cette boutique est désactivée : aucune vente possible.']);
+        }
 
         $customerId = $this->checkCustomer($data['customer_id'] ?? null, $imeis !== []);
 
@@ -102,7 +111,7 @@ class RecordSale
             throw new StockRuleViolation(['discount' => 'La remise ne peut pas dépasser le total de la vente.']);
         }
 
-        $cap = (int) floor($subtotal * (int) app(Settings::class)->get('remise_plafond_pct') / 100);
+        $cap = Sale::capFor($subtotal);
         $selfValidated = $discount > $cap && $actor->can('remises.valider');
         $paidNow = $discount <= $cap || $selfValidated;
         $total = $subtotal - $discount;
@@ -163,7 +172,7 @@ class RecordSale
         return $sale;
     }
 
-    private function existing(string $key): ?Sale
+    protected function existing(string $key): ?Sale
     {
         return Sale::withoutGlobalScopes()->where('idempotency_key', $key)->first();
     }
