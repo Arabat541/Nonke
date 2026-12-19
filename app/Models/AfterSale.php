@@ -56,12 +56,13 @@ class AfterSale extends Model
 
     public function device(): BelongsTo
     {
-        return $this->belongsTo(Device::class);
+        // Hors portée boutique : l'appareil rendu peut avoir été transféré depuis ; le SAV reste lisible.
+        return $this->belongsTo(Device::class)->withoutGlobalScope('shop');
     }
 
     public function replacement(): BelongsTo
     {
-        return $this->belongsTo(Device::class, 'replacement_device_id');
+        return $this->belongsTo(Device::class, 'replacement_device_id')->withoutGlobalScope('shop');
     }
 
     public function opener(): BelongsTo

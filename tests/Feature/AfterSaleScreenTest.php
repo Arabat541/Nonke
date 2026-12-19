@@ -252,6 +252,24 @@ class AfterSaleScreenTest extends TestCase
         $this->get(route('caisse.index'))->assertOk()->assertSee(route('sav.show', $afterSale));
     }
 
+    public function test_appareil_rendu_puis_transfere_reste_lisible_sans_fuite(): void
+    {
+        $afterSale = $this->openedAfterSale();
+        $this->actAs($this->gerantA);
+        app(RefundAfterSale::class)->handle($this->gerantA, $afterSale, CashPlace::Tiroir, CashBucket::Especes, null);
+        $this->actAs($this->patron);
+        $afterSale->device->update(['shop_id' => $this->b->id]);
+        $imei = $afterSale->device->imei;
+
+        $this->actAs($this->vendeurA);
+        $this->get(route('sav.index'))->assertOk()->assertSee($afterSale->number)->assertSee($imei);
+        $this->get(route('sav.show', $afterSale))->assertOk()->assertSee($imei)
+            ->assertDontSee(route('appareils.show', $afterSale->device_id))->assertDontSee('Ville Beta');
+        $this->get(route('ventes.show', $afterSale->sale_id))->assertOk()->assertSee($imei)
+            ->assertDontSee(route('appareils.show', $afterSale->device_id))->assertDontSee('Ville Beta');
+        $this->get(route('sav.ticket', $afterSale))->assertOk()->assertSee($imei)->assertDontSee('Ville Beta');
+    }
+
     public function test_un_vendeur_de_a_ne_lit_pas_les_sav_de_b(): void
     {
         $device = $this->deviceIn($this->b);
