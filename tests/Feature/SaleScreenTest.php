@@ -236,7 +236,7 @@ class SaleScreenTest extends TestCase
         $this->post(route('ventes.collect', $sale), ['payments' => []])->assertNotFound();
 
         $this->actAs($this->vendeurA);
-        $this->post(route('ventes.collect', $sale), ['payments' => [['method' => 'especes', 'amount' => 230000]]])->assertRedirect();
+        $this->post(route('ventes.collect', $sale), ['payments' => [['method' => 'especes', 'amount' => 230000]]])->assertRedirect()->assertSessionMissing('sale_saved_shop');
         $this->assertSame('payee', $sale->fresh()->status->value);
 
         $this->actAs($this->vendeurA);

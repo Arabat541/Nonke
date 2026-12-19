@@ -31,6 +31,7 @@ export const formatFcfa = (value) => `${Number(value).toLocaleString('fr-FR').re
 export const collectForm = (config) => withPayments({
     ...config,
     errors: config.errors ?? {},
+    sending: false,
     init() { this.syncPayments(); },
     err(key) { return this.errors[key]?.[0] ?? null; },
     formatFcfa,

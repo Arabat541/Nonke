@@ -52,7 +52,7 @@ class SaleWorkflowController extends Controller
 
         $sale = $this->run(fn () => $action->handle($request->user(), $sale, $request->validated()['payments'] ?? []));
 
-        return $this->done($sale, 'Vente encaissée.')->with('sale_saved_shop', $sale->shop_id);
+        return $this->done($sale, 'Vente encaissée.');
     }
 
     public function abandon(Request $request, Sale $sale, AbandonSale $action): RedirectResponse
