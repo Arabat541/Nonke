@@ -6,9 +6,11 @@ use App\Http\Requests\CustomerRequest;
 use App\Models\Customer;
 use App\Support\Phone;
 use App\Support\ShopContext;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class CustomerController extends Controller
@@ -43,10 +45,16 @@ class CustomerController extends Controller
 
     public function store(CustomerRequest $request, ShopContext $context): RedirectResponse|JsonResponse
     {
-        $customer = Customer::create([...$request->validated(), 'origin_shop_id' => $context->shopId()]);
+        $customer = $this->savingUniquePhone(
+            $request->validated()['phone'],
+            fn () => Customer::create([...$request->validated(), 'origin_shop_id' => $context->shopId()]),
+        );
 
         if ($request->wantsJson()) {
-            return response()->json(['id' => $customer->id, 'name' => $customer->name, 'phone' => $customer->phone], 201);
+            return response()->json([
+                'id' => $customer->id, 'name' => $customer->name, 'phone' => $customer->phone,
+                'phone_formatted' => Phone::format($customer->phone),
+            ], 201);
         }
 
         return redirect()->route('clients.show', $customer)->with('status', "Client {$customer->name} créé.");
@@ -68,7 +76,7 @@ class CustomerController extends Controller
 
     public function update(CustomerRequest $request, Customer $customer): RedirectResponse
     {
-        $customer->update($request->validated());
+        $this->savingUniquePhone($request->validated()['phone'], fn () => $customer->update($request->validated()));
 
         return redirect()->route('clients.show', $customer)->with('status', 'Fiche enregistrée.');
     }
@@ -85,6 +93,24 @@ class CustomerController extends Controller
         $customer->update(['archived_at' => null]);
 
         return back()->with('status', "Client {$customer->name} réactivé.");
+    }
+
+    /**
+     * Le contrôle d'unicité de la requête laisse passer une création simultanée : l'index unique de la base
+     * tranche, et on répond comme la validation (erreur sur le numéro), pas par une 500.
+     */
+    private function savingUniquePhone(string $phone, \Closure $save): mixed
+    {
+        try {
+            return $save();
+        } catch (QueryException $e) {
+            $other = ($e->errorInfo[1] ?? null) === 1062 ? Customer::where('phone', $phone)->first() : null;
+            if (! $other) {
+                throw $e;
+            }
+
+            throw ValidationException::withMessages(['phone' => $other->phoneTakenMessage()]);
+        }
     }
 
     private function matching(string $q, bool $activeOnly = true)

@@ -30,7 +30,7 @@ class CustomerRequest extends FormRequest
                         ->when($current, fn ($q) => $q->whereKeyNot($current->getKey()))
                         ->first();
                     if ($other) {
-                        $fail("Ce numéro est déjà celui de {$other->name}.");
+                        $fail($other->phoneTakenMessage());
                     }
                 },
             ],

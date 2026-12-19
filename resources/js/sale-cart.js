@@ -192,7 +192,7 @@ export default (config) => withPayments({
             const data = await response.json();
             if (response.status === 422) { this.newCustomerErrors = data.errors ?? {}; return; }
             if (!response.ok) { this.newCustomerErrors = { name: ['Création impossible pour le moment.'] }; return; }
-            this.pickCustomer({ id: data.id, name: data.name, phone_formatted: String(data.phone).replace(/(\d{2})(?=\d)/g, '$1 ') });
+            this.pickCustomer({ id: data.id, name: data.name, phone_formatted: data.phone_formatted });
             this.newCustomer = { name: '', phone: '', address: '' };
         } catch (e) {
             this.newCustomerErrors = { name: ['Création impossible hors connexion.'] };

@@ -53,6 +53,12 @@ class Customer extends Model
         return $this->hasMany(Sale::class);
     }
 
+    /** Message de refus quand le numéro appartient déjà à une fiche. */
+    public function phoneTakenMessage(): string
+    {
+        return "Ce numéro est déjà celui de {$this->name}".($this->isArchived() ? ' (fiche archivée).' : '.');
+    }
+
     public function scopeActive(Builder $query): void
     {
         $query->whereNull('archived_at');

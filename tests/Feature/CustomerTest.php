@@ -6,6 +6,7 @@ use App\Models\Activity;
 use App\Models\Customer;
 use App\Models\Shop;
 use App\Models\User;
+use App\Support\Phone;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -52,7 +53,8 @@ class CustomerTest extends TestCase
             ->postJson('/clients', ['name' => 'Koffi Yao', 'phone' => '0707123456'])
             ->assertCreated()
             ->assertJsonPath('phone', '0707123456')
-            ->assertJsonStructure(['id', 'name', 'phone']);
+            ->assertJsonPath('phone_formatted', Phone::format('0707123456'))
+            ->assertJsonStructure(['id', 'name', 'phone', 'phone_formatted']);
     }
 
     public function test_numero_deja_utilise_refuse(): void
@@ -129,7 +131,9 @@ class CustomerTest extends TestCase
     {
         Customer::factory()->count(30)->create();
 
-        $this->actingAs($this->vendeurA)->get('/clients')->assertOk()->assertSee('Clients');
-        $this->get('/clients?page=2')->assertOk();
+        $this->actingAs($this->vendeurA)->get('/clients')->assertOk()->assertSee('Clients')
+            ->assertViewHas('customers', fn ($p) => $p->count() === 25 && $p->total() === 30);
+        $this->get('/clients?page=2')->assertOk()
+            ->assertViewHas('customers', fn ($p) => $p->count() === 5 && $p->currentPage() === 2);
     }
 }
