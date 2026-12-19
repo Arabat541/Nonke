@@ -22,40 +22,59 @@ class ShopContext
 
     private bool $overridden = false;
 
+    /** Clé (utilisateur + choix en session) pour laquelle la boutique a été résolue. */
+    private ?string $resolvedFor = null;
+
+    private ?Shop $resolvedShop = null;
+
     public function shopId(): ?int
     {
         if ($this->overridden) {
             return $this->override;
         }
 
-        $user = $this->user();
-
-        if (! $user) {
-            return null;
-        }
-
-        if (! $user->isPatron()) {
-            return $user->shop_id;
-        }
-
-        $selected = session(self::SESSION_KEY);
-
-        if ($selected && Shop::whereKey($selected)->where('is_active', true)->exists()) {
-            return (int) $selected;
-        }
-
-        if ($selected) {
-            session()->forget(self::SESSION_KEY);
-        }
-
-        return null;
+        return $this->resolve()?->id;
     }
 
     public function shop(): ?Shop
     {
-        $id = $this->shopId();
+        if ($this->overridden) {
+            return $this->override ? Shop::find($this->override) : null;
+        }
 
-        return $id ? Shop::find($id) : null;
+        return $this->resolve();
+    }
+
+    /**
+     * Résout la boutique une seule fois par utilisateur et par choix du patron
+     * (le filtre automatique interroge le contexte à chaque requête SQL).
+     */
+    private function resolve(): ?Shop
+    {
+        $user = $this->user();
+        $selected = $user?->isPatron() ? session(self::SESSION_KEY) : null;
+        $key = $user ? $user->getKey().'|'.($user->isPatron() ? 'p' : 's').'|'.$selected : 'invite';
+
+        if ($this->resolvedFor === $key) {
+            return $this->resolvedShop;
+        }
+
+        $shop = null;
+
+        if ($user && ! $user->isPatron()) {
+            $shop = $user->shop_id ? Shop::find($user->shop_id) : null;
+        } elseif ($user && $selected) {
+            $shop = Shop::whereKey($selected)->where('is_active', true)->first();
+
+            if (! $shop) {
+                session()->forget(self::SESSION_KEY);
+                $key = $user->getKey().'|p|';
+            }
+        }
+
+        [$this->resolvedFor, $this->resolvedShop] = [$key, $shop];
+
+        return $shop;
     }
 
     public function isAllShops(): bool
@@ -78,6 +97,8 @@ class ShopContext
         if (! $this->canSwitch()) {
             throw new AuthorizationException('Seul le patron choisit la boutique consultée.');
         }
+
+        $this->resolvedFor = null;
 
         if ($shopId === null) {
             session()->forget(self::SESSION_KEY);

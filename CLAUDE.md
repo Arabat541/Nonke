@@ -24,15 +24,16 @@ export PATH="/c/laragon/bin/php/php-8.3.37-Win32-vs16-x64:/c/laragon/bin/nodejs/
 
 ## Stack and environment
 
-- Laravel 13 + PHP 8.3 (pinned: `config.platform.php = 8.3.0`) + MySQL 8.4, Blade + Alpine.js 3 + Tailwind 4 (`@tailwindcss/vite`). Production on Hostinger (PHP 8.3 per site; `exec`/`proc_open` disabled, so queues run on the database driver via cron). Code goes in `domains/<domain>/app_laravel`, only `public/` exposed, like the owner's other projects.
+- Laravel 13 + PHP 8.3 (pinned: `config.platform.php = 8.3.0`) + MySQL 8.4, Blade + Alpine.js 3 + Tailwind 4 (`@tailwindcss/vite`). Production on Hostinger (PHP 8.3 per site; `exec`/`proc_open` disabled, so queues run on the database driver via cron). Code goes in `domains/<domain>/app_laravel`, only `public/` exposed, like the owner's other projects. Production `.env`: `APP_ENV=production`, `APP_DEBUG=false`, `SESSION_SECURE_COOKIE=true`; run `php artisan storage:link` (shop logos). `ForceHttps` middleware redirects http→https in production; proxies are trusted.
 - Packages: `spatie/laravel-permission` 8, `spatie/laravel-activitylog` **4.12** (v5 needs PHP 8.4). Still to add when needed: `barryvdh/laravel-dompdf`, `maatwebsite/excel`.
 - Locale: French UI (`lang/fr`), currency FCFA, timezone `Africa/Abidjan`. Mobile-first UI (sellers work standing, big buttons, short inputs).
 - MySQL tests: a plain `Schema::create` inside a test commits the RefreshDatabase transaction and leaks data; use `$table->temporary()` for test-only tables (see `tests/Fixtures/ScopedThing.php`). Shop factory uses neutral city names on purpose.
 
 ## How stage 1 implemented the invariants
 
-- `App\Support\ShopContext` gives the current shop: the user's shop for gérant/vendeur, the session choice (or null = all shops) for the patron, `runAs()` for jobs. `App\Models\Concerns\BelongsToShop` adds the global scope and forces `shop_id` on create/update for non-patrons; put it on every shop-scoped model.
+- `App\Support\ShopContext` gives the current shop: the user's shop for gérant/vendeur, the session choice (or null = all shops) for the patron, `runAs()` for jobs. `App\Models\Concerns\BelongsToShop` adds the global scope and forces `shop_id` on create/update for non-patrons; put it on every shop-scoped model. Never write those models with `saveQuietly()`, `createQuietly()`, `insert()`, `upsert()` or a query-builder `update(['shop_id' => …])`: they skip the model events that force `shop_id`. `ShopContext` is bound `scoped` (one per request/job) and caches its resolution; `select()` resets it.
 - Permissions are direct per-user permissions (role defaults copied by `App\Actions\CreateUser` from `config/nonke_permissions.php`); roles carry none. `Gate::before` gives the patron everything. Permission names contain dots: read labels with `config('nonke_permissions.labels')[$name]`, never `config('...labels.'.$name)`.
+- Journal rows carry the shop of the record changed (`tapActivity()` on Shop/User), `null` for shared settings and context switches.
 - Shared settings: `App\Support\Settings` (`get`, `setMany` logs changed keys once). Journal: `App\Models\Activity` (shop-scoped, nullable `shop_id`), rendered by `App\Support\ActivityPresenter`.
 - UI: one brand color defined in `resources/css/app.css` (`--color-primary`), system font, components `x-layouts.app`, `x-field`, `x-number-field`, `x-page-header`, `x-icon`. Phones stored as 10 digits (`App\Support\Phone::normalize`), shown by pairs (`Phone::format`), money with `fcfa()`.
 

@@ -43,13 +43,7 @@ class UserRequest extends FormRequest
             $role = $this->input('role');
 
             if ($role === 'gerant' && $this->input('shop_id')) {
-                $exists = User::role('gerant')
-                    ->where('shop_id', $this->input('shop_id'))
-                    ->where('is_active', true)
-                    ->when($user, fn ($q) => $q->whereKeyNot($user->id))
-                    ->exists();
-
-                if ($exists) {
+                if (self::shopHasOtherActiveGerant((int) $this->input('shop_id'), $user)) {
                     $validator->errors()->add('role', 'Cette boutique a déjà un gérant actif.');
                 }
             }
@@ -58,6 +52,18 @@ class UserRequest extends FormRequest
                 $validator->errors()->add('role', 'Il faut garder au moins un patron actif.');
             }
         }];
+    }
+
+    /**
+     * Au plus un gérant actif par boutique (SPEC « Gérant : un par boutique »).
+     */
+    public static function shopHasOtherActiveGerant(int $shopId, ?User $except = null): bool
+    {
+        return User::role('gerant')
+            ->where('shop_id', $shopId)
+            ->where('is_active', true)
+            ->when($except, fn ($q) => $q->whereKeyNot($except->id))
+            ->exists();
     }
 
     public static function isLastActivePatron(User $user): bool

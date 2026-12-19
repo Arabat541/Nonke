@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Listeners\LogAuthEvents;
 use App\Models\User;
+use App\Support\ShopContext;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
@@ -17,7 +18,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Une instance par requête (et par tâche de file d'attente) : runAs() et le cache du contexte en dépendent.
+        $this->app->scoped(ShopContext::class);
     }
 
     /**

@@ -36,7 +36,8 @@ trait BelongsToShop
 
             if (static::actorIsRestrictedToOneShop()) {
                 $model->shop_id = $shopId;
-            } elseif ($model->shop_id === null) {
+            } elseif (! array_key_exists('shop_id', $model->getAttributes())) {
+                // Le patron peut fixer explicitement la boutique, ou explicitement « aucune ».
                 $model->shop_id = $shopId;
             }
 

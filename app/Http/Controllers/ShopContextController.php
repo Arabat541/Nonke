@@ -18,7 +18,7 @@ class ShopContextController extends Controller
 
         $context->select($shopId);
 
-        activity('contexte')->log('Boutique consultée : '.($shopId ? Shop::find($shopId)->displayName() : 'toutes les boutiques'));
+        activity('contexte')->tap(fn ($activity) => $activity->shop_id = null)->log('Boutique consultée : '.($shopId ? Shop::find($shopId)->displayName() : 'toutes les boutiques'));
 
         return back();
     }

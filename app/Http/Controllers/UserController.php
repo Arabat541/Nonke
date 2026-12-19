@@ -81,6 +81,11 @@ class UserController extends Controller
             return back()->withErrors(['general' => 'Il faut garder au moins un patron actif.']);
         }
 
+        if (! $user->is_active && $user->hasRole('gerant') && $user->shop_id
+            && UserRequest::shopHasOtherActiveGerant($user->shop_id, $user)) {
+            return back()->withErrors(['general' => 'Cette boutique a déjà un gérant actif. Désactivez-le d\'abord.']);
+        }
+
         $user->update(['is_active' => ! $user->is_active]);
 
         return back()->with('status', $user->is_active ? "Compte de {$user->name} réactivé." : "Compte de {$user->name} désactivé.");

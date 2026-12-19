@@ -59,7 +59,7 @@ class DashboardTest extends TestCase
 
         $this->assertSame($this->b->id, session('selected_shop_id'));
         $this->get('/')->assertSee('Nonké Bondoukou');
-        $this->assertTrue(Activity::where('log_name', 'contexte')->exists());
+        $this->assertTrue(Activity::withoutGlobalScopes()->where('log_name', 'contexte')->exists());
 
         $this->post('/boutique-consultee', ['shop_id' => ''])->assertRedirect();
         $this->assertNull(session('selected_shop_id'));

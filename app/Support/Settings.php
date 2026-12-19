@@ -72,6 +72,7 @@ class Settings
             }
 
             activity('reglages')
+                ->tap(fn ($activity) => $activity->shop_id = null) // commun à toutes les boutiques
                 ->withProperties([
                     'old' => array_map(fn ($key) => $current[$key] ?? null, array_combine(array_keys($changed), array_keys($changed))),
                     'attributes' => $changed,
