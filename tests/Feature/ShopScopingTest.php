@@ -41,7 +41,7 @@ class ShopScopingTest extends TestCase
         return app(ShopContext::class);
     }
 
-    public function test_un_vendeur_de_A_ne_lit_aucune_ligne_de_B(): void
+    public function test_un_vendeur_de_a_ne_lit_aucune_ligne_de_b(): void
     {
         $this->actingAs(User::factory()->vendeur($this->a)->create());
 
@@ -74,7 +74,7 @@ class ShopScopingTest extends TestCase
         $this->context()->select($this->b->id);
     }
 
-    public function test_un_vendeur_qui_poste_le_shop_id_de_B_enregistre_dans_A(): void
+    public function test_un_vendeur_qui_poste_le_shop_id_de_b_enregistre_dans_a(): void
     {
         $this->actingAs(User::factory()->vendeur($this->a)->create());
 
@@ -83,7 +83,7 @@ class ShopScopingTest extends TestCase
         $this->assertSame($this->a->id, $thing->fresh()->shop_id);
     }
 
-    public function test_un_vendeur_ne_peut_pas_deplacer_une_ligne_vers_B(): void
+    public function test_un_vendeur_ne_peut_pas_deplacer_une_ligne_vers_b(): void
     {
         $this->actingAs(User::factory()->vendeur($this->a)->create());
 

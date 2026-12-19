@@ -48,7 +48,7 @@ class ActivityLogTest extends TestCase
         $this->assertSame($this->a->id, Activity::where('log_name', 'test')->first()->shop_id);
     }
 
-    public function test_un_vendeur_de_A_ne_lit_pas_le_journal_de_B(): void
+    public function test_un_vendeur_de_a_ne_lit_pas_le_journal_de_b(): void
     {
         $this->actingAs(User::factory()->vendeur($this->b)->create());
         activity('test')->log('Action dans B');

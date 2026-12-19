@@ -4,7 +4,6 @@ namespace App\Providers;
 
 use App\Listeners\LogAuthEvents;
 use App\Models\User;
-use App\Support\ShopContext;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
