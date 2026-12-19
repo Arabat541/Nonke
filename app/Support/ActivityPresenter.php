@@ -2,6 +2,8 @@
 
 namespace App\Support;
 
+use App\Enums\DeviceCondition;
+use App\Models\PhoneModel;
 use App\Models\Shop;
 
 /**
@@ -17,6 +19,8 @@ class ActivityPresenter
         'connexion' => 'Connexions',
         'contexte' => 'Boutique consultée',
         'catalogue' => 'Catalogue',
+        'prix' => 'Prix de vente',
+        'stock' => 'Stock',
     ];
 
     private const FIELDS = [
@@ -30,7 +34,12 @@ class ActivityPresenter
         'penalite_valeur' => 'Valeur de la pénalité', 'penalite_rythme' => 'Rythme de la pénalité',
         'penalite_grace_jours' => 'Délai de grâce (jours)', 'penalite_plafond' => 'Plafond de la pénalité (FCFA)',
         'transfert_alerte_heures' => 'Alerte des transferts (heures)',
+        'sale_price' => 'Prix de vente', 'alert_threshold' => "Seuil d'alerte", 'imei' => 'IMEI',
+        'phone_model_id' => 'Modèle', 'condition' => 'État', 'storage' => 'Capacité', 'color' => 'Couleur',
+        'acquisition_cost' => "Prix d'achat",
     ];
+
+    private const MONEY = ['sale_price', 'acquisition_cost', 'average_cost'];
 
     private const EVENTS = ['created' => 'Création', 'updated' => 'Modification', 'deleted' => 'Suppression'];
 
@@ -92,6 +101,9 @@ class ActivityPresenter
             $value === null || $value === '' => '—',
             is_bool($value) => $value ? 'Oui' : 'Non',
             $key === 'shop_id' => Shop::find($value)?->displayName() ?? "#$value",
+            in_array($key, self::MONEY, true) => fcfa((int) $value),
+            $key === 'phone_model_id' => PhoneModel::find($value)?->label() ?? "#$value",
+            $key === 'condition' => DeviceCondition::tryFrom((string) $value)?->label() ?? (string) $value,
             in_array($key, ['phone', 'phone_1', 'phone_2'], true) => Phone::format((string) $value),
             is_array($value) => implode(', ', $value),
             default => (string) $value,

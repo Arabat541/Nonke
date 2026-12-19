@@ -42,6 +42,8 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
     Route::patch('/stock/accessoires/{product}', [ProductController::class, 'update'])->name('accessoires-stock.update');
     Route::get('/appareils/{device}', [DeviceController::class, 'show'])->name('appareils.show');
     Route::patch('/appareils/{device}/prix', [DeviceController::class, 'updatePrice'])->name('appareils.prix');
+    Route::get('/appareils/{device}/corriger', [DeviceController::class, 'edit'])->name('appareils.edit');
+    Route::put('/appareils/{device}/corriger', [DeviceController::class, 'update'])->name('appareils.update');
 
     // Arrivages (achats de stock).
     Route::middleware('can:stock.acheter')->group(function () {
