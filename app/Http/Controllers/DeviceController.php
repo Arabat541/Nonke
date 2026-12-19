@@ -5,9 +5,11 @@ namespace App\Http\Controllers;
 use App\Actions\Stock\CorrectDevice;
 use App\Actions\Stock\MarkDeviceFound;
 use App\Actions\Stock\SetDevicePrice;
+use App\Enums\AfterSaleStatus;
 use App\Enums\DeviceCondition;
 use App\Enums\DeviceStatus;
 use App\Exceptions\StockRuleViolation;
+use App\Models\AfterSale;
 use App\Models\Device;
 use App\Models\PhoneModel;
 use App\Support\StockHistory;
@@ -22,11 +24,18 @@ class DeviceController extends Controller
     public function show(Request $request, Device $device): View
     {
         $user = $request->user();
+        // SAV en cours (de la boutique consultée), sinon lien pour en ouvrir un sur un appareil vendu.
+        $sold = $device->status === DeviceStatus::Vendu && $user->can('ventes.vendre');
+        $openAfterSale = $sold
+            ? AfterSale::where('device_id', $device->id)->whereIn('status', [AfterSaleStatus::Ouvert, AfterSaleStatus::EnReparation])->latest('id')->first()
+            : null;
 
         return view('stock.device', [
             'device' => $device->load('phoneModel', 'shop'),
             'history' => StockHistory::forDevice($device, $user),
             'reservedBy' => $device->status === DeviceStatus::Reserve && $user->can('ventes.vendre') ? $device->pendingSale() : null,
+            'openAfterSale' => $openAfterSale,
+            'canOpenAfterSale' => $sold && $openAfterSale === null,
             'showCosts' => $user->can('marges.voir'),
             'canPrice' => SetDevicePrice::allowed($user, $device),
             'canCorrect' => CorrectDevice::allowed($user, $device),

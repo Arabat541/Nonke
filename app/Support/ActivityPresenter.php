@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use App\Enums\AfterSaleStatus;
 use App\Enums\CashBucket;
 use App\Enums\CashPlace;
 use App\Enums\DeviceCondition;
@@ -109,6 +110,10 @@ class ActivityPresenter
 
         if ($logName === 'caisse') {
             return self::cashRows($properties);
+        }
+
+        if ($logName === 'sav') {
+            return self::afterSaleRows($properties);
         }
 
         $rows = [];
@@ -225,6 +230,54 @@ class ActivityPresenter
             };
             $rows[] = ['label' => $labels[$key], 'old' => $format($properties['old'][$key] ?? null), 'new' => $format($value)];
         }
+
+        return $rows;
+    }
+
+    /**
+     * SAV : numéro, motif, statuts avant/après, appareil rendu, remplaçant, montants, lieu et moyen.
+     * Le prix de revient du remplaçant n'apparaît qu'à qui peut voir les marges.
+     *
+     * @return list<array{label: string, old: string, new: string}>
+     */
+    private static function afterSaleRows(array $properties): array
+    {
+        $rows = [];
+        $add = function (string $label, ?string $value, string $old = '') use (&$rows): void {
+            if ($value !== null && $value !== '') {
+                $rows[] = ['label' => $label, 'old' => $old, 'new' => $value];
+            }
+        };
+        $money = fn ($amount) => $amount === null ? null : fcfa((int) $amount);
+        $status = fn ($value) => AfterSaleStatus::tryFrom((string) $value)?->label() ?? (string) $value;
+
+        $add('SAV', $properties['number'] ?? null);
+        $add('Vente', $properties['sale_number'] ?? null);
+        $add('IMEI', $properties['imei'] ?? null);
+        $add('Motif', $properties['reason'] ?? null);
+        if (isset($properties['status_after'])) {
+            $add('Statut', $status($properties['status_after']), isset($properties['status_before']) ? $status($properties['status_before']) : '');
+        }
+        $add('Note', $properties['note'] ?? null);
+        $add('Coût de la réparation', $money($properties['repair_cost'] ?? null));
+
+        if ($returned = $properties['returned'] ?? null) {
+            $add('Appareil rendu', 'IMEI '.$returned['imei']);
+            $add("Statut de l'appareil rendu", self::value('status', $returned['status_after'] ?? null), self::value('status', $returned['status_before'] ?? null));
+            $add("État de l'appareil rendu", self::value('condition', $returned['condition_after'] ?? null), self::value('condition', $returned['condition_before'] ?? null));
+            $add("Prix de l'appareil rendu", self::value('sale_price', $returned['sale_price_after'] ?? null), self::value('sale_price', $returned['sale_price_before'] ?? null));
+        }
+        if ($replacement = $properties['replacement'] ?? null) {
+            $add('Remplaçant', 'IMEI '.$replacement['imei'].' · '.fcfa((int) $replacement['price']));
+            if (auth()->user()?->can('marges.voir')) {
+                $add('Coût du remplaçant', $money($replacement['cost'] ?? null));
+            }
+        }
+
+        $add('Complément', $money($properties['complement'] ?? null));
+        $add('Montant remboursé', $money($properties['amount'] ?? null));
+        $add('Lieu', isset($properties['place']) ? (CashPlace::tryFrom($properties['place'])?->label() ?? $properties['place']) : null);
+        $add('Moyen', isset($properties['bucket']) ? (CashBucket::tryFrom($properties['bucket'])?->label() ?? $properties['bucket']) : null);
 
         return $rows;
     }

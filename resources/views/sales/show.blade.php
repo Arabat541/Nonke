@@ -63,15 +63,39 @@
                         <p class="mt-0.5 text-xs text-slate-500 tabular">
                             {{ $item->quantity }} × {{ fcfa($item->unit_price) }}@if ($item->discount_share > 0) · remise {{ fcfa($item->discount_share) }}@endif
                         </p>
+                        @if ($item->returned_at)
+                            <p class="mt-0.5 text-xs text-slate-500">{{ $item->afterSale?->decision?->label() ?? 'Rendu' }} en SAV le {{ $item->returned_at->format('d/m/Y') }}</p>
+                        @endif
                         @if ($canSeeCosts)
                             <p class="mt-0.5 text-xs text-slate-500 tabular">Prix de revient {{ fcfa($item->unit_cost * $item->quantity) }} · Bénéfice {{ fcfa($item->margin()) }}</p>
                         @endif
                     </div>
                     <p class="text-sm font-medium tabular text-slate-900">{{ fcfa($item->line_total) }}</p>
                 </div>
+                @if ($item->isDevice() && isset($openableDevices[$item->item_id]))
+                    <a href="{{ route('sav.create', ['imei' => $openableDevices[$item->item_id]]) }}" class="btn-secondary mt-2 w-full sm:w-auto"><x-icon name="wrench" class="size-4" /> Ouvrir un SAV</a>
+                @endif
             </li>
         @endforeach
     </ul>
+
+    @if ($afterSales->isNotEmpty())
+        <h2 class="mb-3 text-base font-semibold text-slate-900">SAV</h2>
+        <ul class="mb-6 divide-y divide-slate-100 rounded-field border border-slate-200 bg-white text-sm">
+            @foreach ($afterSales as $afterSale)
+                <li>
+                    <a href="{{ route('sav.show', $afterSale) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
+                        <div class="min-w-0 flex-1">
+                            <p class="font-medium text-slate-900">{{ $afterSale->number }}</p>
+                            <p class="mt-0.5 truncate text-xs text-slate-500 tabular">IMEI {{ $afterSale->device->imei }} · {{ $afterSale->opened_at->format('d/m/Y') }}</p>
+                        </div>
+                        <x-after-sales.status :after-sale="$afterSale" />
+                        <x-icon name="chevron-right" class="size-4 text-slate-400" />
+                    </a>
+                </li>
+            @endforeach
+        </ul>
+    @endif
 
     @if ($sale->payments->isNotEmpty())
         <h2 class="mb-3 text-base font-semibold text-slate-900">Paiements</h2>

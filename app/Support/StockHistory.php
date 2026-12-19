@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Enums\MovementType;
 use App\Models\Activity;
+use App\Models\AfterSale;
 use App\Models\Device;
 use App\Models\Inventory;
 use App\Models\Product;
@@ -88,6 +89,7 @@ class StockHistory
                         $m->document instanceof Purchase => route('arrivages.show', $m->document),
                         $m->document instanceof StockTransfer && $linkTransfers => route('transferts.show', $m->document),
                         $m->document instanceof Sale && $linkSales => route('ventes.show', $m->document),
+                        $m->document instanceof AfterSale && $linkSales => route('sav.show', $m->document),
                         $m->document instanceof Inventory && $linkInventories => route('inventaires.show', $m->document),
                         default => null,
                     },

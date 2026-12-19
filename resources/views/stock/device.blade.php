@@ -26,6 +26,14 @@
         @endif
     </dl>
 
+    @if ($openAfterSale)
+        <a href="{{ route('sav.show', $openAfterSale) }}" class="mt-4 flex items-center gap-3 rounded-field border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 hover:bg-amber-100">
+            <x-icon name="wrench" class="size-4" /><span class="flex-1">SAV {{ $openAfterSale->number }} en cours · {{ $openAfterSale->status->label() }}</span><x-icon name="chevron-right" class="size-4" />
+        </a>
+    @elseif ($canOpenAfterSale)
+        <a href="{{ route('sav.create', ['imei' => $device->imei]) }}" class="btn-secondary mt-4 w-full sm:w-auto"><x-icon name="wrench" class="size-4" /> Ouvrir un SAV</a>
+    @endif
+
     @if ($canPrice)
         <form method="POST" action="{{ route('appareils.prix', $device) }}" class="mt-4 rounded-field border border-slate-200 bg-white p-4"
               x-data="{ envoi: false }" @submit="envoi = true">

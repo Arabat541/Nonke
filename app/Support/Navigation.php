@@ -24,6 +24,7 @@ class Navigation
             ['label' => 'Stock', 'route' => 'stock.devices', 'icon' => 'box', 'active' => 'stock.*|appareils.*|accessoires-stock.*|arrivages.*', 'visible' => true],
             ['label' => 'Clients', 'route' => 'clients.index', 'icon' => 'users', 'active' => 'clients.*', 'visible' => $user->can('ventes.vendre')],
             ['label' => 'Caisse', 'route' => 'caisse.index', 'icon' => 'cash', 'active' => 'caisse.*', 'visible' => $user->canAny(CashController::ACCESS)],
+            ['label' => 'SAV', 'route' => 'sav.index', 'icon' => 'wrench', 'active' => 'sav.*', 'visible' => $user->can('ventes.vendre')],
             ['label' => 'Transferts', 'route' => 'transferts.index', 'icon' => 'truck', 'active' => 'transferts.*', 'visible' => $user->can('transferts.valider')],
             ['label' => 'Inventaires', 'route' => 'inventaires.index', 'icon' => 'clipboard', 'active' => 'inventaires.*', 'visible' => $user->can('inventaires.faire')],
             ['label' => 'Catalogue', 'route' => 'catalogue.index', 'icon' => 'tag', 'active' => 'catalogue.*|modeles.*|accessoires.*', 'visible' => $user->isPatron()],

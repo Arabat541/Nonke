@@ -24,6 +24,11 @@
                     </a>
                 @endif
             @endforeach
+            @if ($sales['afterSalesToDecide'] > 0)
+                <a href="{{ route('sav.index', ['statut' => 'ouvert']) }}" class="rounded-field border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900 hover:bg-amber-100">
+                    <p class="flex flex-wrap items-baseline gap-x-2"><span class="text-sm">SAV à décider</span> <span class="text-2xl font-semibold tabular">{{ $sales['afterSalesToDecide'] }}</span></p>
+                </a>
+            @endif
         </section>
     @endif
 

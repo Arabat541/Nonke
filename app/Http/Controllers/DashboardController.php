@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Cash\ApproveRecurringExpense;
+use App\Enums\AfterSaleStatus;
 use App\Enums\CashClosingStatus;
 use App\Enums\DeviceCondition;
 use App\Enums\DeviceStatus;
 use App\Enums\SaleStatus;
 use App\Enums\TransferStatus;
+use App\Models\AfterSale;
 use App\Models\CashClosing;
 use App\Models\Device;
 use App\Models\Product;
@@ -47,6 +49,7 @@ class DashboardController extends Controller
                 'toValidate' => $user->can('remises.valider') ? Sale::where('status', SaleStatus::EnAttente)->count() : 0,
                 'toCollect' => Sale::where('status', SaleStatus::AEncaisser)->count(),
                 'refused' => Sale::where('status', SaleStatus::Refusee)->count(),
+                'afterSalesToDecide' => $user->can('sav.valider') ? AfterSale::where('status', AfterSaleStatus::Ouvert)->count() : 0,
                 'todayCount' => Sale::where('status', SaleStatus::Payee)->whereBetween('paid_at', $today)->count(),
                 'todayTotal' => (int) Sale::where('status', SaleStatus::Payee)->whereBetween('paid_at', $today)->sum('total'),
             ] : null,

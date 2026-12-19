@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AccessoryController;
 use App\Http\Controllers\ActivityLogController;
+use App\Http\Controllers\AfterSaleController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CashController;
 use App\Http\Controllers\CashOperationController;
@@ -108,6 +109,21 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::post('/ventes/{sale}/encaissement', [SaleWorkflowController::class, 'collect'])->name('ventes.collect');
         Route::patch('/ventes/{sale}/abandon', [SaleWorkflowController::class, 'abandon'])->name('ventes.abandon');
         Route::patch('/ventes/{sale}/annulation', [SaleWorkflowController::class, 'cancel'])->name('ventes.cancel');
+    });
+
+    // SAV : lecture et ouverture avec ventes.vendre ; décisions contrôlées par allowed() (sav.valider).
+    Route::middleware('can:ventes.vendre')->group(function () {
+        Route::get('/sav', [AfterSaleController::class, 'index'])->name('sav.index');
+        Route::get('/sav/nouveau', [AfterSaleController::class, 'create'])->name('sav.create');
+        Route::post('/sav', [AfterSaleController::class, 'store'])->name('sav.store');
+        Route::get('/sav/{afterSale}', [AfterSaleController::class, 'show'])->name('sav.show');
+        Route::get('/sav/{afterSale}/ticket', [AfterSaleController::class, 'ticket'])->name('sav.ticket');
+        Route::get('/sav/{afterSale}/pdf', [AfterSaleController::class, 'pdf'])->name('sav.pdf');
+        Route::post('/sav/{afterSale}/reparation', [AfterSaleController::class, 'startRepair'])->name('sav.repair.start');
+        Route::post('/sav/{afterSale}/fin-reparation', [AfterSaleController::class, 'finishRepair'])->name('sav.repair.finish');
+        Route::post('/sav/{afterSale}/echange', [AfterSaleController::class, 'exchange'])->name('sav.exchange');
+        Route::post('/sav/{afterSale}/remboursement', [AfterSaleController::class, 'refund'])->name('sav.refund');
+        Route::post('/sav/{afterSale}/refus', [AfterSaleController::class, 'refuse'])->name('sav.refuse');
     });
 
     // Caisse de la boutique consultée : droits contrôlés par le contrôleur (l'un des droits de caisse, puis allowed()).

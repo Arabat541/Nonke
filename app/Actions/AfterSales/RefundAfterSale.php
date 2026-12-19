@@ -47,18 +47,21 @@ class RefundAfterSale
 
             $amount = $afterSale->refundableAmount();
 
-            $payment = Payment::create([
-                'shop_id' => $afterSale->shop_id,
-                'sale_id' => $afterSale->sale_id,
-                'after_sale_id' => $afterSale->id,
-                'kind' => PaymentKind::Remboursement,
-                'method' => $bucket->method(),
-                'network' => $bucket->network(),
-                'reference' => $reference,
-                'amount' => $amount,
-                'user_id' => $actor->id,
-            ]);
-            Cash::recordPayment($payment, $place);
+            // Ligne offerte (remise de 100 %) : rien à rendre, l'appareil revient quand même en stock.
+            if ($amount > 0) {
+                $payment = Payment::create([
+                    'shop_id' => $afterSale->shop_id,
+                    'sale_id' => $afterSale->sale_id,
+                    'after_sale_id' => $afterSale->id,
+                    'kind' => PaymentKind::Remboursement,
+                    'method' => $bucket->method(),
+                    'network' => $bucket->network(),
+                    'reference' => $reference,
+                    'amount' => $amount,
+                    'user_id' => $actor->id,
+                ]);
+                Cash::recordPayment($payment, $place);
+            }
 
             $returnedLog = $this->takeBack($actor, $afterSale, $returned);
             $this->markLineReturned($afterSale);

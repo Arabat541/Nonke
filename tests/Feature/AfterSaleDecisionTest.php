@@ -332,6 +332,26 @@ class AfterSaleDecisionTest extends TestCase
         $this->assertQuantitiesMatchMovements();
     }
 
+    public function test_remboursement_a_zero_sans_paiement_ni_caisse(): void
+    {
+        $device = $this->deviceIn($this->a);
+        $sale = $this->sell(['warranty_days' => 30, 'discount' => 250000, 'imeis' => [$device->imei], 'payments' => []], $this->gerantA);
+        $item = $sale->items()->sole();
+        $this->assertSame(0, $item->line_total);
+        $afterSale = $this->open($device->fresh());
+
+        $afterSale = $this->refund($afterSale, CashPlace::Tiroir, CashBucket::Especes);
+
+        $this->assertSame(AfterSaleStatus::Termine, $afterSale->status);
+        $this->assertSame(AfterSaleDecision::Remboursement, $afterSale->decision);
+        $this->assertSame(0, $afterSale->refund_amount);
+        $this->assertSame(0, Payment::withoutGlobalScopes()->where('after_sale_id', $afterSale->id)->count());
+        $this->assertSame(0, CashMovement::withoutGlobalScopes()->where('type', CashMovementType::Remboursement)->count());
+        $this->assertSame(DeviceStatus::AReparer, $device->fresh()->status);
+        $this->assertCount(1, $this->savMovements($device));
+        $this->assertNotNull($item->fresh()->returned_at);
+    }
+
     public function test_remboursement_refuse_si_la_poche_est_vide(): void
     {
         // Vente payée en Wave : le tiroir n'a pas d'espèces.

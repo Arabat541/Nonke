@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\AfterSales\OpenAfterSale;
 use App\Actions\Sales\RecordSale;
 use App\Enums\DeviceStatus;
 use App\Enums\InventoryStatus;
@@ -155,17 +156,40 @@ class SaleController extends Controller
 
     public function show(Request $request, Sale $sale): View
     {
-        $sale->load(['customer', 'seller', 'discountAuthor', 'validator', 'items', 'payments.user']);
+        $sale->load(['customer', 'seller', 'discountAuthor', 'validator', 'items.afterSale', 'payments.user']);
 
         $deviceIds = $sale->items->where('item_type', 'device')->pluck('item_id');
         $visibleDevices = Device::whereIn('id', $deviceIds)->pluck('id')->all();
+        $afterSales = $sale->afterSales()->with('device')->latest('id')->get();
 
         return view('sales.show', [
             'sale' => $sale,
+            'afterSales' => $afterSales,
+            'openableDevices' => $this->openableDevices($request, $sale, $afterSales),
             'canSeeCosts' => $request->user()->can('marges.voir'),
             'visibleDevices' => $visibleDevices,
             'history' => Activity::where('subject_type', $sale->getMorphClass())->where('subject_id', $sale->id)
                 ->with('causer')->oldest('id')->get(),
         ]);
+    }
+
+    /**
+     * Appareils de la vente pour lesquels proposer « Ouvrir un SAV » : vente payée et sous garantie, ligne non
+     * rendue, appareil encore vendu, sans SAV en cours. L'action refait tous les contrôles.
+     *
+     * @return array<int, string> id de l'appareil => IMEI
+     */
+    private function openableDevices(Request $request, Sale $sale, $afterSales): array
+    {
+        $warrantyEnd = $sale->warrantyEndsAt();
+        if ($sale->status !== SaleStatus::Payee || $warrantyEnd === null || now()->startOfDay()->gt($warrantyEnd->copy()->startOfDay())
+            || ! OpenAfterSale::allowed($request->user(), $sale)) {
+            return [];
+        }
+
+        $busy = $afterSales->filter(fn ($a) => $a->status->isActive())->pluck('device_id')->all();
+        $ids = $sale->items->where('item_type', 'device')->whereNull('returned_at')->pluck('item_id')->diff($busy);
+
+        return Device::withoutGlobalScope('shop')->whereIn('id', $ids)->where('status', DeviceStatus::Vendu)->pluck('imei', 'id')->all();
     }
 }

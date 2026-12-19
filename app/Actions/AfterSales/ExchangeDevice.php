@@ -47,21 +47,12 @@ class ExchangeDevice
             throw new AuthorizationException;
         }
 
-        $imei = Imei::normalize($imei);
-        if (! Imei::isWellFormed($imei)) {
-            throw new StockRuleViolation(['imei' => "L'IMEI doit compter 15 chiffres."]);
-        }
+        $this->normalizedImei($imei);
 
         return DB::transaction(function () use ($actor, $afterSale, $imei, $payments) {
             $afterSale = $this->lockAfterSale($afterSale, AfterSaleStatus::Ouvert);
             $returned = $this->lockReturnedDevice($afterSale);
-            $replacement = $this->lockReplacement($afterSale, $imei);
-
-            $floor = $afterSale->exchangeFloor();
-            if ($replacement->sale_price < $floor) {
-                throw new StockRuleViolation(['imei' => 'Le remplaçant doit coûter au moins '.fcfa($floor).'. Sinon, remboursez le client.']);
-            }
-            $complement = $replacement->sale_price - $floor;
+            [$replacement, $complement] = $this->quote($afterSale, $imei);
             $parts = PaymentParts::check($complement, $payments);
 
             foreach ($parts as $part) {
@@ -123,6 +114,34 @@ class ExchangeDevice
 
             return $afterSale;
         });
+    }
+
+    /**
+     * Remplaçant et complément pour un IMEI, sans rien écrire (aperçu de l'écran, puis contrôle sous verrou dans
+     * handle()). Refus en StockRuleViolation sur `imei`.
+     *
+     * @return array{0: Device, 1: int}
+     */
+    public function quote(AfterSale $afterSale, string $imei): array
+    {
+        $replacement = $this->lockReplacement($afterSale, $this->normalizedImei($imei));
+
+        $floor = $afterSale->exchangeFloor();
+        if ($replacement->sale_price < $floor) {
+            throw new StockRuleViolation(['imei' => 'Le remplaçant doit coûter au moins '.fcfa($floor).'. Sinon, remboursez le client.']);
+        }
+
+        return [$replacement, $replacement->sale_price - $floor];
+    }
+
+    private function normalizedImei(string $imei): string
+    {
+        $imei = Imei::normalize($imei);
+        if (! Imei::isWellFormed($imei)) {
+            throw new StockRuleViolation(['imei' => "L'IMEI doit compter 15 chiffres."]);
+        }
+
+        return $imei;
     }
 
     /** Remplaçant : un appareil vendable de la boutique du SAV, avec un prix. Jamais le nom d'une autre boutique. */

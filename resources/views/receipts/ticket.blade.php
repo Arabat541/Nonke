@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Reçu {{ $sale->number }}</title>
+    <title>{{ $title ?? 'Reçu '.$sale->number }}</title>
     <style>
         @page { size: 58mm auto; margin: 0 }
         body { margin: 0; padding: 4mm 5mm; width: 48mm; color: #000; background: #fff; font: 11px/1.35 system-ui, Arial, sans-serif; }
@@ -24,7 +24,7 @@
     </style>
 </head>
 <body>
-    @include('receipts._body')
+    @include($body ?? 'receipts._body')
     <div class="actions"><button type="button" onclick="window.print()">Imprimer</button></div>
     <script>window.addEventListener('load', function () { window.print(); });</script>
 </body>

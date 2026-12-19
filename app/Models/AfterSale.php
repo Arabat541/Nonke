@@ -7,6 +7,7 @@ use App\Enums\AfterSaleStatus;
 use App\Models\Concerns\BelongsToShop;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use LogicException;
 
@@ -61,6 +62,40 @@ class AfterSale extends Model
     public function replacement(): BelongsTo
     {
         return $this->belongsTo(Device::class, 'replacement_device_id');
+    }
+
+    public function opener(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'opened_by');
+    }
+
+    public function decider(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'decided_by');
+    }
+
+    public function closer(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'closed_by');
+    }
+
+    /** Complément d'un échange, remboursement. */
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    /** SAV ouvert ensuite sur le remplaçant de cet échange. */
+    public function next(): HasMany
+    {
+        return $this->hasMany(self::class, 'previous_after_sale_id');
+    }
+
+    /** Un reçu existe pour un échange ou un remboursement terminé. */
+    public function hasReceipt(): bool
+    {
+        return $this->status === AfterSaleStatus::Termine
+            && in_array($this->decision, [AfterSaleDecision::Echange, AfterSaleDecision::Remboursement], true);
     }
 
     /** SAV d'origine quand cet appareil est le remplaçant d'un échange. */

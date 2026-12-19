@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
     <meta charset="utf-8">
-    <title>Reçu {{ $sale->number }}</title>
+    <title>{{ $title ?? 'Reçu '.$sale->number }}</title>
     <style>
         @page { margin: 14mm; }
         body { color: #111; font-family: DejaVu Sans, sans-serif; font-size: 11px; }
@@ -21,6 +21,6 @@
     </style>
 </head>
 <body>
-    @include('receipts._body')
+    @include($body ?? 'receipts._body')
 </body>
 </html>
