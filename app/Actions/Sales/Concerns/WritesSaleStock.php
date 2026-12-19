@@ -16,6 +16,7 @@ use App\Models\SaleItem;
 use App\Models\Shop;
 use App\Models\StockMovement;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Écritures communes aux actions de vente (enregistrement, abandon, annulation, encaissement).
@@ -162,8 +163,8 @@ trait WritesSaleStock
     {
         $shop = $this->lockShop($sale->shop_id);
         // Suite du plus grand numéro de la boutique (pas un décompte : un trou ne doit jamais provoquer de doublon).
-        $max = Sale::withoutGlobalScopes()->where('shop_id', $shop->id)->whereNotNull('number')->pluck('number')
-            ->map(fn (string $n) => (int) substr($n, strrpos($n, '-V') + 2))->max() ?? 0;
+        $max = (int) Sale::withoutGlobalScopes()->where('shop_id', $shop->id)->whereNotNull('number')
+            ->max(DB::raw("CAST(SUBSTRING_INDEX(number, '-V', -1) AS UNSIGNED)"));
         $sequence = $max + 1;
 
         $sale->number = sprintf('%s-V%05d', $shop->receipt_prefix, $sequence);

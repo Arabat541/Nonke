@@ -396,6 +396,10 @@ class InventoryDuringSalesTest extends TestCase
         $this->assertSame($before, $queries());
     }
 
+    /**
+     * Un modèle périmé (inventaire validé depuis) est refusé. Que ce contrôle se fasse sous le verrou
+     * n'est pas prouvé ici : il faudrait deux connexions concurrentes.
+     */
     public function test_comptage_refuse_sur_un_inventaire_valide_entre_temps(): void
     {
         $inventory = $this->open();
