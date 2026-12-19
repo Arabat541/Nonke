@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Http\Requests;
+
+use App\Support\ShopContext;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Validator;
+
+class PurchaseRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return $this->user()->can('stock.acheter');
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $context = app(ShopContext::class);
+
+        // Un gérant, un vendeur ou un patron qui consulte une boutique : la boutique du contexte, jamais celle du formulaire.
+        if (! $context->isAllShops()) {
+            $this->merge(['shop_id' => $context->shopId()]);
+        }
+
+        $clean = fn ($v) => is_string($v) ? (preg_replace('/\D/', '', $v) === '' ? null : (int) preg_replace('/\D/', '', $v)) : $v;
+
+        $this->merge([
+            'devices' => array_values(array_map(fn (array $d) => [
+                ...$d,
+                'acquisition_cost' => $clean($d['acquisition_cost'] ?? null),
+                'sale_price' => $clean($d['sale_price'] ?? null),
+                'storage' => trim((string) ($d['storage'] ?? '')) ?: null,
+                'color' => trim((string) ($d['color'] ?? '')) ?: null,
+            ], (array) $this->input('devices', []))),
+            'accessories' => array_values(array_map(fn (array $a) => [
+                ...$a,
+                'quantity' => $clean($a['quantity'] ?? null),
+                'unit_cost' => $clean($a['unit_cost'] ?? null),
+                'sale_price' => $clean($a['sale_price'] ?? null),
+            ], (array) $this->input('accessories', []))),
+        ]);
+    }
+
+    public function rules(): array
+    {
+        $money = ['integer', 'min:0', 'max:100000000'];
+
+        return [
+            'shop_id' => ['required', Rule::exists('shops', 'id')->where('is_active', true)],
+            'supplier' => ['required', 'string', 'max:120'],
+            'invoice_number' => ['nullable', 'string', 'max:60'],
+            'purchased_on' => ['required', 'date', 'before_or_equal:today'],
+            'idempotency_key' => ['required', 'uuid'],
+            'devices' => ['array', 'max:200'],
+            'devices.*.phone_model_id' => ['required', Rule::exists('phone_models', 'id')->where('is_active', true)],
+            'devices.*.imei' => ['required', 'string', 'max:30'],
+            'devices.*.condition' => ['required', Rule::in(['neuf', 'occasion'])],
+            'devices.*.acquisition_cost' => ['required', ...$money],
+            'devices.*.sale_price' => ['nullable', ...$money],
+            'devices.*.storage' => ['nullable', 'string', 'max:30'],
+            'devices.*.color' => ['nullable', 'string', 'max:30'],
+            'accessories' => ['array', 'max:200'],
+            'accessories.*.accessory_id' => ['required', 'distinct', Rule::exists('accessories', 'id')->where('is_active', true)],
+            'accessories.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
+            'accessories.*.unit_cost' => ['required', ...$money],
+            'accessories.*.sale_price' => ['nullable', ...$money],
+        ];
+    }
+
+    public function messages(): array
+    {
+        return [
+            'shop_id.required' => 'Choisissez la boutique qui reçoit cet arrivage.',
+            'devices.*.phone_model_id.required' => 'Choisissez le modèle.',
+            'devices.*.phone_model_id.exists' => 'Ce modèle est archivé ou introuvable.',
+            'devices.*.imei.required' => "Saisissez l'IMEI.",
+            'devices.*.acquisition_cost.required' => "Saisissez le prix d'achat.",
+            'accessories.*.accessory_id.required' => "Choisissez l'accessoire.",
+            'accessories.*.accessory_id.distinct' => 'Cet accessoire figure deux fois : regroupez les quantités.',
+            'accessories.*.quantity.min' => 'Au moins 1.',
+            'accessories.*.unit_cost.required' => "Saisissez le prix d'achat unitaire.",
+        ];
+    }
+
+    public function after(): array
+    {
+        return [function (Validator $validator) {
+            if (empty($this->input('devices')) && empty($this->input('accessories'))) {
+                $validator->errors()->add('lines', 'Ajoutez au moins un téléphone ou un accessoire.');
+            }
+        }];
+    }
+}

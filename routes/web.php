@@ -5,10 +5,15 @@ use App\Http\Controllers\ActivityLogController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\PhoneModelController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShopContextController;
 use App\Http\Controllers\ShopController;
+use App\Http\Controllers\StockController;
+use App\Http\Controllers\SuggestedPriceController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserPermissionController;
 use App\Http\Middleware\EnsureAccountIsUsable;
@@ -29,6 +34,22 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::get('/reglages', [SettingController::class, 'edit'])->name('reglages.edit');
         Route::put('/reglages', [SettingController::class, 'update'])->name('reglages.update');
     });
+
+    // Stock de la boutique consultée (tous les rôles).
+    Route::get('/stock', [StockController::class, 'devices'])->name('stock.devices');
+    Route::get('/stock/accessoires', [StockController::class, 'accessories'])->name('stock.accessories');
+    Route::get('/stock/accessoires/{product}', [ProductController::class, 'show'])->name('accessoires-stock.show');
+    Route::patch('/stock/accessoires/{product}', [ProductController::class, 'update'])->name('accessoires-stock.update');
+    Route::get('/appareils/{device}', [DeviceController::class, 'show'])->name('appareils.show');
+    Route::patch('/appareils/{device}/prix', [DeviceController::class, 'updatePrice'])->name('appareils.prix');
+
+    // Arrivages (achats de stock).
+    Route::middleware('can:stock.acheter')->group(function () {
+        Route::get('/arrivages/nouveau', [PurchaseController::class, 'create'])->name('arrivages.create');
+        Route::post('/arrivages', [PurchaseController::class, 'store'])->name('arrivages.store');
+        Route::get('/stock/prix-suggere', SuggestedPriceController::class)->name('prix-suggere');
+    });
+    Route::get('/arrivages/{purchase}', [PurchaseController::class, 'show'])->name('arrivages.show');
 
     // Création d'un modèle ou d'un accessoire : le patron, ou depuis un arrivage (droit d'achat).
     Route::post('/catalogue/modeles', [PhoneModelController::class, 'store'])->name('modeles.store');
