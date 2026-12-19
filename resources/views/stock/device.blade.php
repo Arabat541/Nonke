@@ -10,7 +10,7 @@
 
     <dl class="grid grid-cols-2 gap-x-4 gap-y-3 rounded-field border border-slate-200 bg-white p-4 text-sm sm:grid-cols-3">
         <div class="col-span-2 sm:col-span-3"><dt class="text-slate-500">IMEI</dt><dd class="text-base font-semibold tracking-wide text-slate-900 tabular">{{ $device->imei }}</dd></div>
-        <div><dt class="text-slate-500">Statut</dt><dd class="font-medium text-slate-900">{{ $device->status->label() }}</dd></div>
+        <div><dt class="text-slate-500">Statut</dt><dd class="font-medium text-slate-900">{{ $device->status->label() }}@if ($reservedBy) · <a href="{{ route('ventes.show', $reservedBy) }}" class="text-primary underline">{{ $reservedBy->displayNumber() }}</a>@endif</dd></div>
         <div><dt class="text-slate-500">Origine</dt><dd class="font-medium text-slate-900">{{ $device->origin->label() }}</dd></div>
         <div><dt class="text-slate-500">Boutique</dt><dd class="font-medium text-slate-900">{{ $device->shop->displayName() }}</dd></div>
         <div><dt class="text-slate-500">Prix de vente</dt>

@@ -8,6 +8,7 @@ use App\Models\Device;
 use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\Purchase;
+use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Models\StockTransfer;
 use App\Models\User;
@@ -45,11 +46,12 @@ class StockHistory
         // Liens seulement vers les pages que le lecteur peut ouvrir.
         $linkTransfers = $viewer->can('transferts.valider');
         $linkInventories = $viewer->can('inventaires.faire');
+        $linkSales = $viewer->can('ventes.vendre');
 
         $movements = StockMovement::query()
             ->where('item_type', $item->getMorphClass())->where('item_id', $item->getKey())
             ->with(['document' => fn ($morph) => $morph->morphWith([StockTransfer::class => ['fromShop', 'toShop']])], 'user')->get()
-            ->map(function (StockMovement $m) use ($showCosts, $item, $linkTransfers, $linkInventories) {
+            ->map(function (StockMovement $m) use ($showCosts, $item, $linkTransfers, $linkInventories, $linkSales) {
                 $parts = [];
                 if ($m->document instanceof Purchase) {
                     $parts[] = $m->document->supplier.($m->document->invoice_number ? ' · facture '.$m->document->invoice_number : '');
@@ -60,6 +62,9 @@ class StockHistory
                         MovementType::TransfertEntree => 'de '.$m->document->fromShop->displayName(),
                         default => 'transfert',
                     }.' · '.$m->document->number;
+                }
+                if ($m->document instanceof Sale) {
+                    $parts[] = $m->document->displayNumber();
                 }
                 if ($m->document instanceof Inventory && ! str_starts_with((string) $m->reason, 'Inventaire du')) {
                     $parts[] = 'Inventaire du '.($m->document->validated_at ?? $m->created_at)->format('d/m/Y');
@@ -82,6 +87,7 @@ class StockHistory
                     'url' => match (true) {
                         $m->document instanceof Purchase => route('arrivages.show', $m->document),
                         $m->document instanceof StockTransfer && $linkTransfers => route('transferts.show', $m->document),
+                        $m->document instanceof Sale && $linkSales => route('ventes.show', $m->document),
                         $m->document instanceof Inventory && $linkInventories => route('inventaires.show', $m->document),
                         default => null,
                     },

@@ -6,9 +6,13 @@ use App\Actions\Stock\CorrectDevice;
 use App\Actions\Stock\MarkDeviceFound;
 use App\Actions\Stock\SetDevicePrice;
 use App\Enums\DeviceCondition;
+use App\Enums\DeviceStatus;
+use App\Enums\SaleStatus;
 use App\Exceptions\StockRuleViolation;
 use App\Models\Device;
 use App\Models\PhoneModel;
+use App\Models\Sale;
+use App\Models\SaleItem;
 use App\Support\StockHistory;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -25,6 +29,10 @@ class DeviceController extends Controller
         return view('stock.device', [
             'device' => $device->load('phoneModel', 'shop'),
             'history' => StockHistory::forDevice($device, $user),
+            'reservedBy' => $device->status === DeviceStatus::Reserve && $user->can('ventes.vendre')
+                ? Sale::find(SaleItem::where('item_type', $device->getMorphClass())->where('item_id', $device->id)
+                    ->whereHas('sale', fn ($q) => $q->whereIn('status', [SaleStatus::EnAttente, SaleStatus::Refusee, SaleStatus::AEncaisser]))->latest('id')->value('sale_id'))
+                : null,
             'showCosts' => $user->can('marges.voir'),
             'canPrice' => SetDevicePrice::allowed($user, $device),
             'canCorrect' => CorrectDevice::allowed($user, $device),

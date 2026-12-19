@@ -24,6 +24,8 @@ class ActivityPresenter
         'stock' => 'Stock',
         'transfert' => 'Transferts',
         'inventaire' => 'Inventaires',
+        'vente' => 'Ventes',
+        'client' => 'Clients',
     ];
 
     private const FIELDS = [
@@ -39,7 +41,7 @@ class ActivityPresenter
         'transfert_alerte_heures' => 'Alerte des transferts (heures)',
         'sale_price' => 'Prix de vente', 'alert_threshold' => "Seuil d'alerte", 'imei' => 'IMEI',
         'phone_model_id' => 'Modèle', 'condition' => 'État', 'storage' => 'Capacité', 'color' => 'Couleur',
-        'acquisition_cost' => "Prix d'achat", 'status' => 'Statut',
+        'acquisition_cost' => "Prix d'achat", 'status' => 'Statut', 'archived_at' => 'Archivé le',
     ];
 
     /** Résultats d'inventaire : singulier, pluriel. */
@@ -96,6 +98,10 @@ class ActivityPresenter
             return self::documentRows($properties);
         }
 
+        if ($logName === 'vente') {
+            return self::saleRows($properties);
+        }
+
         $rows = [];
         foreach ($new as $key => $value) {
             $rows[] = [
@@ -132,6 +138,33 @@ class ActivityPresenter
                 ->map(fn (int $n, string $outcome) => $n.' '.(self::GAPS[$outcome][$n > 1 ? 1 : 0] ?? $outcome))
                 ->implode(', '));
         }
+
+        return $rows;
+    }
+
+    /**
+     * Ventes : numéro, montants de remise (avant → après si modifiée), motif, remboursement, note.
+     *
+     * @return list<array{label: string, old: string, new: string}>
+     */
+    private static function saleRows(array $properties): array
+    {
+        $rows = [];
+        $add = function (string $label, ?string $value, string $old = '') use (&$rows): void {
+            if ($value !== null && $value !== '') {
+                $rows[] = ['label' => $label, 'old' => $old, 'new' => $value];
+            }
+        };
+
+        $add('Vente', $properties['number'] ?? null);
+        if (isset($properties['before'], $properties['after'])) {
+            $add('Remise', fcfa((int) $properties['after']), fcfa((int) $properties['before']));
+        } elseif (isset($properties['amount'])) {
+            $add('Remise', fcfa((int) $properties['amount']).(isset($properties['percentage']) ? ' ('.$properties['percentage'].' %)' : ''));
+        }
+        $add('Motif', $properties['reason'] ?? null);
+        $add('Note', $properties['note'] ?? null);
+        $add('Remboursé', isset($properties['refunded']) ? fcfa((int) $properties['refunded']) : null);
 
         return $rows;
     }
