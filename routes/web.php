@@ -59,6 +59,7 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
     Route::middleware('can:stock.acheter')->group(function () {
         Route::get('/arrivages/nouveau', [PurchaseController::class, 'create'])->name('arrivages.create');
         Route::post('/arrivages', [PurchaseController::class, 'store'])->name('arrivages.store');
+        Route::post('/arrivages/{purchase}/paiements', [PurchaseController::class, 'pay'])->name('arrivages.pay');
         Route::get('/stock/prix-suggere', SuggestedPriceController::class)->name('prix-suggere');
     });
     Route::get('/arrivages/{purchase}', [PurchaseController::class, 'show'])->name('arrivages.show');

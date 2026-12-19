@@ -26,7 +26,7 @@ class CashMovement extends Model
 
     protected $fillable = [
         'shop_id', 'place', 'method', 'network', 'reference', 'amount', 'type', 'reason',
-        'source_type', 'source_id', 'user_id', 'created_at',
+        'source_type', 'source_id', 'user_id', 'idempotency_key', 'created_at',
     ];
 
     protected function casts(): array

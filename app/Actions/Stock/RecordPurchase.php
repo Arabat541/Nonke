@@ -46,6 +46,7 @@ class RecordPurchase
                     'supplier' => $data['supplier'],
                     'invoice_number' => $data['invoice_number'] ?? null,
                     'purchased_on' => $data['purchased_on'],
+                    'total' => $this->total($devices, $data['accessories'] ?? []),
                     'idempotency_key' => $data['idempotency_key'],
                 ]);
 
@@ -81,6 +82,13 @@ class RecordPurchase
         return Device::withoutGlobalScope('shop')->whereIn('id', $ids)->orderBy('id')->pluck('imei')
             ->reject(fn (string $imei) => Imei::passesLuhn($imei))
             ->values()->all();
+    }
+
+    /** Total dû au fournisseur, figé à l'enregistrement : une correction de coût ne le change pas. */
+    private function total(array $devices, array $accessories): int
+    {
+        return (int) array_sum(array_map(fn ($d) => (int) $d['acquisition_cost'], $devices))
+            + (int) array_sum(array_map(fn ($a) => (int) $a['quantity'] * (int) $a['unit_cost'], $accessories));
     }
 
     private function existing(string $key): ?Purchase

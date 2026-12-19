@@ -72,6 +72,7 @@ class Cash
         ?Model $source = null,
         ?string $reason = null,
         ?string $reference = null,
+        ?string $idempotencyKey = null,
     ): CashMovement {
         if ($amount === 0) {
             throw new StockRuleViolation(['amount' => 'Le montant doit être différent de 0.']);
@@ -97,6 +98,7 @@ class Cash
             'source_type' => $source?->getMorphClass(),
             'source_id' => $source?->getKey(),
             'user_id' => $actor?->id,
+            'idempotency_key' => $idempotencyKey,
         ]);
     }
 
