@@ -90,7 +90,17 @@ class ReceiptTest extends TestCase
     public function test_le_recu_ne_montre_aucun_cout(): void
     {
         $sale = $this->paid();
-        $this->get(route('ventes.ticket', $sale))->assertDontSee('200 000')->assertDontSee('200000')->assertDontSee('Bénéfice');
+        $cost = $sale->items->first()->unit_cost;
+        $this->assertSame(200000, $cost);
+        $bare = number_format($cost, 0, '', "\u{00A0}");
+
+        $this->get(route('ventes.ticket', $sale))->assertDontSee($bare)->assertDontSee(fcfa($cost))->assertDontSee('Bénéfice');
+
+        // Le PDF est compressé : on contrôle le HTML qui lui sert de source.
+        $html = view('receipts.a5', ['sale' => $sale->load(['shop', 'customer', 'seller', 'items', 'payments']), 'shop' => $sale->shop, 'payments' => $sale->payments])->render();
+        $this->assertStringContainsString(fcfa(250000), $html);
+        $this->assertStringNotContainsString($bare, $html);
+        $this->assertStringNotContainsString('Bénéfice', $html);
     }
 
     public function test_vendeur_b_ne_lit_pas_le_recu_de_a(): void
