@@ -34,6 +34,8 @@ class PurchaseController extends Controller
                     ->map(fn (PhoneModel $m) => ['id' => $m->id, 'label' => $m->label()])->values(),
                 'accessoryCatalog' => Accessory::active()->orderBy('name')->get(['id', 'name'])
                     ->map(fn (Accessory $a) => ['id' => $a->id, 'label' => $a->name])->values(),
+                // Après une erreur, le même jeton : rien n'a été écrit avec lui. Le brouillon du navigateur le garde aussi.
+                'idempotencyKey' => $request->old('idempotency_key') ?: (string) Str::uuid(),
                 'today' => now()->toDateString(),
                 'old' => $request->old() ?: null,
                 'errors' => (object) ($request->session()->get('errors')?->getBag('default')->toArray() ?? []),
@@ -44,7 +46,6 @@ class PurchaseController extends Controller
                 ],
             ],
             'shops' => $context->isAllShops() ? Shop::active()->orderBy('city')->get() : collect(),
-            'idempotencyKey' => (string) Str::uuid(),
         ]);
     }
 

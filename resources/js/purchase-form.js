@@ -1,6 +1,10 @@
 // Formulaire « Nouvel arrivage » : lignes téléphones et accessoires, brouillon gardé dans le navigateur,
 // avertissement IMEI (clé de Luhn), prix proposé, création rapide d'un modèle ou d'un accessoire.
 
+// Jeton d'idempotence : crypto.randomUUID n'existe qu'en HTTPS, d'où la solution de repli.
+const newKey = () => (window.crypto?.randomUUID ? window.crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); }));
+
 const emptyDevice = () => ({ phone_model_id: '', imei: '', condition: 'occasion', acquisition_cost: '', sale_price: '', storage: '', color: '', suggested: null });
 const emptyAccessory = () => ({ accessory_id: '', quantity: '1', unit_cost: '', sale_price: '' });
 
@@ -39,6 +43,9 @@ export default (config) => ({
                     this.header = { ...this.header, ...draft.header };
                     this.devices = draft.devices;
                     this.accessories = draft.accessories;
+                    // Un brouillon repris garde son jeton : si l'envoi précédent est arrivé au serveur sans
+                    // que la réponse revienne, le renvoyer retrouve l'arrivage au lieu d'en créer un second.
+                    if (draft.idempotencyKey) this.idempotencyKey = draft.idempotencyKey;
                     this.restored = true;
                 }
             } catch (e) { /* brouillon illisible : on repart de zéro */ }
@@ -52,7 +59,7 @@ export default (config) => ({
 
     saveDraft() {
         try {
-            localStorage.setItem(this.storageKey, JSON.stringify({ header: this.header, devices: this.devices, accessories: this.accessories }));
+            localStorage.setItem(this.storageKey, JSON.stringify({ header: this.header, devices: this.devices, accessories: this.accessories, idempotencyKey: this.idempotencyKey }));
         } catch (e) { /* stockage plein ou désactivé */ }
     },
 
@@ -61,6 +68,7 @@ export default (config) => ({
         this.header = { supplier: '', invoice_number: '', purchased_on: this.today, shop_id: '' };
         this.devices = [emptyDevice()];
         this.accessories = [];
+        this.idempotencyKey = newKey();
         this.restored = false;
     },
 

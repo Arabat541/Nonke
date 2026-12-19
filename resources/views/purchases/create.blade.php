@@ -7,7 +7,7 @@
           x-data="purchaseForm(JSON.parse(document.getElementById('purchase-config').textContent))"
           @submit="sending = true">
         @csrf
-        <input type="hidden" name="idempotency_key" value="{{ $idempotencyKey }}">
+        <input type="hidden" name="idempotency_key" :value="idempotencyKey">
 
         <div x-show="restored" x-cloak class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-field border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
             <span>Brouillon repris là où vous l'aviez laissé.</span>

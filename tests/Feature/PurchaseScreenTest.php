@@ -197,4 +197,44 @@ class PurchaseScreenTest extends TestCase
         $this->actingAs(User::factory()->gerant($this->shopB)->create())
             ->get(route('arrivages.show', $purchase))->assertNotFound();
     }
+
+    public function test_le_jeton_est_garde_avec_le_brouillon(): void
+    {
+        // Le jeton part dans la configuration du formulaire, que le brouillon du navigateur enregistre,
+        // et le champ caché suit la valeur d'Alpine (un brouillon repris garde son jeton).
+        $html = $this->actingAs($this->gerant)->get('/arrivages/nouveau')->getContent();
+
+        $this->assertMatchesRegularExpression('/"idempotencyKey":"[0-9a-f-]{36}"/', $html);
+        $this->assertStringContainsString('name="idempotency_key" :value="idempotencyKey"', $html);
+    }
+
+    public function test_apres_une_erreur_le_formulaire_garde_le_meme_jeton(): void
+    {
+        $payload = $this->payload();
+        $payload['devices'][0]['imei'] = '1234';
+        $this->actingAs($this->gerant)->from('/arrivages/nouveau')->post('/arrivages', $payload);
+
+        $this->get('/arrivages/nouveau')->assertSee('"idempotencyKey":"'.$payload['idempotency_key'].'"', false);
+    }
+
+    public function test_un_montant_a_virgule_est_refuse_et_non_multiplie(): void
+    {
+        $payload = $this->payload();
+        $payload['devices'][0]['acquisition_cost'] = '95000.5';
+        $payload['accessories'][0]['unit_cost'] = '-5';
+
+        $this->actingAs($this->gerant)->post('/arrivages', $payload)
+            ->assertSessionHasErrors(['devices.0.acquisition_cost', 'accessories.0.unit_cost']);
+        $this->assertSame(0, Purchase::count());
+    }
+
+    public function test_un_montant_avec_espaces_est_accepte(): void
+    {
+        $payload = $this->payload();
+        $payload['devices'][0]['acquisition_cost'] = '95 000';
+        $payload['accessories'][0]['unit_cost'] = "1\u{00A0}500";
+
+        $this->actingAs($this->gerant)->post('/arrivages', $payload)->assertSessionHasNoErrors();
+        $this->assertSame(95000, Device::firstOrFail()->acquisition_cost);
+    }
 }

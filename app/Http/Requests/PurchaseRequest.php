@@ -23,7 +23,16 @@ class PurchaseRequest extends FormRequest
             $this->merge(['shop_id' => $context->shopId()]);
         }
 
-        $clean = fn ($v) => is_string($v) ? (preg_replace('/\D/', '', $v) === '' ? null : (int) preg_replace('/\D/', '', $v)) : $v;
+        // Seuls les espaces (y compris insécables) sont retirés : « 95 000 » devient 95000 ; « 95000.5 » ou « -5 »
+        // restent tels quels et la règle « integer, min:0 » les refuse, au lieu d'un montant faux en silence.
+        $clean = function ($v) {
+            if (! is_string($v)) {
+                return $v;
+            }
+            $v = preg_replace('/[\s\x{00A0}\x{202F}]+/u', '', $v) ?? '';
+
+            return $v === '' ? null : (ctype_digit($v) ? (int) $v : $v);
+        };
 
         $this->merge([
             'devices' => array_values(array_map(fn (array $d) => [
