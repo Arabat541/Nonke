@@ -1,0 +1,99 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Shop;
+
+/**
+ * Rend lisibles les lignes du journal : libellés français des champs et des valeurs.
+ */
+class ActivityPresenter
+{
+    public const LOG_NAMES = [
+        'boutiques' => 'Boutiques',
+        'comptes' => 'Comptes',
+        'droits' => 'Droits',
+        'reglages' => 'Réglages',
+        'connexion' => 'Connexions',
+        'contexte' => 'Boutique consultée',
+    ];
+
+    private const FIELDS = [
+        'name' => 'Nom', 'city' => 'Ville', 'address' => 'Adresse', 'phone' => 'Téléphone',
+        'phone_1' => 'Numéro principal', 'phone_2' => 'Second numéro', 'email' => 'E-mail',
+        'receipt_prefix' => 'Préfixe des reçus', 'thermal_printer' => 'Imprimante de tickets',
+        'a5_printer' => 'Imprimante A5', 'logo_path' => 'Logo', 'is_active' => 'Actif',
+        'shop_id' => 'Boutique',
+        'remise_plafond_pct' => 'Plafond de remise (%)', 'credit_acompte_min_pct' => 'Acompte minimum (%)',
+        'credit_duree_max_mois' => 'Durée maximale du crédit (mois)', 'penalite_type' => 'Type de pénalité',
+        'penalite_valeur' => 'Valeur de la pénalité', 'penalite_rythme' => 'Rythme de la pénalité',
+        'penalite_grace_jours' => 'Délai de grâce (jours)', 'penalite_plafond' => 'Plafond de la pénalité (FCFA)',
+        'transfert_alerte_heures' => 'Alerte des transferts (heures)',
+    ];
+
+    private const EVENTS = ['created' => 'Création', 'updated' => 'Modification', 'deleted' => 'Suppression'];
+
+    public static function logName(?string $name): string
+    {
+        return self::LOG_NAMES[$name] ?? (string) $name;
+    }
+
+    /**
+     * « Boutiques : Modification » pour un événement de modèle ; la phrase seule sinon (« Connexion réussie »).
+     */
+    public static function headline(?string $logName, string $description, ?string $event): string
+    {
+        $event = self::EVENTS[$description] ?? null;
+
+        return $event ? self::logName($logName).' : '.$event : $description;
+    }
+
+    /**
+     * Lignes « champ : avant → après ». Pour les droits, liste des droits ajoutés et retirés.
+     *
+     * @return list<array{label: string, old: string, new: string}>
+     */
+    public static function changes(?string $logName, array $properties): array
+    {
+        $old = $properties['old'] ?? [];
+        $new = $properties['attributes'] ?? [];
+
+        if ($logName === 'droits') {
+            $labels = config('nonke_permissions.labels');
+            $added = array_values(array_diff($new, $old));
+            $removed = array_values(array_diff($old, $new));
+
+            return array_merge(
+                array_map(fn ($p) => ['label' => 'Droit ajouté', 'old' => '', 'new' => $labels[$p] ?? $p], $added),
+                array_map(fn ($p) => ['label' => 'Droit retiré', 'old' => $labels[$p] ?? $p, 'new' => ''], $removed),
+            );
+        }
+
+        if ($logName === 'connexion' && isset($properties['identifiant'])) {
+            return [['label' => 'Numéro saisi', 'old' => '', 'new' => Phone::format($properties['identifiant'])]];
+        }
+
+        $rows = [];
+        foreach ($new as $key => $value) {
+            $rows[] = [
+                'label' => self::FIELDS[$key] ?? $key,
+                'old' => isset($old[$key]) && $old[$key] !== '' ? self::value($key, $old[$key]) : '',
+                'new' => self::value($key, $value),
+            ];
+        }
+
+        return $rows;
+    }
+
+    private static function value(string $key, mixed $value): string
+    {
+        return match (true) {
+            $value === null || $value === '' => '—',
+            is_bool($value) => $value ? 'Oui' : 'Non',
+            $key === 'shop_id' => Shop::find($value)?->displayName() ?? "#$value",
+            in_array($key, ['phone', 'phone_1', 'phone_2'], true) => Phone::format((string) $value),
+            is_array($value) => implode(', ', $value),
+            default => (string) $value,
+        };
+    }
+}

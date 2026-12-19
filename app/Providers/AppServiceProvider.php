@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Providers;
+
+use App\Listeners\LogAuthEvents;
+use App\Models\User;
+use App\Support\ShopContext;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\URL;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    /**
+     * Register any application services.
+     */
+    public function register(): void
+    {
+        // Une instance par requête (et par tâche de file d'attente) : runAs() et le cache du contexte en dépendent.
+        $this->app->scoped(ShopContext::class);
+    }
+
+    /**
+     * Bootstrap any application services.
+     */
+    public function boot(): void
+    {
+        // Le patron a tous les droits, quelles que soient ses cases.
+        Gate::before(fn (User $user) => $user->isPatron() ? true : null);
+
+        Route::resourceVerbs(['create' => 'creer', 'edit' => 'modifier']);
+
+        Event::subscribe(LogAuthEvents::class);
+
+        if ($this->app->isProduction()) {
+            URL::forceScheme('https');
+        }
+    }
+}
