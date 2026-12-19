@@ -61,11 +61,14 @@ class ReviewInventory
             ->where('shop_id', $inventory->shop_id)->whereIn('status', [DeviceStatus::Perdu, DeviceStatus::Reserve, DeviceStatus::Vendu])
             ->whereIn('imei', $scans->keys())->get()->keyBy('imei');
 
+        $movedFound = $this->movedDeviceIds($inventory, $found->where('status', DeviceStatus::Vendu)->pluck('id')->all());
+        $sales = $this->salesOf($inventory, $found->filter(fn ($d) => $d->status === DeviceStatus::Reserve || isset($movedFound[$d->id]))->pluck('id')->all());
+
         foreach ($scans as $imei => $scan) {
             $device = $found[$imei] ?? null;
             // Réservé : sorti quelle que soit la date de la réservation ; vendu : seulement s'il a bougé depuis l'ouverture.
-            $sale = $device && ($device->status === DeviceStatus::Reserve || ($device->status === DeviceStatus::Vendu && $this->movedSinceOpening($inventory, $device)))
-                ? $this->saleOf($device) : null;
+            $sale = $device && ($device->status === DeviceStatus::Reserve || ($device->status === DeviceStatus::Vendu && isset($movedFound[$device->id])))
+                ? ($sales[$device->id] ?? null) : null;
             $lines[] = match (true) {
                 $device?->status === DeviceStatus::Perdu => $this->deviceLine($device, 1, 'retrouve'),
                 $sale !== null => ['label' => 'Vendu ou réservé : '.$sale->displayNumber()] + $this->deviceLine($device, 1, 'sorti'),
@@ -80,11 +83,15 @@ class ReviewInventory
 
         $reserved = $this->reservedBySales($inventory);
 
+        // Un seul chargement des mouvements utiles (au-delà du plus petit repère), ventilés par ligne de stock.
+        $minMark = $counts->pluck('movement_mark')->filter(fn ($m) => $m !== null)->min();
+        $movements = $minMark === null ? collect() : StockMovement::withoutGlobalScopes()->where('item_type', 'product')
+            ->whereIn('item_id', $products->pluck('id'))->where('id', '>', $minMark)->get(['id', 'item_id', 'quantity'])->groupBy('item_id');
+
         foreach ($products as $product) {
             $count = $counts->pull($product->accessory_id);
             $counted = $count?->counted_quantity ?? 0;
-            $moved = $count?->movement_mark === null ? 0 : (int) StockMovement::withoutGlobalScopes()
-                ->where('item_type', 'product')->where('item_id', $product->id)->where('id', '>', $count->movement_mark)->sum('quantity');
+            $moved = $count?->movement_mark === null ? 0 : (int) ($movements[$product->id] ?? collect())->where('id', '>', $count->movement_mark)->sum('quantity');
             $difference = $counted + $moved - $product->quantity;
             $lines[] = [
                 'item_type' => 'product', 'item_id' => $product->id, 'accessory_id' => $product->accessory_id,
@@ -145,18 +152,37 @@ class ReviewInventory
         ];
     }
 
-    private function movedSinceOpening(Inventory $inventory, Device $device): bool
+    /**
+     * Appareils de la liste qui ont un mouvement dans la boutique depuis l'ouverture.
+     *
+     * @param  list<int>  $ids
+     * @return array<int, true> indexé par id d'appareil
+     */
+    private function movedDeviceIds(Inventory $inventory, array $ids): array
     {
-        return $inventory->opened_movement_id !== null && StockMovement::withoutGlobalScopes()
-            ->where('shop_id', $inventory->shop_id)->where('item_type', 'device')->where('item_id', $device->id)
-            ->where('id', '>', $inventory->opened_movement_id)->exists();
+        if ($inventory->opened_movement_id === null || $ids === []) {
+            return [];
+        }
+
+        return StockMovement::withoutGlobalScopes()->where('shop_id', $inventory->shop_id)->where('item_type', 'device')
+            ->whereIn('item_id', $ids)->where('id', '>', $inventory->opened_movement_id)->distinct()->pluck('item_id')
+            ->mapWithKeys(fn ($id) => [$id => true])->all();
     }
 
-    /** Dernière vente (en attente ou encaissée) de l'appareil, même boutique : pas de fuite. */
-    private function saleOf(Device $device): ?Sale
+    /**
+     * Dernière vente (en attente ou encaissée) de chaque appareil, même boutique : pas de fuite.
+     *
+     * @param  list<int>  $deviceIds
+     * @return array<int, Sale> indexé par id d'appareil
+     */
+    private function salesOf(Inventory $inventory, array $deviceIds): array
     {
-        $saleId = SaleItem::where('item_type', 'device')->where('item_id', $device->id)->latest('id')->value('sale_id');
+        if ($deviceIds === []) {
+            return [];
+        }
+        $saleIds = SaleItem::where('item_type', 'device')->whereIn('item_id', $deviceIds)->orderBy('id')->pluck('sale_id', 'item_id')->all();
+        $sales = Sale::withoutGlobalScopes()->where('shop_id', $inventory->shop_id)->whereIn('id', array_values($saleIds))->get()->keyBy('id');
 
-        return $saleId ? Sale::withoutGlobalScopes()->where('shop_id', $device->shop_id)->find($saleId) : null;
+        return collect($saleIds)->map(fn ($saleId) => $sales[$saleId] ?? null)->filter()->all();
     }
 }

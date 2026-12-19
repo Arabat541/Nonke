@@ -21,14 +21,14 @@ class RecordInventoryCount
 
     public function handle(Inventory $inventory, int $accessoryId, int $counted, ?string $reason, bool $forceMark = false): InventoryCount
     {
-        $this->ensureOpen($inventory);
-
         $counted = max(0, $counted);
         $reason = trim((string) $reason);
 
         return DB::transaction(function () use ($inventory, $accessoryId, $counted, $reason, $forceMark) {
             // Verrou de la boutique, comme les ventes : aucune vente en cours n'écrit un mouvement sous le repère.
             Shop::whereKey($inventory->shop_id)->lockForUpdate()->first();
+            Inventory::withoutGlobalScope('shop')->whereKey($inventory->id)->lockForUpdate()->first();
+            $this->ensureOpen($inventory);
 
             $count = InventoryCount::firstOrNew(['inventory_id' => $inventory->id, 'accessory_id' => $accessoryId]);
             if ($forceMark || ! $count->exists || $count->counted_quantity !== $counted) {

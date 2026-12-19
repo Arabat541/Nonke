@@ -28,7 +28,7 @@
                             @if ($line->imei) IMEI {{ $line->imei }} · @endif{{ $outcomes[$line->outcome] }}
                             @if (in_array($line->outcome, ['ok', 'ajuste'], true)) · @include('inventories._counts', ['counted' => $line->counted, 'moved' => $line->moved, 'expected' => $line->expected]) @endif
                             @if ($line->reason) · {{ $line->reason }} @endif
-                            @if ($showCosts && $line->outcome !== 'inconnu' && $line->unit_cost) · {{ fcfa(abs($line->difference) * $line->unit_cost) }} @endif
+                            @if ($showCosts && $line->outcome !== 'inconnu' && $line->unit_cost && $line->difference !== 0) · {{ fcfa(abs($line->difference) * $line->unit_cost) }} @endif
                         </p>
                     </div>
                     @include('inventories._difference', ['value' => $line->difference])

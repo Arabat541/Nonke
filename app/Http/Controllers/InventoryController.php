@@ -130,7 +130,7 @@ class InventoryController extends Controller
 
         // Recomptage depuis l'écran de revue : formulaire classique, retour à la revue.
         if ($request->boolean('recount')) {
-            return redirect()->route('inventaires.review', $inventory);
+            return redirect()->route('inventaires.review', $inventory)->with('status', 'Comptage enregistré.');
         }
 
         return response()->json(['accessory_id' => $count->accessory_id, 'counted' => $count->counted_quantity]);

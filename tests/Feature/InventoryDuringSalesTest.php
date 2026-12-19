@@ -13,12 +13,14 @@ use App\Enums\DeviceStatus;
 use App\Enums\MovementType;
 use App\Enums\SaleStatus;
 use App\Exceptions\StockRuleViolation;
+use App\Models\Accessory;
 use App\Models\Inventory;
 use App\Models\InventoryCount;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\StockMovement;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\Feature\Concerns\BuildsSales;
 use Tests\TestCase;
 
@@ -367,5 +369,85 @@ class InventoryDuringSalesTest extends TestCase
 
         $this->validate($inventory);
         $this->assertSame(2, $this->coque->fresh()->quantity);
+    }
+
+    public function test_revue_sans_requete_par_ligne(): void
+    {
+        $inventory = $this->open();
+        $this->countCoques($inventory, 10);
+        $queries = function () use ($inventory) {
+            DB::enableQueryLog();
+            DB::flushQueryLog();
+            $this->review($inventory);
+            $n = count(DB::getQueryLog());
+            DB::disableQueryLog();
+
+            return $n;
+        };
+        $before = $queries();
+
+        $this->actAs($this->gerantA);
+        foreach (range(1, 5) as $i) {
+            $product = $this->productIn($this->a, Accessory::factory()->create(), 5);
+            app(RecordInventoryCount::class)->handle($inventory, $product->accessory_id, 5, null);
+        }
+        $this->sellCoques(1);
+
+        $this->assertSame($before, $queries());
+    }
+
+    public function test_comptage_refuse_sur_un_inventaire_valide_entre_temps(): void
+    {
+        $inventory = $this->open();
+        $stale = Inventory::withoutGlobalScope('shop')->find($inventory->id);
+        $this->countCoques($inventory, 10);
+        $this->validate($inventory);
+
+        $this->actAs($this->gerantA);
+        $this->expectException(StockRuleViolation::class);
+        app(RecordInventoryCount::class)->handle($stale, $this->coque->accessory_id, 3, null);
+    }
+
+    public function test_valeur_de_l_ecart_absente_des_lignes_sans_effet(): void
+    {
+        $inventory = $this->open();
+        $this->countCoques($inventory, 10);
+        $this->sellCoques(2);
+        $this->validate($inventory);
+        $line = $inventory->lines()->where('item_type', 'product')->first();
+        $this->assertSame(0, $line->difference);
+        $this->assertNotSame(0, $line->moved);
+        $line->update(['unit_cost' => 1000]);
+
+        $this->actingAs($this->patron)->get("/inventaires/{$inventory->id}")->assertOk()->assertSee($this->coque->accessory->name)
+            ->assertDontSee('· '.fcfa(0));
+    }
+
+    public function test_validation_http_refusee_avec_une_ligne_a_recompter(): void
+    {
+        $inventory = $this->open();
+        $this->countCoques($inventory, 2);
+        $this->sellCoques(3);
+        $this->actAs($this->gerantA);
+
+        $key = "counts.{$this->coque->accessory_id}";
+        $this->from("/inventaires/{$inventory->id}/revue")->post("/inventaires/{$inventory->id}/valider")
+            ->assertRedirect("/inventaires/{$inventory->id}/revue")->assertSessionHasErrors($key);
+        $this->followingRedirects()->get("/inventaires/{$inventory->id}/revue")
+            ->assertSee('recomptez cet article');
+        $this->assertTrue($inventory->fresh()->isOpen());
+    }
+
+    public function test_recomptage_depuis_la_revue_confirme_et_revient_a_la_revue(): void
+    {
+        $inventory = $this->open();
+        $this->countCoques($inventory, 2);
+        $this->sellCoques(3);
+        $this->actAs($this->gerantA);
+
+        $this->get("/inventaires/{$inventory->id}/revue")->assertOk()
+            ->assertSee('name="recount" value="1"', false)->assertSee('Recompter');
+        $this->post("/inventaires/{$inventory->id}/comptes", ['accessory_id' => $this->coque->accessory_id, 'counted' => 6, 'recount' => 1])
+            ->assertRedirect("/inventaires/{$inventory->id}/revue")->assertSessionHas('status', 'Comptage enregistré.');
     }
 }
