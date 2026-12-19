@@ -11,6 +11,8 @@ use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\PhoneModelController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
+use App\Http\Controllers\SaleController;
+use App\Http\Controllers\SaleWorkflowController;
 use App\Http\Controllers\SettingController;
 use App\Http\Controllers\ShopContextController;
 use App\Http\Controllers\ShopController;
@@ -85,6 +87,20 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
             Route::patch('/clients/{customer}/archiver', [CustomerController::class, 'archive'])->name('clients.archive');
             Route::patch('/clients/{customer}/reactiver', [CustomerController::class, 'restore'])->name('clients.restore');
         });
+    });
+
+    // Ventes au comptant.
+    Route::middleware('can:ventes.vendre')->group(function () {
+        Route::get('/ventes', [SaleController::class, 'index'])->name('ventes.index');
+        Route::get('/ventes/nouvelle', [SaleController::class, 'create'])->name('ventes.create');
+        Route::get('/ventes/articles', [SaleController::class, 'lookup'])->name('ventes.lookup');
+        Route::post('/ventes', [SaleController::class, 'store'])->name('ventes.store');
+        Route::get('/ventes/{sale}', [SaleController::class, 'show'])->name('ventes.show');
+        Route::post('/ventes/{sale}/validation', [SaleWorkflowController::class, 'review'])->name('ventes.review');
+        Route::patch('/ventes/{sale}/remise', [SaleWorkflowController::class, 'discount'])->name('ventes.discount');
+        Route::post('/ventes/{sale}/encaissement', [SaleWorkflowController::class, 'collect'])->name('ventes.collect');
+        Route::patch('/ventes/{sale}/abandon', [SaleWorkflowController::class, 'abandon'])->name('ventes.abandon');
+        Route::patch('/ventes/{sale}/annulation', [SaleWorkflowController::class, 'cancel'])->name('ventes.cancel');
     });
 
     // Transferts de stock entre boutiques.

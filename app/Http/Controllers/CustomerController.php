@@ -54,7 +54,11 @@ class CustomerController extends Controller
 
     public function show(Customer $customer): View
     {
-        return view('customers.show', ['customer' => $customer->load('originShop')]);
+        // Les ventes suivent la portée de la boutique : un vendeur ne voit que les achats faits chez lui.
+        return view('customers.show', [
+            'customer' => $customer->load('originShop'),
+            'sales' => $customer->sales()->with('shop')->latest('id')->paginate(25, pageName: 'achats'),
+        ]);
     }
 
     public function edit(Customer $customer): View

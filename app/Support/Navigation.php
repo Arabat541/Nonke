@@ -18,6 +18,8 @@ class Navigation
     {
         $items = [
             ['label' => 'Accueil', 'route' => 'dashboard', 'icon' => 'home', 'active' => 'dashboard', 'visible' => true],
+            ['label' => 'Vendre', 'route' => 'ventes.create', 'icon' => 'cart', 'active' => 'ventes.create', 'visible' => $user->can('ventes.vendre')],
+            ['label' => 'Ventes', 'route' => 'ventes.index', 'icon' => 'receipt', 'active' => 'ventes.index|ventes.show', 'visible' => $user->can('ventes.vendre')],
             ['label' => 'Stock', 'route' => 'stock.devices', 'icon' => 'box', 'active' => 'stock.*|appareils.*|accessoires-stock.*|arrivages.*', 'visible' => true],
             ['label' => 'Clients', 'route' => 'clients.index', 'icon' => 'users', 'active' => 'clients.*', 'visible' => $user->can('ventes.vendre')],
             ['label' => 'Transferts', 'route' => 'transferts.index', 'icon' => 'truck', 'active' => 'transferts.*', 'visible' => $user->can('transferts.valider')],

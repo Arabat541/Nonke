@@ -30,14 +30,14 @@ class NavigationStockTest extends TestCase
     {
         $labels = array_column(Navigation::for(User::factory()->vendeur($this->shop)->create()), 'label');
 
-        $this->assertSame(['Accueil', 'Stock', 'Clients'], $labels);
+        $this->assertSame(['Accueil', 'Vendre', 'Ventes', 'Stock', 'Clients'], $labels);
     }
 
     public function test_le_menu_du_patron_contient_stock_et_catalogue(): void
     {
         $labels = array_column(Navigation::for(User::factory()->patron()->create()), 'label');
 
-        $this->assertSame(['Accueil', 'Stock', 'Clients', 'Transferts', 'Inventaires', 'Catalogue', 'Boutiques', 'Comptes', 'Journal', 'Réglages'], $labels);
+        $this->assertSame(['Accueil', 'Vendre', 'Ventes', 'Stock', 'Clients', 'Transferts', 'Inventaires', 'Catalogue', 'Boutiques', 'Comptes', 'Journal', 'Réglages'], $labels);
     }
 
     public function test_la_barre_du_bas_a_au_plus_cinq_entrees(): void
