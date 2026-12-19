@@ -28,6 +28,7 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
     Route::post('/deconnexion', [LoginController::class, 'destroy'])->name('logout');
 
     Route::get('/', DashboardController::class)->name('dashboard');
+    Route::view('/menu', 'menu')->name('menu');
     Route::post('/boutique-consultee', [ShopContextController::class, 'update'])->name('shop-context.update');
 
     Route::middleware('can:parametres.gerer')->group(function () {

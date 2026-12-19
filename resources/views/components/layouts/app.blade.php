@@ -4,6 +4,7 @@
     $context = app(\App\Support\ShopContext::class);
     $currentShop = $context->shop();
     $nav = \App\Support\Navigation::for($user);
+    $bottomNav = \App\Support\Navigation::bottom($user);
     $roleLabel = config('nonke_permissions.roles.'.$user->roleName(), '');
 @endphp
 <!DOCTYPE html>
@@ -23,7 +24,7 @@
             <div class="flex h-14 items-center px-5 text-lg font-bold tracking-tight text-primary">Nonké</div>
             <nav class="flex-1 space-y-0.5 px-3 py-2" aria-label="Menu principal">
                 @foreach ($nav as $item)
-                    @php $active = request()->routeIs($item['active']); @endphp
+                    @php $active = \App\Support\Navigation::isActive($item); @endphp
                     <a href="{{ route($item['route']) }}" @class([
                         'flex h-11 items-center gap-3 rounded-field px-3 text-sm font-medium',
                         'bg-primary-light text-primary-dark' => $active,
@@ -90,9 +91,9 @@
     {{-- Menu bas d'écran (téléphone), seulement s'il y a plus d'une entrée --}}
     @if (count($nav) > 1)
         <nav class="fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] lg:hidden" aria-label="Menu principal">
-            <ul class="grid" style="grid-template-columns: repeat({{ count($nav) }}, minmax(0, 1fr))">
-                @foreach ($nav as $item)
-                    @php $active = request()->routeIs($item['active']); @endphp
+            <ul class="grid" style="grid-template-columns: repeat({{ count($bottomNav) }}, minmax(0, 1fr))">
+                @foreach ($bottomNav as $item)
+                    @php $active = \App\Support\Navigation::isActive($item); @endphp
                     <li>
                         <a href="{{ route($item['route']) }}" @class([
                             'flex h-16 flex-col items-center justify-center gap-1 text-xs font-medium',

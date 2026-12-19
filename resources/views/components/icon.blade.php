@@ -6,6 +6,15 @@
         @case('home')
             <path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>
             @break
+        @case('box')
+            <path d="M21 8 12 3 3 8v8l9 5 9-5Z"/><path d="m3 8 9 5 9-5"/><path d="M12 13v8"/>
+            @break
+        @case('tag')
+            <path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9Z"/><circle cx="7.5" cy="7.5" r="1.5"/>
+            @break
+        @case('menu')
+            <path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>
+            @break
         @case('store')
             <path d="M3 9 4.5 4h15L21 9"/><path d="M3 9h18v1.5a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0Z"/><path d="M5 13v8h14v-8"/><path d="M10 21v-4h4v4"/>
             @break

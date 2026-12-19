@@ -2,13 +2,15 @@
     <x-page-header title="Stock" />
     @include('stock._tabs', ['active' => 'accessories'])
 
-    <form method="GET" action="{{ route('stock.accessories') }}" class="mb-4 flex flex-wrap gap-3 rounded-field border border-slate-200 bg-white p-3">
-        <label for="f-q" class="sr-only">Rechercher un accessoire</label>
-        <input id="f-q" name="q" value="{{ $filters['q'] }}" class="field-input min-w-0 flex-1" placeholder="Rechercher un accessoire" autocomplete="off">
-        <label class="flex h-12 cursor-pointer items-center gap-2 text-sm text-slate-700">
-            <input type="checkbox" name="sous_seuil" value="1" class="size-5 accent-primary" @checked($filters['sous_seuil'])> Sous le seuil
+    <form method="GET" action="{{ route('stock.accessories') }}" class="mb-4 rounded-field border border-slate-200 bg-white p-3">
+        <div class="flex gap-2">
+            <label for="f-q" class="sr-only">Rechercher un accessoire</label>
+            <input id="f-q" name="q" value="{{ $filters['q'] }}" class="field-input min-w-0 flex-1" placeholder="Nom de l'accessoire" autocomplete="off">
+            <button class="btn-secondary shrink-0">Chercher</button>
+        </div>
+        <label class="mt-2 flex h-10 w-fit cursor-pointer items-center gap-2 text-sm text-slate-700">
+            <input type="checkbox" name="sous_seuil" value="1" class="size-5 accent-primary" @checked($filters['sous_seuil']) onchange="this.form.submit()"> Seulement sous le seuil
         </label>
-        <button class="btn-secondary">Filtrer</button>
     </form>
 
     @if ($products->isEmpty())

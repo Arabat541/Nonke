@@ -18,7 +18,7 @@ export PATH="/c/laragon/bin/php/php-8.3.37-Win32-vs16-x64:/c/laragon/bin/nodejs/
 - Tests (MySQL database `nonke_test`, set in phpunit.xml): `php artisan test`; one test: `php artisan test --filter=test_name` or `--filter=ClassName`.
 - Format: `php vendor/bin/pint`.
 - Front: `npm run build` (or `npm run dev`). Serve: `php artisan serve`.
-- Fresh local DB with demo data: `php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder` (patron `0101010101`, gérant/vendeur `020202020x` and `030303030x`, password `password`).
+- Fresh local DB with demo data: `php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder` (patron `0101010101`, gérant/vendeur `020202020x` and `030303030x`, password `password`; the Abengourou gérant has `stock.acheter`; one purchase per shop).
 - First patron in production: `php artisan nonke:create-patron`. `DatabaseSeeder` only seeds roles/permissions and settings (idempotent, safe in production).
 - In Git Bash, set `MSYS_NO_PATHCONV=1` before passing a URL path like `/` to a PHP script, or it is rewritten to a Windows path.
 
@@ -36,6 +36,14 @@ export PATH="/c/laragon/bin/php/php-8.3.37-Win32-vs16-x64:/c/laragon/bin/nodejs/
 - Journal rows carry the shop of the record changed (`tapActivity()` on Shop/User), `null` for shared settings and context switches.
 - Shared settings: `App\Support\Settings` (`get`, `setMany` logs changed keys once). Journal: `App\Models\Activity` (shop-scoped, nullable `shop_id`), rendered by `App\Support\ActivityPresenter`.
 - UI: one brand color defined in `resources/css/app.css` (`--color-primary`), system font, components `x-layouts.app`, `x-field`, `x-number-field`, `x-page-header`, `x-icon`. Phones stored as 10 digits (`App\Support\Phone::normalize`), shown by pairs (`Phone::format`), money with `fcfa()`.
+
+## How stage 2 implemented stock
+
+- Shared catalog: `PhoneModel` (brand, name, category) and `Accessory`; per-shop stock: `Device` (one row per IMEI, enums in `app/Enums`), `Product` (accessory line: quantity, `average_cost`, `sale_price`, `alert_threshold`), `Purchase` (« arrivage »), `StockMovement` (append-only: throws on update/delete). Morph aliases `device`, `product`, `purchase`.
+- Write stock only through actions in `app/Actions/Stock` (`RecordPurchase`, `SetDevicePrice`, `SetProductPrice`, `CorrectDevice`): one transaction, `lockForUpdate`, a movement per change, quantity cached on `products` and always equal to the sum of its movements. Rule failures throw `App\Exceptions\StockRuleViolation` (field => message), turned into validation errors by controllers.
+- IMEI lookups that must cross shops use `Device::withoutGlobalScope('shop')`; never tell a gérant/vendeur which shop holds an IMEI. To change a row's shop as a non-patron, call `$model->moveToShop($id)` before saving (the trait otherwise reverts it).
+- Prices: new device = patron only (`prix.fixer_neuf` is in `config('nonke_permissions.patron_only')`, never grantable); used device and accessory = `prix.fixer_occasion`; stock purchases = `stock.acheter` (off by default). Costs are shown only with `marges.voir`, including in history (`App\Support\StockHistory`). Price changes are logged (log `prix`, updates only); patron corrections under log `stock`.
+- Mobile bottom bar shows at most 5 entries (`Navigation::bottom`), the rest under `/menu`.
 
 ## Build order
 

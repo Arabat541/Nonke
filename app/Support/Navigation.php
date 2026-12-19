@@ -18,6 +18,8 @@ class Navigation
     {
         $items = [
             ['label' => 'Accueil', 'route' => 'dashboard', 'icon' => 'home', 'active' => 'dashboard', 'visible' => true],
+            ['label' => 'Stock', 'route' => 'stock.devices', 'icon' => 'box', 'active' => 'stock.*|appareils.*|accessoires-stock.*|arrivages.*', 'visible' => true],
+            ['label' => 'Catalogue', 'route' => 'catalogue.index', 'icon' => 'tag', 'active' => 'catalogue.*|modeles.*|accessoires.*', 'visible' => $user->isPatron()],
             ['label' => 'Boutiques', 'route' => 'boutiques.index', 'icon' => 'store', 'active' => 'boutiques.*', 'visible' => $user->isPatron()],
             ['label' => 'Comptes', 'route' => 'utilisateurs.index', 'icon' => 'users', 'active' => 'utilisateurs.*', 'visible' => $user->isPatron()],
             ['label' => 'Journal', 'route' => 'journal.index', 'icon' => 'journal', 'active' => 'journal.*', 'visible' => $user->isPatron()],
@@ -28,5 +30,33 @@ class Navigation
             fn (array $item) => array_diff_key($item, ['visible' => true]),
             array_filter($items, fn (array $item) => $item['visible'] && Route::has($item['route'])),
         ));
+    }
+
+    /**
+     * Vrai si la page courante appartient à l'entrée (motifs de routes séparés par « | »).
+     */
+    public static function isActive(array $item): bool
+    {
+        return request()->routeIs(...explode('|', $item['active']));
+    }
+
+    /**
+     * Entrées de la barre du bas (téléphone) : 5 au plus. Au-delà, les 4 premières puis « Plus », qui ouvre le menu complet.
+     *
+     * @return list<array{label: string, route: string, icon: string, active: string}>
+     */
+    public static function bottom(User $user): array
+    {
+        $items = self::for($user);
+        if (count($items) <= 5) {
+            return $items;
+        }
+
+        $more = array_slice($items, 4);
+
+        return [
+            ...array_slice($items, 0, 4),
+            ['label' => 'Plus', 'route' => 'menu', 'icon' => 'menu', 'active' => 'menu|'.implode('|', array_column($more, 'active'))],
+        ];
     }
 }

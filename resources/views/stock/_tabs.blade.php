@@ -1,5 +1,5 @@
 <div class="mb-4 flex items-center justify-between gap-3">
-    <nav class="flex rounded-field border border-slate-200 bg-white p-1" aria-label="Type de stock">
+    <nav class="flex min-w-0 rounded-field border border-slate-200 bg-white p-1" aria-label="Type de stock">
         <a href="{{ route('stock.devices') }}" @class(['flex h-10 items-center rounded px-4 text-sm font-medium', 'bg-primary text-white' => $active === 'devices', 'text-slate-700 hover:bg-slate-50' => $active !== 'devices'])
            @if ($active === 'devices') aria-current="page" @endif>
             Appareils <span class="ml-1.5 tabular opacity-80">{{ $counts['devices'] }}</span>
@@ -13,6 +13,6 @@
         </a>
     </nav>
     @can('stock.acheter')
-        <a href="{{ route('arrivages.create') }}" class="btn-primary"><x-icon name="plus" /><span class="hidden sm:inline">Nouvel arrivage</span><span class="sm:hidden">Arrivage</span></a>
+        <a href="{{ route('arrivages.create') }}" class="btn-primary shrink-0 px-3 sm:px-5" aria-label="Nouvel arrivage"><x-icon name="plus" /><span class="hidden sm:inline">Nouvel arrivage</span></a>
     @endcan
 </div>

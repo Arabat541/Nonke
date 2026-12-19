@@ -10,45 +10,50 @@
         </a>
     @endif
 
-    <form method="GET" action="{{ route('stock.devices') }}" class="mb-4 grid gap-3 rounded-field border border-slate-200 bg-white p-3 sm:grid-cols-4">
-        <div class="sm:col-span-4">
-            <label for="f-imei" class="sr-only">Rechercher un IMEI</label>
-            <input id="f-imei" name="imei" value="{{ $filters['imei'] }}" inputmode="numeric" class="field-input tabular" placeholder="Rechercher un IMEI (quelques chiffres suffisent)" autocomplete="off">
-        </div>
-        <div>
-            <label for="f-statut" class="sr-only">Statut</label>
-            <select id="f-statut" name="statut" class="field-input">
-                <option value="">Tous en stock</option>
-                @foreach (\App\Enums\DeviceStatus::cases() as $case)
-                    <option value="{{ $case->value }}" @selected($filters['statut'] === $case->value)>{{ $case->label() }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div>
-            <label for="f-etat" class="sr-only">État</label>
-            <select id="f-etat" name="etat" class="field-input">
-                <option value="">Neufs et occasions</option>
-                @foreach (\App\Enums\DeviceCondition::cases() as $case)
-                    <option value="{{ $case->value }}" @selected($filters['etat'] === $case->value)>{{ $case->label() }}</option>
-                @endforeach
-            </select>
-        </div>
-        <div>
-            <label for="f-modele" class="sr-only">Modèle</label>
-            <select id="f-modele" name="modele" class="field-input">
-                <option value="">Tous les modèles</option>
-                @foreach ($models as $m)
-                    <option value="{{ $m->id }}" @selected($filters['modele'] === $m->id)>{{ $m->label() }}</option>
-                @endforeach
-            </select>
-        </div>
+    @php $advanced = $filters['statut'] || $filters['etat'] || $filters['modele']; @endphp
+    <form method="GET" action="{{ route('stock.devices') }}" class="mb-4 rounded-field border border-slate-200 bg-white p-3"
+          x-data="{ open: {{ $advanced ? 'true' : 'false' }} }">
         <div class="flex gap-2">
-            @if ($filters['sans_prix'])<input type="hidden" name="sans_prix" value="1">@endif
-            <button class="btn-secondary flex-1">Filtrer</button>
-            @if (array_filter($filters))
-                <a href="{{ route('stock.devices') }}" class="btn-secondary" aria-label="Effacer les filtres">×</a>
-            @endif
+            <label for="f-imei" class="sr-only">Rechercher un IMEI</label>
+            <input id="f-imei" name="imei" value="{{ $filters['imei'] }}" inputmode="numeric" class="field-input tabular min-w-0 flex-1" placeholder="IMEI (quelques chiffres)" autocomplete="off">
+            <button class="btn-secondary shrink-0">Chercher</button>
         </div>
+        <button type="button" class="mt-2 flex h-10 items-center gap-1 text-sm font-medium text-primary sm:hidden" @click="open = ! open" :aria-expanded="open">
+            <span x-text="open ? 'Masquer les filtres' : 'Plus de filtres'">Plus de filtres</span>
+        </button>
+        <div class="mt-2 grid gap-2 sm:mt-3 sm:!grid sm:grid-cols-3" :class="open ? 'grid' : 'hidden'" @if (! $advanced) x-cloak @endif>
+            <div>
+                <label for="f-statut" class="sr-only">Statut</label>
+                <select id="f-statut" name="statut" class="field-input" onchange="this.form.submit()">
+                    <option value="">Tous en stock</option>
+                    @foreach (\App\Enums\DeviceStatus::cases() as $case)
+                        <option value="{{ $case->value }}" @selected($filters['statut'] === $case->value)>{{ $case->label() }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="f-etat" class="sr-only">État</label>
+                <select id="f-etat" name="etat" class="field-input" onchange="this.form.submit()">
+                    <option value="">Neufs et occasions</option>
+                    @foreach (\App\Enums\DeviceCondition::cases() as $case)
+                        <option value="{{ $case->value }}" @selected($filters['etat'] === $case->value)>{{ $case->label() }}</option>
+                    @endforeach
+                </select>
+            </div>
+            <div>
+                <label for="f-modele" class="sr-only">Modèle</label>
+                <select id="f-modele" name="modele" class="field-input" onchange="this.form.submit()">
+                    <option value="">Tous les modèles</option>
+                    @foreach ($models as $m)
+                        <option value="{{ $m->id }}" @selected($filters['modele'] === $m->id)>{{ $m->label() }}</option>
+                    @endforeach
+                </select>
+            </div>
+        </div>
+        @if ($filters['sans_prix'])<input type="hidden" name="sans_prix" value="1">@endif
+        @if (array_filter($filters))
+            <a href="{{ route('stock.devices') }}" class="mt-2 inline-flex h-10 items-center text-sm font-medium text-slate-600 hover:underline">Effacer les filtres</a>
+        @endif
     </form>
 
     @if ($filters['sans_prix'])
