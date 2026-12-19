@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\PaymentKind;
+use App\Enums\SaleStatus;
+use App\Models\Concerns\BelongsToShop;
+use App\Support\Settings;
+use Database\Factories\SaleFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Carbon;
+
+class Sale extends Model
+{
+    /** @use HasFactory<SaleFactory> */
+    use BelongsToShop, HasFactory;
+
+    protected $fillable = [
+        'shop_id', 'customer_id', 'seller_id', 'status', 'number', 'subtotal', 'discount', 'total', 'discount_by',
+        'warranty_days', 'validated_by', 'validated_at', 'refused_by', 'refused_at', 'refusal_note', 'paid_at',
+        'abandoned_by', 'abandoned_at', 'cancelled_by', 'cancelled_at', 'cancellation_reason', 'idempotency_key',
+    ];
+
+    protected function casts(): array
+    {
+        return [
+            'status' => SaleStatus::class,
+            'subtotal' => 'integer',
+            'discount' => 'integer',
+            'total' => 'integer',
+            'warranty_days' => 'integer',
+            'validated_at' => 'datetime',
+            'refused_at' => 'datetime',
+            'paid_at' => 'datetime',
+            'abandoned_at' => 'datetime',
+            'cancelled_at' => 'datetime',
+        ];
+    }
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    public function seller(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'seller_id');
+    }
+
+    public function validator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'validated_by');
+    }
+
+    public function discountAuthor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'discount_by');
+    }
+
+    public function items(): HasMany
+    {
+        return $this->hasMany(SaleItem::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(Payment::class);
+    }
+
+    /** Remise maximale sans validation : pourcentage réglé par le patron, appliqué au sous-total. */
+    public function discountCap(): int
+    {
+        return (int) floor($this->subtotal * (int) app(Settings::class)->get('remise_plafond_pct') / 100);
+    }
+
+    /** Encaissements moins remboursements. */
+    public function netPaid(): int
+    {
+        return (int) $this->payments()->where('kind', PaymentKind::Encaissement)->sum('amount')
+            - (int) $this->payments()->where('kind', PaymentKind::Remboursement)->sum('amount');
+    }
+
+    public function displayNumber(): string
+    {
+        return $this->number ?? 'Vente en attente n° '.$this->id;
+    }
+
+    /** Fin de garantie : date d'encaissement + jours ; null sans garantie ou tant que la vente n'est pas payée. */
+    public function warrantyEndsAt(): ?Carbon
+    {
+        if ($this->warranty_days <= 0 || $this->paid_at === null) {
+            return null;
+        }
+
+        return $this->paid_at->copy()->addDays($this->warranty_days);
+    }
+}

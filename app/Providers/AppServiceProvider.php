@@ -8,6 +8,7 @@ use App\Models\Device;
 use App\Models\Inventory;
 use App\Models\Product;
 use App\Models\Purchase;
+use App\Models\Sale;
 use App\Models\StockTransfer;
 use App\Models\User;
 use App\Support\ShopContext;
@@ -42,6 +43,7 @@ class AppServiceProvider extends ServiceProvider
             'purchase' => Purchase::class,
             'transfer' => StockTransfer::class,
             'inventory' => Inventory::class,
+            'sale' => Sale::class,
         ]);
 
         // Le patron a tous les droits, quelles que soient ses cases.
