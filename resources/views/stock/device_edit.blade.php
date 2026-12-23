@@ -22,7 +22,8 @@
                     @endforeach
                 </select>
             </div>
-            <x-number-field name="acquisition_cost" label="Prix d'achat" :value="$device->acquisition_cost" unit="FCFA" />
+            <x-number-field name="acquisition_cost" :label="$device->origin === \App\Enums\DeviceOrigin::Troc ? 'Prix de reprise' : 'Prix d\'achat'" :value="$device->acquisition_cost" unit="FCFA" />
+            <x-number-field name="repair_cost" label="Coût de réparation" :value="$device->repair_cost" unit="FCFA" />
             <x-field name="storage" label="Capacité" :value="$device->storage" maxlength="30" />
             <x-field name="color" label="Couleur" :value="$device->color" maxlength="30" />
         </div>

@@ -50,7 +50,7 @@ class ActivityPresenter
         'transfert_alerte_heures' => 'Alerte des transferts (heures)', 'retour_fournisseur_alerte_jours' => 'Alerte des retours fournisseur (jours)',
         'sale_price' => 'Prix de vente', 'alert_threshold' => "Seuil d'alerte", 'imei' => 'IMEI',
         'phone_model_id' => 'Modèle', 'condition' => 'État', 'storage' => 'Capacité', 'color' => 'Couleur',
-        'acquisition_cost' => "Prix d'achat", 'status' => 'Statut', 'archived_at' => 'Archivé le',
+        'acquisition_cost' => "Prix d'achat", 'repair_cost' => 'Coût de réparation', 'status' => 'Statut', 'archived_at' => 'Archivé le',
         'contact_name' => 'Personne à contacter', 'phone2' => 'Second téléphone', 'note' => 'Note',
         'payment_terms_days' => 'Délai de paiement (jours)', 'warranty_days' => 'Garantie (jours)',
     ];
@@ -62,7 +62,7 @@ class ActivityPresenter
         'sorti' => ['sorti sans effet', 'sortis sans effet'], 'non_verifie' => ['non vérifié', 'non vérifiés'],
     ];
 
-    private const MONEY = ['sale_price', 'acquisition_cost', 'average_cost'];
+    private const MONEY = ['sale_price', 'acquisition_cost', 'average_cost', 'repair_cost'];
 
     private const EVENTS = ['created' => 'Création', 'updated' => 'Modification', 'deleted' => 'Suppression'];
 

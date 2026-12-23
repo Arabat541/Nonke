@@ -61,6 +61,7 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
     Route::patch('/appareils/{device}/prix', [DeviceController::class, 'updatePrice'])->name('appareils.prix');
     Route::get('/appareils/{device}/corriger', [DeviceController::class, 'edit'])->name('appareils.edit');
     Route::put('/appareils/{device}/corriger', [DeviceController::class, 'update'])->name('appareils.update');
+    Route::post('/appareils/{device}/reparation', [DeviceController::class, 'finishRepair'])->name('appareils.reparation');
     Route::patch('/appareils/{device}/retrouve', [DeviceController::class, 'markFound'])->name('appareils.retrouve');
 
     // Factures fournisseurs (« arrivages » dans le code et les URL). Liste contrôlée par SupplierAccess.

@@ -24,7 +24,7 @@ use Illuminate\Support\Collection;
  */
 class StockHistory
 {
-    private const COST_FIELDS = ['acquisition_cost', 'average_cost'];
+    private const COST_FIELDS = ['acquisition_cost', 'average_cost', 'repair_cost'];
 
     /**
      * @return Collection<int, array{at: CarbonInterface, label: string, detail: ?string, user: ?string, url: ?string}>
@@ -82,7 +82,12 @@ class StockHistory
                     $parts[] = ($m->quantity > 0 ? '+' : '').$m->quantity.' pièce'.(abs($m->quantity) > 1 ? 's' : '');
                 }
                 if ($showCosts && $m->unit_cost > 0) {
-                    $parts[] = ($item instanceof Product ? 'coût unitaire ' : 'prix d\'achat ').fcfa($m->unit_cost);
+                    $parts[] = match (true) {
+                        $item instanceof Product => 'coût unitaire ',
+                        $m->type === MovementType::Troc => 'prix de reprise ',
+                        $m->type === MovementType::TrocRendu => 'prix de revient ',
+                        default => 'prix d\'achat ',
+                    }.fcfa($m->unit_cost);
                 }
 
                 return [

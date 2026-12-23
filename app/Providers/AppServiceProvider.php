@@ -9,6 +9,7 @@ use App\Models\CashCollection;
 use App\Models\CashMovement;
 use App\Models\Customer;
 use App\Models\Device;
+use App\Models\DeviceRepair;
 use App\Models\Inventory;
 use App\Models\Payment;
 use App\Models\Product;
@@ -66,6 +67,7 @@ class AppServiceProvider extends ServiceProvider
             'supplier_ledger_entry' => SupplierLedgerEntry::class,
             'supplier_return' => SupplierReturn::class,
             'trade_in' => TradeIn::class,
+            'device_repair' => DeviceRepair::class,
         ]);
 
         // Le patron a tous les droits, quelles que soient ses cases.
