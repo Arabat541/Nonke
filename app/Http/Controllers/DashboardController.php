@@ -45,7 +45,8 @@ class DashboardController extends Controller
             'shops' => $shops,
             // Compteurs de la boutique consultée (ou de toutes pour le patron en vue « toutes »).
             'stock' => [
-                'devices' => Device::whereNotIn('status', [DeviceStatus::Vendu, DeviceStatus::Perdu, DeviceStatus::RetourFournisseur, DeviceStatus::Rendu])->count(),
+                'devices' => Device::whereNotIn('status', [DeviceStatus::Vendu, DeviceStatus::Perdu, DeviceStatus::RetourFournisseur, DeviceStatus::Rendu, DeviceStatus::RenduClient])->count(),
+                'toRepair' => $user->can('reparations.saisir_cout') ? Device::where('status', DeviceStatus::AReparer)->count() : 0,
                 'below' => Product::where('alert_threshold', '>', 0)->whereColumn('quantity', '<=', 'alert_threshold')->count(),
                 'newWithoutPrice' => $user->isPatron()
                     ? Device::where('condition', DeviceCondition::Neuf)->whereNull('sale_price')->whereIn('status', DeviceStatus::sellable())->count()

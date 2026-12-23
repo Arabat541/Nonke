@@ -52,7 +52,7 @@ La V1 couvre plusieurs boutiques, la vente, le troc, le stock avec transferts, l
 - Boutiques, comptes utilisateurs (un gérant ou un vendeur n’appartient qu’à une seule boutique), rôles (patron, gérant, vendeur) et droits réglables par utilisateur.
 - Catalogue : téléphones et tablettes suivis un par un par IMEI, accessoires suivis par quantité.
 - Fournisseurs : fiche commune, arrivage rattaché à un fournisseur, dette par fournisseur et par boutique, paiements depuis la caisse ou hors caisse, retours fournisseur réglés par avoir, remplacement ou réparation, garantie fournisseur visible sur la fiche appareil.
-- Stock par boutique : entrées (achat, troc, transfert), sorties (vente, transfert, retour fournisseur), état de chaque appareil (en stock, à réparer, prêt à vendre, en transit, vendu, chez le fournisseur, rendu au fournisseur).
+- Stock par boutique : entrées (achat, troc, transfert), sorties (vente, transfert, retour fournisseur), état de chaque appareil (en stock, à réparer, prêt à vendre, en transit, vendu, chez le fournisseur, rendu au fournisseur, rendu au client).
 - Inventaire de stock par boutique, fait et validé par le gérant.
 - SAV : retour sous garantie d’un appareil vendu, décision validée par le gérant (réparation, échange ou remboursement).
 - Vente comptant, avec acompte ou à crédit, avec remise plafonnée, garantie libre et reçu.
@@ -158,9 +158,17 @@ Le troc est le cœur de l’app : un seul écran fait sortir un téléphone, ent
 4. L’app calcule le prix de reprise suggéré : valeur de départ moins la somme des déductions du formulaire. Le résultat ne descend pas sous zéro.
 5. Vendeur et client négocient. Le vendeur saisit le prix de reprise final. S’il dépasse le prix suggéré de plus du plafond de remise (5 % au départ), le troc reste en attente jusqu’à la validation du patron ou du gérant de la boutique.
 6. Complément à payer = prix de vente du téléphone cédé − prix de reprise final. S’il est négatif, l’app refuse le troc : la boutique ne rend pas d’argent.
-7. Le client paie le complément (espèces, mobile money, acompte possible). À la validation, le téléphone cédé sort du stock et le téléphone repris y entre au statut « à réparer », avec son prix de reprise comme prix de revient.
+7. Le client paie le complément en entier (espèces, mobile money, en un ou plusieurs moyens). Un troc n’est jamais à crédit et n’accepte pas d’acompte (décision du 23 déc. 2026). À la validation, le téléphone cédé sort du stock et le téléphone repris y entre au statut « à réparer », avec son prix de reprise comme prix de revient.
 8. L’app imprime un seul reçu : les deux IMEI, le prix de reprise, le complément payé, le client, sa déclaration de provenance et la garantie.
-9. Quand le téléphone repris est réparé, un utilisateur autorisé saisit le coût de réparation. Il s’ajoute au prix de revient et le statut passe à « prêt à vendre ». Un appareil sans réparation passe directement à ce statut.
+9. Quand le téléphone repris est réparé, un utilisateur autorisé saisit le coût de réparation, payé depuis le tiroir ou le coffre de la boutique (décision du 23 déc. 2026). Il s’ajoute au prix de revient et le statut passe à « prêt à vendre ». Un appareil sans réparation passe directement à ce statut, avec un coût de 0.
+
+**Décisions du 23 déc. 2026 sur le troc**
+
+- Si le téléphone remis en troc a un problème sous garantie, la boutique ne donne pas d’argent : elle le répare à ses frais, ou le remplace par un autre identique (même modèle, même capacité, même état) sans rien faire payer. À défaut d’identique, le client prend un téléphone au moins aussi cher et paie la différence.
+- Si l’ancien téléphone du client est encore en boutique et que le client le souhaite, on le lui rend avec son complément, même s’il a déjà été réparé. Il passe au statut « rendu au client ». La même règle vaut pour l’annulation d’un troc.
+- Si l’ancien téléphone n’est plus en boutique, on ne rend jamais d’argent : le client prend un autre téléphone. Celui qui peut annuler une vente ouvre alors un SAV même sans garantie ou après sa fin *(choix du builder)*.
+- Un vendeur peut ajouter au catalogue, pendant un troc, le modèle apporté par le client.
+- Les déductions valent 0 F au départ ; le patron saisit ses montants dans les réglages. L’app prévient le vendeur tant qu’elles sont toutes à 0.
 
 **Formulaire d’état.** Quatre groupes de contrôle, chaque point ayant trois réponses : correct, défaut léger, défaut grave. Chaque réponse a une déduction réglable par le patron, à zéro pour « correct ».
 
@@ -262,6 +270,7 @@ La base compte une vingtaine de tables autour de trois objets : l’appareil sui
 | sale\_items | Appareil ou accessoire vendu, quantité, prix de vente et prix de revient copiés au moment de la vente |
 | trade\_ins | Vente liée, appareil repris, valeur de départ, total des déductions, prix suggéré, prix final, complément, validation par le patron ou le gérant si le prix de reprise dépasse le plafond, déclaration de provenance du client (téléphone à lui, non volé, sans crédit chez un tiers) |
 | trade\_in\_checks | Réponses du formulaire d’état pour un troc, avec la déduction appliquée à chaque réponse |
+| device\_repairs | Réparation terminée d’un appareil du stock : coût, tiroir ou coffre, moyen, note, auteur |
 | deduction\_rules | Groupe, point contrôlé, réponse, montant de déduction réglable |
 | payments | Montant, moyen, réseau et référence mobile money, vente ou échéance liée, utilisateur |
 | credit\_plans | Vente à crédit : acompte, rythme (jour, semaine ou mois), nombre d’échéances, minimum par échéance, personne de référence, photo du contrat signé, consentement au blocage |

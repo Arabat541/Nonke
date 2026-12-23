@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 use LogicException;
 
@@ -79,6 +80,23 @@ class Sale extends Model
     public function afterSales(): HasMany
     {
         return $this->hasMany(AfterSale::class);
+    }
+
+    /** Ancien téléphone repris, si cette vente est un troc. Hors portée boutique : qui voit la vente voit sa reprise. */
+    public function tradeIn(): HasOne
+    {
+        return $this->hasOne(TradeIn::class)->withoutGlobalScope('shop');
+    }
+
+    public function isTradeIn(): bool
+    {
+        return $this->tradeIn !== null;
+    }
+
+    /** Ce que le client paie : le total, moins le prix de reprise d'un troc. */
+    public function amountDue(): int
+    {
+        return $this->total - ($this->tradeIn->final_price ?? 0);
     }
 
     /** Remise maximale sans validation : pourcentage réglé par le patron, appliqué au sous-total. */

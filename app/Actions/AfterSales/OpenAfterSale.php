@@ -28,6 +28,18 @@ class OpenAfterSale
         return $actor->isPatron() || ($actor->shop_id === $sale->shop_id && $actor->can('ventes.vendre'));
     }
 
+    /**
+     * Troc qu'on ne peut plus annuler, car l'ancien téléphone n'est plus en boutique : qui pourrait l'annuler ouvre un
+     * SAV même sans garantie, pour donner un autre téléphone au client (jamais d'argent).
+     */
+    public static function warrantyWaived(User $actor, Sale $sale): bool
+    {
+        return $actor->can('ventes.annuler')
+            && ($actor->isPatron() || $actor->shop_id === $sale->shop_id)
+            && $sale->status === SaleStatus::Payee
+            && $sale->isTradeIn() && $sale->tradeIn->returned_at === null && $sale->tradeIn->returnableDevice() === null;
+    }
+
     public function handle(User $actor, Device $device, string $reason, string $idempotencyKey): AfterSale
     {
         if ($existing = $this->existing($actor, $idempotencyKey)) {
@@ -82,12 +94,13 @@ class OpenAfterSale
             throw new AuthorizationException;
         }
 
+        $waived = self::warrantyWaived($actor, $sale);
         $warrantyEnd = $sale->warrantyEndsAt();
-        if ($warrantyEnd === null) {
+        if (! $waived && $warrantyEnd === null) {
             throw new StockRuleViolation(['imei' => "Cette vente n'a pas de garantie."]);
         }
         // Le dernier jour de garantie compte en entier (dates dans le fuseau de l'application).
-        if (now()->startOfDay()->gt($warrantyEnd->copy()->startOfDay())) {
+        if (! $waived && now()->startOfDay()->gt($warrantyEnd->copy()->startOfDay())) {
             throw new StockRuleViolation(['imei' => 'Garantie terminée le '.$warrantyEnd->format('d/m/Y').'.']);
         }
 

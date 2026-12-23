@@ -20,7 +20,7 @@
                 <li>
                     <a href="{{ route('ventes.show', $sale) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                         <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-medium text-slate-900">{{ $sale->displayNumber() }}</p>
+                            <p class="truncate text-sm font-medium text-slate-900">{{ $sale->displayNumber() }}@if ($sale->tradeIn) <x-sales.trade-badge />@endif</p>
                             <p class="mt-0.5 truncate text-xs text-slate-500 tabular">{{ ($sale->paid_at ?? $sale->created_at)->format('d/m/Y H:i') }}@if (auth()->user()->isPatron()) · {{ $sale->shop->displayName() }}@endif</p>
                         </div>
                         <div class="text-right">

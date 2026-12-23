@@ -11,7 +11,7 @@
             @foreach ([
                 ['count' => $sales['toValidate'], 'label' => 'Ventes à valider', 'tone' => 'amber'],
                 ['count' => $sales['toCollect'], 'label' => 'Ventes à encaisser', 'tone' => 'blue'],
-                ['count' => $sales['refused'], 'label' => 'Remises refusées', 'tone' => 'red'],
+                ['count' => $sales['refused'], 'label' => 'Remises ou reprises refusées', 'tone' => 'red'],
             ] as $card)
                 @if ($card['count'] > 0)
                     <a href="{{ route('ventes.index', ['onglet' => 'attente']) }}" @class([
@@ -83,6 +83,12 @@
             <a href="{{ route('stock.devices', ['etat' => 'neuf', 'sans_prix' => 1]) }}" class="rounded-field border border-amber-200 bg-amber-50 px-4 py-3 hover:bg-amber-100">
                 <p class="text-2xl font-semibold text-amber-900 tabular">{{ $stock['newWithoutPrice'] }}</p>
                 <p class="text-sm text-amber-900">{{ $stock['newWithoutPrice'] > 1 ? 'appareils neufs sans prix' : 'appareil neuf sans prix' }}</p>
+            </a>
+        @endif
+        @if ($stock['toRepair'] > 0)
+            <a href="{{ route('stock.devices', ['statut' => 'a_reparer']) }}" class="rounded-field border border-blue-200 bg-blue-50 px-4 py-3 text-blue-900 hover:bg-blue-100">
+                <p class="text-2xl font-semibold tabular">{{ $stock['toRepair'] }}</p>
+                <p class="text-sm">{{ $stock['toRepair'] > 1 ? 'appareils à réparer' : 'appareil à réparer' }}</p>
             </a>
         @endif
         @if ($stock['below'] > 0)

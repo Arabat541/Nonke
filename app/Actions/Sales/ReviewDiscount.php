@@ -10,7 +10,7 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
-/** Le gérant de la boutique (ou le patron) accepte ou refuse la remise d'une vente en attente. Le stock ne bouge pas. */
+/** Le gérant de la boutique (ou le patron) accepte ou refuse la remise d'une vente en attente, ou le prix de reprise d'un troc. Le stock ne bouge pas. */
 class ReviewDiscount
 {
     use WritesSaleStock;
@@ -38,19 +38,22 @@ class ReviewDiscount
 
             $note = $note !== null && trim($note) !== '' ? trim($note) : null;
 
+            $trade = $sale->tradeIn;
+            $amounts = $trade ? ['trade_in_price' => $trade->final_price, 'suggested_price' => $trade->suggested_price] : ['amount' => $sale->discount];
+
             if ($accept) {
                 $sale->status = SaleStatus::AEncaisser;
                 $sale->validated_by = $actor->id;
                 $sale->validated_at = now();
                 $sale->save();
-                $this->logSale($actor, $sale, 'Remise validée', ['amount' => $sale->discount, 'validated_by' => $actor->id]);
+                $this->logSale($actor, $sale, $trade ? 'Prix de reprise validé' : 'Remise validée', $amounts + ['validated_by' => $actor->id]);
             } else {
                 $sale->status = SaleStatus::Refusee;
                 $sale->refused_by = $actor->id;
                 $sale->refused_at = now();
                 $sale->refusal_note = $note;
                 $sale->save();
-                $this->logSale($actor, $sale, 'Remise refusée', ['amount' => $sale->discount, 'refused_by' => $actor->id, 'note' => $note]);
+                $this->logSale($actor, $sale, $trade ? 'Prix de reprise refusé' : 'Remise refusée', $amounts + ['refused_by' => $actor->id, 'note' => $note]);
             }
 
             return $sale;

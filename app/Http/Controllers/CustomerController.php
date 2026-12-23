@@ -65,7 +65,7 @@ class CustomerController extends Controller
         // Les ventes suivent la portée de la boutique : un vendeur ne voit que les achats faits chez lui.
         return view('customers.show', [
             'customer' => $customer->load('originShop'),
-            'sales' => $customer->sales()->with('shop')->latest('id')->paginate(25, pageName: 'achats'),
+            'sales' => $customer->sales()->with(['shop', 'tradeIn'])->latest('id')->paginate(25, pageName: 'achats'),
         ]);
     }
 

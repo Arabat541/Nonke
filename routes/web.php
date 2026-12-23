@@ -9,6 +9,7 @@ use App\Http\Controllers\CashOperationController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DeductionRuleController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\PhoneModelController;
@@ -27,6 +28,7 @@ use App\Http\Controllers\SuggestedPriceController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SupplierPaymentController;
 use App\Http\Controllers\SupplierReturnController;
+use App\Http\Controllers\TradeInController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserPermissionController;
 use App\Http\Middleware\EnsureAccountIsUsable;
@@ -47,6 +49,8 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
     Route::middleware('can:parametres.gerer')->group(function () {
         Route::get('/reglages', [SettingController::class, 'edit'])->name('reglages.edit');
         Route::put('/reglages', [SettingController::class, 'update'])->name('reglages.update');
+        Route::get('/reglages/deductions', [DeductionRuleController::class, 'edit'])->name('reglages.deductions.edit');
+        Route::put('/reglages/deductions', [DeductionRuleController::class, 'update'])->name('reglages.deductions.update');
     });
 
     // Stock de la boutique consultée (tous les rôles).
@@ -58,6 +62,7 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
     Route::patch('/appareils/{device}/prix', [DeviceController::class, 'updatePrice'])->name('appareils.prix');
     Route::get('/appareils/{device}/corriger', [DeviceController::class, 'edit'])->name('appareils.edit');
     Route::put('/appareils/{device}/corriger', [DeviceController::class, 'update'])->name('appareils.update');
+    Route::post('/appareils/{device}/reparation', [DeviceController::class, 'finishRepair'])->name('appareils.reparation');
     Route::patch('/appareils/{device}/retrouve', [DeviceController::class, 'markFound'])->name('appareils.retrouve');
 
     // Factures fournisseurs (« arrivages » dans le code et les URL). Liste contrôlée par SupplierAccess.
@@ -135,17 +140,20 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         });
     });
 
-    // Ventes au comptant.
+    // Ventes au comptant et trocs.
     Route::middleware('can:ventes.vendre')->group(function () {
         Route::get('/ventes', [SaleController::class, 'index'])->name('ventes.index');
         Route::get('/ventes/nouvelle', [SaleController::class, 'create'])->name('ventes.create');
         Route::get('/ventes/articles', [SaleController::class, 'lookup'])->name('ventes.lookup');
         Route::post('/ventes', [SaleController::class, 'store'])->name('ventes.store');
+        Route::get('/trocs/nouveau', [TradeInController::class, 'create'])->name('trocs.create');
+        Route::post('/trocs', [TradeInController::class, 'store'])->name('trocs.store');
         Route::get('/ventes/{sale}', [SaleController::class, 'show'])->name('ventes.show');
         Route::get('/ventes/{sale}/ticket', [ReceiptController::class, 'ticket'])->name('ventes.ticket');
         Route::get('/ventes/{sale}/pdf', [ReceiptController::class, 'pdf'])->name('ventes.pdf');
         Route::post('/ventes/{sale}/validation', [SaleWorkflowController::class, 'review'])->name('ventes.review');
         Route::patch('/ventes/{sale}/remise', [SaleWorkflowController::class, 'discount'])->name('ventes.discount');
+        Route::patch('/ventes/{sale}/reprise', [SaleWorkflowController::class, 'tradePrice'])->name('ventes.trade-price');
         Route::post('/ventes/{sale}/encaissement', [SaleWorkflowController::class, 'collect'])->name('ventes.collect');
         Route::patch('/ventes/{sale}/abandon', [SaleWorkflowController::class, 'abandon'])->name('ventes.abandon');
         Route::patch('/ventes/{sale}/annulation', [SaleWorkflowController::class, 'cancel'])->name('ventes.cancel');

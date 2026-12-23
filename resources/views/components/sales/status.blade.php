@@ -8,4 +8,4 @@
         default => 'bg-slate-100 text-slate-600',
     };
 @endphp
-<span class="inline-flex shrink-0 items-center rounded px-2 py-0.5 text-xs font-semibold {{ $classes }}">{{ $sale->status->label() }}</span>
+<span class="inline-flex shrink-0 items-center rounded px-2 py-0.5 text-xs font-semibold {{ $classes }}">{{ $sale->status === \App\Enums\SaleStatus::Refusee && $sale->isTradeIn() ? 'Reprise refusée' : $sale->status->label() }}</span>

@@ -3,6 +3,7 @@
 namespace App\Actions\Sales;
 
 use App\Actions\Sales\Concerns\WritesSaleStock;
+use App\Actions\TradeIns\Concerns\MovesTradedDevice;
 use App\Enums\AfterSaleDecision;
 use App\Enums\AfterSaleStatus;
 use App\Enums\CashBucket;
@@ -23,10 +24,13 @@ use Illuminate\Support\Facades\DB;
  * Annule une vente payée : les lignes non rendues en SAV reviennent en stock, et le client récupère le net de ce
  * qu'il a payé, poche par poche (encaissé − déjà remboursé, par exemple par un SAV), pris dans le tiroir ou le coffre.
  * Refusée tant qu'un SAV de la vente est en cours, ou après un échange.
+ *
+ * Troc : l'ancien téléphone est rendu avec le complément. S'il n'est plus en boutique, l'annulation est refusée : aucun
+ * argent ne sort, le client prend un autre téléphone (OpenAfterSale::warrantyWaived).
  */
 class CancelSale
 {
-    use WritesSaleStock;
+    use MovesTradedDevice, WritesSaleStock;
 
     public static function allowed(User $actor, Sale $sale, ?CashPlace $place = null): bool
     {
@@ -59,6 +63,10 @@ class CancelSale
             }
             $this->ensureNoAfterSaleBlocks($sale);
 
+            // Déjà rendu par un SAV : plus rien à rendre ici.
+            $givenBack = $sale->isTradeIn() && $sale->tradeIn->returned_at === null
+                ? $this->giveBackTraded($actor, $sale, 'sale', $reason) : null;
+
             $this->putBack($actor, $sale, $reason);
 
             $parts = $this->netRefunds($sale);
@@ -73,7 +81,7 @@ class CancelSale
             $this->logSale($actor, $sale, 'Vente annulée', [
                 'reason' => $reason,
                 'refunded' => array_sum(array_column($parts, 'amount')),
-            ]);
+            ] + ($givenBack ? ['traded_imei' => $givenBack->imei] : []));
 
             return $sale;
         });

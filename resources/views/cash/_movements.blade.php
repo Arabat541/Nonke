@@ -8,6 +8,7 @@
                 $source instanceof \App\Models\Payment && $source->after_sale_id && auth()->user()->can('ventes.vendre') => [route('sav.show', $source->after_sale_id), 'SAV'],
                 $source instanceof \App\Models\AfterSale && auth()->user()->can('ventes.vendre') => [route('sav.show', $source), 'SAV'],
                 $source instanceof \App\Models\Payment && $source->sale_id && auth()->user()->can('ventes.vendre') => [route('ventes.show', $source->sale_id), 'Vente'],
+                $source instanceof \App\Models\DeviceRepair => [route('appareils.show', $source->device_id), 'Appareil'],
                 $source instanceof \App\Models\SupplierPayment && \App\Support\SupplierAccess::seesAmounts(auth()->user()) => [route('paiements-fournisseur.show', $source), 'Paiement'],
                 $source instanceof \App\Models\SupplierPayment && \App\Support\SupplierAccess::seesSuppliers(auth()->user()) => [route('fournisseurs.show', $source->supplier_id), 'Fournisseur'],
                 $source instanceof \App\Models\Purchase => [route('arrivages.show', $source), 'Facture'],

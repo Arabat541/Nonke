@@ -12,6 +12,7 @@ enum CashMovementType: string
     case AnnulationFournisseur = 'annulation_fournisseur';
     case Depense = 'depense';
     case ReparationSav = 'reparation_sav';
+    case Reparation = 'reparation';
     case VersCoffre = 'vers_coffre';
     case DepuisTiroir = 'depuis_tiroir';
     case VersTiroir = 'vers_tiroir';
@@ -32,6 +33,7 @@ enum CashMovementType: string
             self::AnnulationFournisseur => 'Annulation paiement fournisseur',
             self::Depense => 'Dépense',
             self::ReparationSav => 'Réparation SAV',
+            self::Reparation => 'Réparation',
             self::VersCoffre => 'Vers le coffre',
             self::DepuisTiroir => 'Depuis le tiroir',
             self::VersTiroir => 'Vers le tiroir',

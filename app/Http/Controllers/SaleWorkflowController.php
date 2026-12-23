@@ -7,6 +7,7 @@ use App\Actions\Sales\CancelSale;
 use App\Actions\Sales\ChangeDiscount;
 use App\Actions\Sales\CollectSale;
 use App\Actions\Sales\ReviewDiscount;
+use App\Actions\TradeIns\ChangeTradeInPrice;
 use App\Enums\CashPlace;
 use App\Enums\SaleStatus;
 use App\Exceptions\StockRuleViolation;
@@ -17,7 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-/** Suites d'une vente : validation de la remise, changement de remise, encaissement, abandon, annulation. */
+/** Suites d'une vente : validation de la remise ou du prix de reprise, changement de l'un ou de l'autre, encaissement, abandon, annulation. */
 class SaleWorkflowController extends Controller
 {
     public function review(Request $request, Sale $sale, ReviewDiscount $action): RedirectResponse
@@ -31,7 +32,20 @@ class SaleWorkflowController extends Controller
         $accept = $data['decision'] === 'accepter';
         $sale = $this->run(fn () => $action->handle($request->user(), $sale, $accept, $data['note'] ?? null));
 
-        return $this->done($sale, $accept ? 'Remise acceptée : la vente peut être encaissée.' : 'Remise refusée.');
+        return $this->done($sale, match (true) {
+            $sale->isTradeIn() => $accept ? 'Prix de reprise accepté : le troc peut être encaissé.' : 'Prix de reprise refusé.',
+            default => $accept ? 'Remise acceptée : la vente peut être encaissée.' : 'Remise refusée.',
+        });
+    }
+
+    public function tradePrice(Request $request, Sale $sale, ChangeTradeInPrice $action): RedirectResponse
+    {
+        abort_unless(ChangeTradeInPrice::allowed($request->user(), $sale), 403);
+        $data = $request->validate(['final_price' => ['required', 'integer', 'min:0', 'max:100000000']], [], ['final_price' => 'prix de reprise']);
+
+        $sale = $this->run(fn () => $action->handle($request->user(), $sale, (int) $data['final_price']));
+
+        return $this->done($sale, $sale->status === SaleStatus::EnAttente ? 'Prix de reprise modifié : le troc repart en validation.' : 'Prix de reprise modifié : le troc peut être encaissé.');
     }
 
     public function discount(Request $request, Sale $sale, ChangeDiscount $action): RedirectResponse
@@ -54,7 +68,7 @@ class SaleWorkflowController extends Controller
 
         $sale = $this->run(fn () => $action->handle($request->user(), $sale, $request->validated()['payments'] ?? []));
 
-        return $this->done($sale, 'Vente encaissée.');
+        return $this->done($sale, $sale->isTradeIn() ? "Troc encaissé : l'ancien téléphone est entré en stock « à réparer »." : 'Vente encaissée.');
     }
 
     public function abandon(Request $request, Sale $sale, AbandonSale $action): RedirectResponse
@@ -81,7 +95,7 @@ class SaleWorkflowController extends Controller
 
         $sale = $this->run(fn () => $action->handle($request->user(), $sale, (string) ($data['reason'] ?? ''), $place));
 
-        return $this->done($sale, 'Vente annulée : les articles sont de retour en stock.');
+        return $this->done($sale, $sale->isTradeIn() ? 'Troc annulé : rendez au client son ancien téléphone et son complément.' : 'Vente annulée : les articles sont de retour en stock.');
     }
 
     private function run(callable $fn): Sale

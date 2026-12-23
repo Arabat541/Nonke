@@ -5,7 +5,7 @@
     @if ($shop->phone_1 || $shop->phone_2)<div>{{ collect([$shop->phone_1, $shop->phone_2])->filter()->map(fn ($p) => \App\Support\Phone::format($p))->implode(' / ') }}</div>@endif
 </div>
 
-<div class="center title">Reçu {{ $sale->number }}</div>
+<div class="center title">Reçu {{ $sale->number }}@if ($sale->tradeIn) · Troc @endif</div>
 @if ($sale->status === \App\Enums\SaleStatus::Annulee)
     <div class="center cancelled">ANNULÉE</div>
     @if ($sale->cancellation_reason)<div class="center">Motif : {{ $sale->cancellation_reason }}</div>@endif
@@ -29,11 +29,23 @@
     @endforeach
 </table>
 
+@if ($trade = $sale->tradeIn)
+<table class="lines">
+    <tr><td colspan="2">Ancien téléphone repris : {{ $trade->label }}</td></tr>
+</table>
+
+<table class="totals">
+    <tr><td>Prix du téléphone</td><td class="right">{{ fcfa($sale->total) }}</td></tr>
+    <tr><td>Prix de reprise</td><td class="right">− {{ fcfa($trade->final_price) }}</td></tr>
+    <tr class="total"><td>Complément payé</td><td class="right">{{ fcfa($sale->amountDue()) }}</td></tr>
+</table>
+@else
 <table class="totals">
     <tr><td>Sous-total</td><td class="right">{{ fcfa($sale->subtotal) }}</td></tr>
     @if ($sale->discount > 0)<tr><td>Remise</td><td class="right">− {{ fcfa($sale->discount) }}</td></tr>@endif
     <tr class="total"><td>Total</td><td class="right">{{ fcfa($sale->total) }}</td></tr>
 </table>
+@endif
 
 <table class="totals">
     @foreach ($payments as $payment)
@@ -51,4 +63,7 @@
         Sans garantie
     @endif
 </div>
+@if ($trade)
+    <div class="center">Le client déclare que l'ancien téléphone est à lui, qu'il n'est pas volé et qu'il n'est pas à crédit chez un tiers.</div>
+@endif
 <div class="center">Merci de votre confiance.</div>

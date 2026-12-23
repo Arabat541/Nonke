@@ -46,7 +46,7 @@ class AfterSaleController extends Controller
 
         return view('after-sales.index', [
             'afterSales' => AfterSale::query()
-                ->with(['sale.customer', 'device.phoneModel', 'shop'])
+                ->with(['sale.customer', 'sale.tradeIn', 'device.phoneModel', 'shop'])
                 ->when($status, fn ($q) => $q->where('status', $status))
                 ->latest('id')->paginate(25)->withQueryString(),
             'status' => $status,
@@ -116,6 +116,8 @@ class AfterSaleController extends Controller
             'afterSale' => $afterSale,
             'showCosts' => $user->can('marges.voir'),
             'visibleDevices' => Device::whereIn('id', $deviceIds)->pluck('id')->all(),
+            // Troc : l'ancien téléphone, s'il peut encore être rendu avec le complément.
+            'returnable' => $afterSale->sale->tradeIn?->returnableDevice(),
             'can' => [
                 'repair' => StartRepair::allowed($user, $afterSale),
                 'finish' => FinishRepair::allowed($user, $afterSale),
@@ -202,7 +204,9 @@ class AfterSaleController extends Controller
 
         return $this->decide($afterSale, fn () => $action->handle(
             $user, $afterSale, $place, CashBucket::from($data['bucket']), $data['reference'] ?? null,
-        ), 'Client remboursé : l\'appareil revient en stock « à réparer ».');
+        ), $afterSale->sale->isTradeIn()
+            ? "Rendez au client son ancien téléphone et l'argent : l'appareil échangé revient en stock « à réparer »."
+            : 'Client remboursé : l\'appareil revient en stock « à réparer ».');
     }
 
     public function refuse(Request $request, AfterSale $afterSale, RefuseAfterSale $action): RedirectResponse
@@ -231,7 +235,7 @@ class AfterSaleController extends Controller
     private function receiptData(AfterSale $afterSale): array
     {
         abort_unless($afterSale->hasReceipt(), 404);
-        $afterSale->load(['shop', 'sale.customer', 'device.phoneModel', 'replacement.phoneModel', 'closer', 'payments']);
+        $afterSale->load(['shop', 'sale.customer', 'device.phoneModel', 'replacement.phoneModel', 'closer', 'payments', 'sale.tradeIn']);
 
         return [
             'afterSale' => $afterSale,

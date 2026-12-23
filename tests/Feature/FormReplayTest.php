@@ -10,16 +10,16 @@ use App\Support\ShopContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Tests\Feature\Concerns\BuildsCash;
+use Tests\Feature\Concerns\BuildsTradeIns;
 use Tests\TestCase;
 
 /**
- * Caisse, vente, transfert et SAV renvoyés avec un jeton déjà utilisé (bouton Retour, double appui) : rien n'est écrit et
+ * Caisse, vente, troc, réparation, transfert et SAV renvoyés avec un jeton déjà utilisé (bouton Retour, double appui) : rien n'est écrit et
  * l'écran dit ce qui avait été enregistré, jamais une réussite. Même règle que SupplierReplayTest.
  */
 class FormReplayTest extends TestCase
 {
-    use BuildsCash, RefreshDatabase;
+    use BuildsTradeIns, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -52,7 +52,7 @@ class FormReplayTest extends TestCase
     private function written(): array
     {
         $tables = ['sales', 'sale_items', 'payments', 'cash_movements', 'cash_collections', 'stock_movements', 'devices', 'products',
-            'stock_transfers', 'stock_transfer_items', 'after_sales', 'activity_log'];
+            'stock_transfers', 'stock_transfer_items', 'after_sales', 'trade_ins', 'trade_in_checks', 'device_repairs', 'activity_log'];
 
         return array_map(fn (string $table) => DB::table($table)->orderBy('id')->get()->toArray(), array_combine($tables, $tables));
     }
@@ -150,6 +150,31 @@ class FormReplayTest extends TestCase
             ->assertSessionHas('replayed', "Ce formulaire avait déjà servi : vente en attente n° {$sale->id} envoyée pour validation à 10:02. Rien de nouveau n'a été enregistré.");
     }
 
+    public function test_troc(): void
+    {
+        [$one, $two] = [$this->deviceIn($this->a, ['sale_price' => 150000]), $this->deviceIn($this->a, ['sale_price' => 150000])];
+        $this->actAs($this->vendeurA);
+        $form = $this->tradeData($one);
+
+        $this->assertReplayed(route('trocs.store'), $form, ['imei' => $two->imei] + $form,
+            "Troc enregistré : l'ancien téléphone est entré en stock « à réparer ».", 'troc ABG-V00001 enregistré');
+
+        // Le brouillon gardé dans le navigateur est vidé au rejeu aussi.
+        $this->followingRedirects()->post(route('trocs.store'), $form)->assertOk()->assertSee("removeItem('nonke.troc.", false);
+    }
+
+    public function test_reparation(): void
+    {
+        $this->gerantA->givePermissionTo('reparations.saisir_cout');
+        $device = $this->deviceIn($this->a, ['status' => 'a_reparer']);
+        $this->actAs($this->gerantA);
+        $form = ['cost' => 7000, 'place' => 'tiroir', 'bucket' => 'especes', 'idempotency_key' => (string) Str::uuid()];
+
+        $this->assertReplayed(route('appareils.reparation', $device), $form, ['cost' => 9000] + $form,
+            "Réparation terminée : l'appareil est prêt à vendre.", "réparation de l'IMEI {$device->imei} terminée, ".fcfa(7000).',');
+        $this->assertSame(93000, $this->drawer($this->a)['especes']);
+    }
+
     public function test_transfert(): void
     {
         [$one, $two] = [$this->deviceIn($this->a), $this->deviceIn($this->a)];
@@ -179,6 +204,8 @@ class FormReplayTest extends TestCase
     {
         [$sold, $sent] = [$this->deviceIn($this->a), $this->deviceIn($this->a)];
         [$inB, $soldInB] = [$this->deviceIn($this->b), $this->deviceIn($this->b)];
+        [$broken, $brokenB] = [$this->deviceIn($this->a, ['status' => 'a_reparer']), $this->deviceIn($this->b, ['status' => 'a_reparer'])];
+        $trade = $this->tradeData($this->deviceIn($this->a, ['sale_price' => 150000]));
         $this->sell(['warranty_days' => 30, 'imeis' => [$soldInB->imei], 'payments' => [['method' => 'especes', 'amount' => 250000]]], $this->vendeurB);
         $expense = $this->money(3000);
         $move = $this->money(20000);
@@ -186,12 +213,16 @@ class FormReplayTest extends TestCase
         $transfer = ['to_shop_id' => $this->b->id, 'imeis' => [$sent->imei], 'idempotency_key' => (string) Str::uuid()];
         $afterSale = ['imei' => $sold->imei, 'reason' => 'Ne charge plus', 'idempotency_key' => (string) Str::uuid()];
 
+        $repair = ['cost' => 7000, 'place' => 'tiroir', 'bucket' => 'especes', 'idempotency_key' => (string) Str::uuid()];
+
         $this->actAs($this->gerantA);
-        $this->gerantA->givePermissionTo('ventes.vendre');
-        $this->gerantB->givePermissionTo('ventes.vendre');
-        foreach ([['caisse.expense.store', $expense], ['caisse.safe-move.store', $move], ['ventes.store', $sale], ['transferts.store', $transfer], ['sav.store', $afterSale]] as [$route, $form]) {
+        foreach ([$this->gerantA, $this->gerantB] as $gerant) {
+            $gerant->givePermissionTo('ventes.vendre', 'reparations.saisir_cout');
+        }
+        foreach ([['caisse.expense.store', $expense], ['caisse.safe-move.store', $move], ['ventes.store', $sale], ['transferts.store', $transfer], ['sav.store', $afterSale], ['trocs.store', $trade]] as [$route, $form]) {
             $this->post(route($route), $form)->assertSessionHasNoErrors()->assertRedirect();
         }
+        $this->post(route('appareils.reparation', $broken), $repair)->assertSessionHasNoErrors()->assertRedirect();
         $before = $this->written();
         $this->flushSession();
 
@@ -203,8 +234,10 @@ class FormReplayTest extends TestCase
             // La boutique B reçoit ce transfert : elle peut le voir, pas rejouer le formulaire de A.
             ['transferts.store', ['to_shop_id' => $this->a->id, 'imeis' => [$inB->imei]] + $transfer],
             ['sav.store', ['imei' => $soldInB->imei] + $afterSale],
+            ['trocs.store', ['imei' => $inB->imei] + $trade],
+            [['appareils.reparation', $brokenB], $repair],
         ] as [$route, $form]) {
-            $this->post(route($route), $form)->assertForbidden()->assertDontSee('ABG-')
+            $this->post(is_array($route) ? route(...$route) : route($route), $form)->assertForbidden()->assertDontSee('ABG-')
                 ->assertSessionMissing('status')->assertSessionMissing('replayed');
         }
         $this->assertEquals($before, $this->written());

@@ -3,6 +3,7 @@
 namespace App\Actions\Sales;
 
 use App\Actions\Sales\Concerns\WritesSaleStock;
+use App\Actions\TradeIns\Concerns\MovesTradedDevice;
 use App\Enums\DeviceStatus;
 use App\Enums\PaymentKind;
 use App\Enums\SaleStatus;
@@ -13,10 +14,10 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
-/** Encaisse une vente validée : paiements, numéro, appareils réservés -> vendus. Le stock est déjà sorti. */
+/** Encaisse une vente validée : paiements, numéro, appareils réservés -> vendus. Le stock est déjà sorti ; l'ancien téléphone d'un troc entre ici. */
 class CollectSale
 {
-    use WritesSaleStock;
+    use MovesTradedDevice, WritesSaleStock;
 
     public static function allowed(User $actor, Sale $sale): bool
     {
@@ -47,7 +48,7 @@ class CollectSale
                 throw new StockRuleViolation(['sale' => "Cette vente n'est pas prête à être encaissée."]);
             }
 
-            $parts = $this->checkPayments($sale->total, $payments);
+            $parts = $this->checkPayments($sale->amountDue(), $payments);
 
             foreach ($sale->items()->get() as $item) {
                 if ($item->isDevice()) {
@@ -58,6 +59,10 @@ class CollectSale
                     $device->status = DeviceStatus::Vendu;
                     $device->save();
                 }
+            }
+
+            if ($sale->isTradeIn()) {
+                $this->enterTraded($actor, $sale, 'sale');
             }
 
             $sale->status = SaleStatus::Payee;

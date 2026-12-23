@@ -11,7 +11,7 @@
     @if ($shop->phone_1 || $shop->phone_2)<div>{{ collect([$shop->phone_1, $shop->phone_2])->filter()->map(fn ($p) => \App\Support\Phone::format($p))->implode(' / ') }}</div>@endif
 </div>
 
-<div class="center title">SAV {{ $afterSale->number }} · {{ $exchange ? 'Échange' : 'Remboursement' }}</div>
+<div class="center title">SAV {{ $afterSale->number }} · {{ $exchange ? 'Échange' : $afterSale->decisionLabel() }}</div>
 
 <div class="meta">
     <div>{{ $afterSale->closed_at?->format('d/m/Y H:i') }}</div>
@@ -26,6 +26,8 @@
     @if ($exchange && $afterSale->replacement)
         <tr><td colspan="2">Appareil remis : {{ $label($afterSale->replacement) }}</td></tr>
         <tr><td colspan="2">IMEI {{ $afterSale->replacement->imei }}</td></tr>
+    @elseif (! $exchange && $sale->tradeIn)
+        <tr><td colspan="2">Ancien téléphone remis au client : {{ $sale->tradeIn->label }}</td></tr>
     @endif
 </table>
 

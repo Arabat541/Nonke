@@ -23,17 +23,17 @@ class CorrectDevice
 {
     use LocksShop, WritesSupplierCorrection;
 
-    public const FIELDS = ['phone_model_id', 'imei', 'condition', 'acquisition_cost', 'storage', 'color'];
+    public const FIELDS = ['phone_model_id', 'imei', 'condition', 'acquisition_cost', 'repair_cost', 'storage', 'color'];
 
     public static function allowed(User $actor, Device $device): bool
     {
         return $actor->isPatron() && ! in_array($device->status, [
-            DeviceStatus::Vendu, DeviceStatus::EnTransit, DeviceStatus::Reserve, DeviceStatus::RetourFournisseur, DeviceStatus::Rendu,
+            DeviceStatus::Vendu, DeviceStatus::EnTransit, DeviceStatus::Reserve, DeviceStatus::RetourFournisseur, DeviceStatus::Rendu, DeviceStatus::RenduClient,
         ], true);
     }
 
     /**
-     * @param  array{phone_model_id: int, imei: string, condition: string, acquisition_cost: int, storage?: ?string, color?: ?string}  $data
+     * @param  array{phone_model_id: int, imei: string, condition: string, acquisition_cost: int, repair_cost?: int, storage?: ?string, color?: ?string}  $data
      */
     public function handle(User $actor, Device $device, array $data): void
     {

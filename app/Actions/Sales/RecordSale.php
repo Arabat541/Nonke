@@ -2,13 +2,12 @@
 
 namespace App\Actions\Sales;
 
+use App\Actions\Sales\Concerns\ChecksSaleInput;
 use App\Actions\Sales\Concerns\WritesSaleStock;
 use App\Enums\DeviceStatus;
 use App\Enums\PaymentKind;
 use App\Enums\SaleStatus;
 use App\Exceptions\StockRuleViolation;
-use App\Models\Customer;
-use App\Models\Device;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
@@ -25,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  */
 class RecordSale
 {
-    use WritesSaleStock;
+    use ChecksSaleInput, WritesSaleStock;
 
     public static function allowed(User $actor, int $shopId): bool
     {
@@ -73,19 +72,6 @@ class RecordSale
         }
     }
 
-    /** Entier ≥ 0 exigé par l'action elle-même : les chaînes non entières, décimales et négatifs sont refusés. */
-    private function wholeNumber(mixed $value, string $field, string $message): int
-    {
-        if ($value === null || $value === '') {
-            return 0;
-        }
-        if (is_string($value) ? ! preg_match('/^\d+$/', trim($value)) : ! is_int($value) || $value < 0) {
-            throw new StockRuleViolation([$field => $message]);
-        }
-
-        return (int) $value;
-    }
-
     protected function record(User $actor, array $data, int $shopId, array $imeis, array $accessories, int $discount, int $warranty): Sale
     {
         $shop = $this->lockShop($shopId);
@@ -98,7 +84,7 @@ class RecordSale
         // Verrou des lignes avant toute écriture : un IMEI ne se vend qu'une fois.
         $lines = [];
         foreach ($imeis as $index => $imei) {
-            $lines[] = $this->deviceLine($shopId, $index, $imei);
+            $lines[] = $this->deviceLine($shopId, $imei, "imeis.$index");
         }
         foreach ($accessories as $index => $line) {
             $lines[] = $this->productLine($shopId, $index, $line);
@@ -172,22 +158,6 @@ class RecordSale
         return $sale;
     }
 
-    /** Un jeton d'une autre boutique est refusé : il ne donne jamais sa vente. */
-    private function replayed(User $actor, string $key): ?Sale
-    {
-        $sale = $this->existing($key);
-        if ($sale && ! self::allowed($actor, $sale->shop_id)) {
-            throw new AuthorizationException;
-        }
-
-        return $sale;
-    }
-
-    protected function existing(string $key): ?Sale
-    {
-        return Sale::withoutGlobalScopes()->where('idempotency_key', $key)->first();
-    }
-
     /** @return list<string> */
     private function checkImeis(array $imeis): array
     {
@@ -226,53 +196,6 @@ class RecordSale
         }
 
         return $clean;
-    }
-
-    private function checkCustomer(mixed $customerId, bool $hasDevice): ?int
-    {
-        if ($customerId === null || $customerId === '') {
-            if ($hasDevice) {
-                throw new StockRuleViolation(['customer_id' => 'Choisissez le client : il est obligatoire pour la vente d\'un appareil.']);
-            }
-
-            return null;
-        }
-
-        $customer = Customer::find((int) $customerId);
-        if (! $customer || $customer->isArchived()) {
-            throw new StockRuleViolation(['customer_id' => 'Ce client est introuvable ou archivé.']);
-        }
-
-        return $customer->id;
-    }
-
-    private function deviceLine(int $shopId, int $index, string $imei): array
-    {
-        $device = Device::withoutGlobalScope('shop')
-            ->where('shop_id', $shopId)->where('imei', $imei)->lockForUpdate()->first();
-
-        if (! $device) {
-            throw new StockRuleViolation(["imeis.$index" => 'IMEI introuvable dans le stock de cette boutique.']);
-        }
-        if (! in_array($device->status, DeviceStatus::sellable(), true)) {
-            throw new StockRuleViolation(["imeis.$index" => 'Cet appareil est « '.$device->status->label().' » : il ne peut pas être vendu.']);
-        }
-        if ($device->sale_price === null) {
-            throw new StockRuleViolation(["imeis.$index" => $device->isNew()
-                ? 'Prix à enregistrer par le patron avant la vente.'
-                : 'Prix de vente à enregistrer avant la vente.']);
-        }
-
-        $device->loadMissing('phoneModel');
-
-        return [
-            'model' => $device,
-            'quantity' => 1,
-            'unit_price' => $device->sale_price,
-            'unit_cost' => $device->costPrice(),
-            'previous_status' => $device->status,
-            'label' => trim($device->phoneModel->label().' '.$device->storage).' · IMEI '.$device->imei,
-        ];
     }
 
     private function productLine(int $shopId, int $index, array $line): array

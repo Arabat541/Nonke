@@ -30,7 +30,7 @@ class ReceiptController extends Controller
     {
         abort_if($sale->number === null || ! in_array($sale->status, [SaleStatus::Payee, SaleStatus::Annulee], true), 404);
 
-        $sale->load(['shop', 'customer', 'seller', 'items', 'payments']);
+        $sale->load(['shop', 'customer', 'seller', 'items', 'payments', 'tradeIn']);
 
         return [
             'sale' => $sale,

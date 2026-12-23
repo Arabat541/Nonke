@@ -9,6 +9,7 @@ use App\Models\CashCollection;
 use App\Models\CashMovement;
 use App\Models\Customer;
 use App\Models\Device;
+use App\Models\DeviceRepair;
 use App\Models\Inventory;
 use App\Models\Payment;
 use App\Models\Product;
@@ -20,6 +21,7 @@ use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
 use App\Models\SupplierPayment;
 use App\Models\SupplierReturn;
+use App\Models\TradeIn;
 use App\Models\User;
 use App\Support\ShopContext;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -64,6 +66,8 @@ class AppServiceProvider extends ServiceProvider
             'supplier_payment' => SupplierPayment::class,
             'supplier_ledger_entry' => SupplierLedgerEntry::class,
             'supplier_return' => SupplierReturn::class,
+            'trade_in' => TradeIn::class,
+            'device_repair' => DeviceRepair::class,
         ]);
 
         // Le patron a tous les droits, quelles que soient ses cases.

@@ -50,7 +50,7 @@ class ActivityPresenter
         'transfert_alerte_heures' => 'Alerte des transferts (heures)', 'retour_fournisseur_alerte_jours' => 'Alerte des retours fournisseur (jours)',
         'sale_price' => 'Prix de vente', 'alert_threshold' => "Seuil d'alerte", 'imei' => 'IMEI',
         'phone_model_id' => 'Modèle', 'condition' => 'État', 'storage' => 'Capacité', 'color' => 'Couleur',
-        'acquisition_cost' => "Prix d'achat", 'status' => 'Statut', 'archived_at' => 'Archivé le',
+        'acquisition_cost' => "Prix d'achat", 'repair_cost' => 'Coût de réparation', 'status' => 'Statut', 'archived_at' => 'Archivé le',
         'contact_name' => 'Personne à contacter', 'phone2' => 'Second téléphone', 'note' => 'Note',
         'payment_terms_days' => 'Délai de paiement (jours)', 'warranty_days' => 'Garantie (jours)',
     ];
@@ -62,7 +62,7 @@ class ActivityPresenter
         'sorti' => ['sorti sans effet', 'sortis sans effet'], 'non_verifie' => ['non vérifié', 'non vérifiés'],
     ];
 
-    private const MONEY = ['sale_price', 'acquisition_cost', 'average_cost'];
+    private const MONEY = ['sale_price', 'acquisition_cost', 'average_cost', 'repair_cost'];
 
     private const EVENTS = ['created' => 'Création', 'updated' => 'Modification', 'deleted' => 'Suppression'];
 
@@ -131,7 +131,7 @@ class ActivityPresenter
         $rows = [];
         foreach ($new as $key => $value) {
             $rows[] = [
-                'label' => self::FIELDS[$key] ?? $key,
+                'label' => self::FIELDS[$key] ?? TradeInForm::ruleLabel($key) ?? $key,
                 'old' => isset($old[$key]) && $old[$key] !== '' ? self::value($key, $old[$key]) : '',
                 'new' => self::value($key, $value),
             ];
@@ -188,6 +188,11 @@ class ActivityPresenter
         } elseif (isset($properties['amount'])) {
             $add('Remise', fcfa((int) $properties['amount']).(isset($properties['percentage']) ? ' ('.$properties['percentage'].' %)' : ''));
         }
+        if (isset($properties['trade_in_price'])) {
+            $add('Prix de reprise', fcfa((int) $properties['trade_in_price']), isset($properties['trade_in_before']) ? fcfa((int) $properties['trade_in_before']) : '');
+            $add('Prix suggéré', isset($properties['suggested_price']) ? fcfa((int) $properties['suggested_price']) : null);
+        }
+        $add('Ancien téléphone rendu', isset($properties['traded_imei']) ? 'IMEI '.$properties['traded_imei'] : null);
         $add('Motif', $properties['reason'] ?? null);
         $add('Note', $properties['note'] ?? null);
         $add('Remboursé', isset($properties['refunded']) ? fcfa((int) $properties['refunded']) : null);
@@ -279,6 +284,7 @@ class ActivityPresenter
             $add("État de l'appareil rendu", self::value('condition', $returned['condition_after'] ?? null), self::value('condition', $returned['condition_before'] ?? null));
             $add("Prix de l'appareil rendu", self::value('sale_price', $returned['sale_price_after'] ?? null), self::value('sale_price', $returned['sale_price_before'] ?? null));
         }
+        $add('Ancien téléphone rendu', isset($properties['traded_imei']) ? 'IMEI '.$properties['traded_imei'] : null);
         if ($replacement = $properties['replacement'] ?? null) {
             $add('Remplaçant', 'IMEI '.$replacement['imei'].' · '.fcfa((int) $replacement['price']));
             if (auth()->user()?->can('marges.voir')) {
@@ -350,7 +356,7 @@ class ActivityPresenter
             $value === null || $value === '' => '—',
             is_bool($value) => $value ? 'Oui' : 'Non',
             $key === 'shop_id' => Shop::find($value)?->displayName() ?? "#$value",
-            in_array($key, self::MONEY, true) => fcfa((int) $value),
+            in_array($key, self::MONEY, true) || TradeInForm::ruleLabel($key) !== null => fcfa((int) $value),
             $key === 'phone_model_id' => PhoneModel::find($value)?->label() ?? "#$value",
             $key === 'condition' => DeviceCondition::tryFrom((string) $value)?->label() ?? (string) $value,
             $key === 'status' => DeviceStatus::tryFrom((string) $value)?->label() ?? (string) $value,

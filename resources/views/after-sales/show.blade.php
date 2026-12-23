@@ -1,6 +1,7 @@
 @php
     $deviceLabel = fn ($device) => trim($device->phoneModel->label().' '.$device->storage);
     $warrantyEnd = $afterSale->warrantyEndsAt();
+    $isTrade = $afterSale->sale->isTradeIn();
     $paymentErrors = collect($errors->getBag('default')->toArray())->filter(fn ($v, $k) => str_starts_with($k, 'payments'))->all();
 @endphp
 <x-layouts.app :title="'SAV '.$afterSale->number">
@@ -24,7 +25,7 @@
         <div class="col-span-2 sm:col-span-3"><dt class="text-slate-500">Motif du retour</dt><dd class="text-slate-900">{{ $afterSale->reason }}</dd></div>
         <div><dt class="text-slate-500">Ouvert par</dt><dd class="font-medium text-slate-900">{{ $afterSale->opener?->name }} <span class="font-normal text-slate-500 tabular">· {{ $afterSale->opened_at->format('d/m/Y H:i') }}</span></dd></div>
         @if ($afterSale->decision)
-            <div><dt class="text-slate-500">Décision</dt><dd class="font-medium text-slate-900">{{ $afterSale->decision->label() }} <span class="font-normal text-slate-500">· {{ $afterSale->decider?->name }}, {{ $afterSale->decided_at?->format('d/m/Y H:i') }}</span></dd></div>
+            <div><dt class="text-slate-500">Décision</dt><dd class="font-medium text-slate-900">{{ $afterSale->decisionLabel() }} <span class="font-normal text-slate-500">· {{ $afterSale->decider?->name }}, {{ $afterSale->decided_at?->format('d/m/Y H:i') }}</span></dd></div>
         @endif
         @if ($afterSale->decision_note)
             <div class="col-span-2 sm:col-span-3"><dt class="text-slate-500">Note</dt><dd class="text-slate-900">{{ $afterSale->decision_note }}</dd></div>
@@ -116,7 +117,11 @@
         @if ($can['exchange'])
             <section class="rounded-field border border-slate-200 bg-white p-4">
                 <h2 class="mb-1 text-base font-semibold text-slate-900">Échanger</h2>
-                <p class="mb-3 text-sm text-slate-600">Le remplaçant doit coûter au moins {{ fcfa($afterSale->exchangeFloor()) }} ; le client paie la différence. Sinon, remboursez-le.</p>
+                @if ($isTrade)
+                    <p class="mb-3 text-sm text-slate-600">Le même téléphone (modèle, capacité, état) : rien à payer. Un autre : au moins {{ fcfa($afterSale->exchangeFloor()) }}, le client paie la différence.</p>
+                @else
+                    <p class="mb-3 text-sm text-slate-600">Le remplaçant doit coûter au moins {{ fcfa($afterSale->exchangeFloor()) }} ; le client paie la différence. Sinon, remboursez-le.</p>
+                @endif
                 <form method="GET" action="{{ route('sav.show', $afterSale) }}" class="flex flex-col gap-3 sm:flex-row sm:items-end">
                     <div class="flex-1">
                         <label for="f-remplacant" class="field-label">IMEI du remplaçant</label>
@@ -133,7 +138,7 @@
                         <p class="font-medium text-slate-900">{{ $deviceLabel($replacement) }} <span class="tabular font-normal text-slate-600">· IMEI {{ $replacement->imei }}</span></p>
                         <p class="mt-0.5 tabular text-slate-700">Prix {{ fcfa($replacement->sale_price) }} · Complément {{ fcfa($complement) }}</p>
                     </div>
-                    <script type="application/json" id="exchange-config">{!! json_encode(['total' => $complement, 'errors' => (object) $paymentErrors], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
+                    <script type="application/json" id="exchange-config">{!! json_encode(['total' => $complement, 'errors' => (object) $paymentErrors, 'payments' => array_values((array) old('payments', []))], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
                     <form method="POST" action="{{ route('sav.exchange', $afterSale) }}" class="mt-4" novalidate
                           x-data="collectForm(JSON.parse(document.getElementById('exchange-config').textContent))" @submit="sending = true">
                         @csrf
@@ -149,13 +154,19 @@
             </section>
         @endif
 
-        @if ($can['refund'])
+        @if ($can['refund'] && $isTrade && ! $returnable)
+            <p class="rounded-field border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">L'ancien téléphone du client n'est plus en boutique : aucun argent n'est rendu. Réparez son téléphone ou donnez-lui-en un autre.</p>
+        @elseif ($can['refund'])
             @php $refundable = $afterSale->refundableAmount(); @endphp
             <section class="rounded-field border border-slate-200 bg-white p-4">
-                <h2 class="mb-1 text-base font-semibold text-slate-900">Rembourser {{ fcfa($refundable) }}</h2>
-                <p class="mb-3 text-sm text-slate-600">Ce que le client a payé pour cet appareil. L'appareil revient en stock « à réparer ».</p>
+                <h2 class="mb-1 text-base font-semibold text-slate-900">{{ $isTrade ? 'Rendre l\'ancien téléphone et '.fcfa($refundable) : 'Rembourser '.fcfa($refundable) }}</h2>
+                @if ($isTrade)
+                    <p class="mb-3 text-sm text-slate-600">Si le client le souhaite : il reprend son ancien téléphone (IMEI {{ $returnable->imei }}) avec le complément payé. L'appareil du SAV revient en stock « à réparer ».</p>
+                @else
+                    <p class="mb-3 text-sm text-slate-600">Ce que le client a payé pour cet appareil. L'appareil revient en stock « à réparer ».</p>
+                @endif
                 <form method="POST" action="{{ route('sav.refund', $afterSale) }}" class="space-y-4" x-data="{ sending: false }"
-                      @submit="if (! confirm('Rembourser {{ fcfa($refundable) }} au client ?')) { $event.preventDefault(); return; } sending = true">
+                      @submit="if (! confirm('{{ $isTrade ? 'Rendre au client son ancien téléphone et '.fcfa($refundable) : 'Rembourser '.fcfa($refundable).' au client' }} ?')) { $event.preventDefault(); return; } sending = true">
                     @csrf
                     @if ($refundable > 0)
                         <div>
@@ -171,7 +182,7 @@
                         <input type="hidden" name="place" value="tiroir">
                         <input type="hidden" name="bucket" value="especes">
                     @endif
-                    <button type="submit" class="btn-primary w-full sm:w-auto" :disabled="sending">Rembourser</button>
+                    <button type="submit" class="btn-primary w-full sm:w-auto" :disabled="sending">{{ $isTrade ? 'Rendre l\'ancien téléphone' : 'Rembourser' }}</button>
                 </form>
             </section>
         @endif
