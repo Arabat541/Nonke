@@ -14,6 +14,64 @@
         </div>
     @endif
 
+    @if ($showMoney)
+        <section class="mb-6" aria-labelledby="compte">
+            <h2 id="compte" class="mb-3 text-base font-semibold text-slate-900">Compte</h2>
+            @forelse ($accounts as $account)
+                <div class="mb-3 rounded-field border border-slate-200 bg-white p-4">
+                    @if ($showShop)<p class="mb-2 text-sm font-semibold text-slate-900">{{ $account->shop->displayName() }}</p>@endif
+                    <dl class="space-y-1 text-sm">
+                        <div class="flex justify-between gap-3"><dt class="text-slate-500">Reste dû</dt><dd class="font-semibold text-slate-900 tabular">{{ fcfa((int) $account->due) }}</dd></div>
+                        @if ($account->late > 0)
+                            <div class="flex justify-between gap-3 text-red-700"><dt>dont en retard</dt><dd class="font-medium tabular">{{ fcfa((int) $account->late) }}</dd></div>
+                        @endif
+                        @if ($account->credit > 0)
+                            <div class="flex justify-between gap-3"><dt class="text-slate-500">Avoir disponible</dt><dd class="font-semibold text-green-800 tabular">{{ fcfa((int) $account->credit) }}</dd></div>
+                        @endif
+                    </dl>
+                    @if ($canPay && $account->due > 0)
+                        <a href="{{ route('fournisseurs.paiements.create', [$supplier, ...($showShop ? ['boutique' => $account->shop_id] : [])]) }}" class="btn-primary mt-3 w-full sm:w-auto">Payer</a>
+                    @endif
+                    @if ($canPay && $account->credit > 0)
+                        <a href="{{ route('fournisseurs.avoir.create', [$supplier, ...($showShop ? ['boutique' => $account->shop_id] : [])]) }}" class="btn-secondary mt-3 w-full sm:w-auto">Avoir remboursé en argent</a>
+                    @endif
+                </div>
+            @empty
+                <p class="rounded-field border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">Rien à payer, aucun avoir.</p>
+            @endforelse
+        </section>
+    @endif
+
+    @if ($purchases->isNotEmpty())
+        <section class="mb-6" aria-labelledby="factures">
+            <h2 id="factures" class="mb-3 text-base font-semibold text-slate-900">Factures <span class="font-normal text-slate-500">({{ $purchases->total() }})</span></h2>
+            @include('purchases._list', ['withSupplier' => false])
+            <div class="mt-4">{{ $purchases->links() }}</div>
+        </section>
+    @endif
+
+    @if ($payments?->isNotEmpty())
+        <section class="mb-6" aria-labelledby="paiements">
+            <h2 id="paiements" class="mb-3 text-base font-semibold text-slate-900">Paiements</h2>
+            <ul class="divide-y divide-slate-100 rounded-field border border-slate-200 bg-white">
+                @foreach ($payments as $payment)
+                    <li>
+                        <a href="{{ route('paiements-fournisseur.show', $payment) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
+                            <div class="min-w-0 flex-1">
+                                <p class="text-sm font-medium text-slate-900">{{ $payment->kind->label() }}@if ($payment->cancellation) <span class="font-normal text-red-700">· annulé</span>@endif</p>
+                                <p class="mt-0.5 text-xs text-slate-500 tabular">{{ $payment->paid_on->format('d/m/Y') }} · {{ $payment->placeLabel() }}, {{ $payment->bucket->label() }}@if ($payment->user) · {{ $payment->user->name }}@endif @if ($showShop) · {{ $payment->shop->displayName() }}@endif</p>
+                            </div>
+                            <span @class(['shrink-0 text-sm font-medium tabular', 'text-slate-900' => ! $payment->cancellation, 'text-slate-500 line-through' => $payment->cancellation])>{{ fcfa($payment->amount) }}</span>
+                            <x-icon name="chevron-right" class="size-4 text-slate-400" />
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+            <div class="mt-4">{{ $payments->links() }}</div>
+        </section>
+    @endif
+
+    <h2 class="mb-3 text-base font-semibold text-slate-900">Coordonnées</h2>
     <dl class="divide-y divide-slate-100 rounded-field border border-slate-200 bg-white text-sm">
         @foreach ([
             'Personne à contacter' => $supplier->contact_name,

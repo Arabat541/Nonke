@@ -75,12 +75,12 @@ class PurchaseScreenTest extends TestCase
 
     public function test_le_gerant_avec_droit_enregistre_un_arrivage(): void
     {
-        $this->actingAs($this->gerant)->get('/arrivages/nouveau')->assertOk()->assertSee('Nouvel arrivage');
+        $this->actingAs($this->gerant)->get('/arrivages/nouveau')->assertOk()->assertSee('Nouvelle facture');
 
         $response = $this->post('/arrivages', $this->payload(['shop_id' => $this->shopB->id]));
 
         $purchase = Purchase::firstOrFail();
-        $response->assertRedirect(route('arrivages.show', $purchase))->assertSessionHas('status', 'Arrivage enregistré.');
+        $response->assertRedirect(route('arrivages.show', $purchase))->assertSessionHas('status', 'Facture enregistrée.');
         $this->assertSame($this->shopA->id, $purchase->shop_id);
         $device = Device::firstOrFail();
         $this->assertSame('128 Go', $device->storage);

@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\SupplierRequest;
 use App\Models\Supplier;
+use App\Models\SupplierPayment;
 use App\Support\Phone;
+use App\Support\ShopContext;
 use App\Support\SupplierAccess;
 use App\Support\SupplierAccount;
 use Illuminate\Database\QueryException;
@@ -17,7 +19,7 @@ use Illuminate\View\View;
 
 class SupplierController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, ShopContext $context): View
     {
         abort_unless(SupplierAccess::seesSuppliers($request->user()), 403);
 
@@ -25,16 +27,24 @@ class SupplierController extends Controller
         $digits = Phone::normalize($q);
         $escaped = addcslashes($q, '%_\\');
 
+        // Sans le droit aux montants, ni soldes, ni tri par solde.
+        $showMoney = SupplierAccess::seesAmounts($request->user());
+        $sort = $showMoney && in_array($request->query('tri'), ['solde', 'retard'], true) ? $request->query('tri') : 'nom';
+
         $suppliers = Supplier::query()
+            ->when($showMoney, fn ($query) => $query->select('suppliers.*', 'account.due', 'account.late', 'account.credit')
+                ->leftJoinSub(SupplierAccount::totalsBy('supplier_id', $context->shopId()), 'account', 'account.supplier_id', '=', 'suppliers.id'))
             ->when($q !== '', fn ($query) => $query->where(function ($w) use ($digits, $escaped) {
                 $w->where('name', 'like', "%{$escaped}%");
                 if ($digits !== '') {
                     $w->orWhere('phone', 'like', "%{$digits}%")->orWhere('phone2', 'like', "%{$digits}%");
                 }
             }))
+            ->when($sort === 'retard', fn ($query) => $query->orderByRaw('COALESCE(account.late, 0) DESC'))
+            ->when($sort !== 'nom', fn ($query) => $query->orderByRaw('COALESCE(account.due, 0) DESC, COALESCE(account.credit, 0)'))
             ->orderBy('name')->paginate(25)->withQueryString();
 
-        return view('suppliers.index', ['suppliers' => $suppliers, 'q' => $q]);
+        return view('suppliers.index', ['suppliers' => $suppliers, 'q' => $q, 'sort' => $sort, 'showMoney' => $showMoney, 'allShops' => $context->isAllShops()]);
     }
 
     public function create(): View
@@ -56,11 +66,29 @@ class SupplierController extends Controller
         return redirect()->route('fournisseurs.show', $supplier)->with('status', "Fournisseur {$supplier->name} créé.");
     }
 
-    public function show(Request $request, Supplier $supplier): View
+    /** Coordonnées et factures ; comptes (un par boutique) et paiements pour qui voit les montants. */
+    public function show(Request $request, Supplier $supplier, ShopContext $context): View
     {
-        abort_unless(SupplierAccess::seesSuppliers($request->user()), 403);
+        $user = $request->user();
+        abort_unless(SupplierAccess::seesSuppliers($user), 403);
+        $showMoney = SupplierAccess::seesAmounts($user);
 
-        return view('suppliers.show', ['supplier' => $supplier]);
+        return view('suppliers.show', [
+            'supplier' => $supplier,
+            'showMoney' => $showMoney,
+            'showShop' => $context->isAllShops(),
+            'canPay' => $user->can('fournisseurs.payer'),
+            'accounts' => $showMoney
+                ? SupplierAccount::totalsBy('shop_id', $context->shopId())->where('e.supplier_id', $supplier->id)->orderBy('e.shop_id')->with('shop')->get()
+                : collect(),
+            'purchases' => $supplier->purchases()->with('shop')
+                ->when($showMoney, fn ($query) => $query->withAccount())
+                ->orderByDesc('purchased_on')->orderByDesc('id')->paginate(25)->withQueryString(),
+            'payments' => $showMoney
+                ? SupplierPayment::where('supplier_id', $supplier->id)->with(['cashMovement', 'cancellation', 'user', 'shop'])
+                    ->latest('id')->paginate(25, pageName: 'paiements')->withQueryString()
+                : null,
+        ]);
     }
 
     public function edit(Supplier $supplier): View

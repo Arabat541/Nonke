@@ -13,9 +13,9 @@ enum PurchaseState: string
     public function label(): string
     {
         return match ($this) {
-            self::Paye => 'Payé',
+            self::Paye => 'Payée',
             self::EnRetard => 'En retard',
-            self::Partiel => 'Payé en partie',
+            self::Partiel => 'Payée en partie',
             self::APayer => 'À payer',
         };
     }

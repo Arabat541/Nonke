@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Actions\Stock\RecordPurchase;
+use App\Actions\Suppliers\CorrectSupplierAccount;
 use App\Actions\Suppliers\RecordSupplierPayment;
 use App\Enums\CashBucket;
 use App\Enums\CashPlace;
+use App\Enums\PurchaseState;
 use App\Enums\SupplierEntryType;
 use App\Enums\SupplierPaymentSource;
 use App\Exceptions\StockRuleViolation;
@@ -17,6 +19,7 @@ use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\Shop;
 use App\Models\Supplier;
+use App\Models\SupplierPayment;
 use App\Models\User;
 use App\Support\ShopContext;
 use App\Support\SupplierAccess;
@@ -30,12 +33,41 @@ use Illuminate\View\View;
 
 class PurchaseController extends Controller
 {
+    /** Onglet « Factures fournisseurs » de la boutique consultée. Montants, état et filtre par état : SupplierAccess::seesAmounts. */
+    public function index(Request $request, ShopContext $context): View
+    {
+        $user = $request->user();
+        abort_unless(SupplierAccess::seesSuppliers($user), 403);
+
+        $showMoney = SupplierAccess::seesAmounts($user);
+        $q = is_string($request->query('q')) ? trim($request->query('q')) : '';
+        $state = $showMoney && is_string($request->query('etat')) ? PurchaseState::tryFrom($request->query('etat')) : null;
+        $like = '%'.addcslashes($q, '%_\\').'%';
+
+        return view('purchases.index', [
+            'purchases' => Purchase::query()->with('shop')
+                ->when($showMoney, fn ($query) => $query->withAccount())
+                ->when($q !== '', fn ($query) => $query->where(fn ($w) => $w->where('invoice_number', 'like', $like)
+                    ->orWhere('supplier', 'like', $like)
+                    ->orWhereHas('supplierRecord', fn ($s) => $s->where('name', 'like', $like))))
+                ->when($state, fn ($query) => $query->inState($state))
+                ->orderByDesc('purchased_on')->orderByDesc('id')->paginate(25)->withQueryString(),
+            'q' => $q,
+            'state' => $state,
+            'showMoney' => $showMoney,
+            'showShop' => $context->isAllShops(),
+            'counts' => StockController::counts(),
+        ]);
+    }
+
     public function create(Request $request, ShopContext $context): View
     {
         $user = $request->user();
+        $payFrom = RecordSupplierPayment::places($user);
 
         return view('purchases.create', [
             'config' => [
+                'payFrom' => array_keys($payFrom),
                 'userId' => $user->id,
                 'canPriceNew' => $user->isPatron(),
                 'canPriceUsed' => $user->can('prix.fixer_occasion'),
@@ -63,11 +95,7 @@ class PurchaseController extends Controller
             ],
             'shops' => $context->isAllShops() ? Shop::active()->orderBy('city')->get() : collect(),
             'canSettle' => $user->can('fournisseurs.payer'),
-            'payFrom' => [
-                ...collect(CashPlace::cases())->filter(fn (CashPlace $p) => $p !== CashPlace::Coffre || $user->can('caisse.coffre'))
-                    ->mapWithKeys(fn (CashPlace $p) => [$p->value => $p->label()]),
-                ...($user->isPatron() ? [SupplierPaymentSource::HorsCaisse->value => SupplierPaymentSource::HorsCaisse->label()] : []),
-            ],
+            'payFrom' => $payFrom,
             'showCredits' => SupplierAccess::seesAmounts($user),
         ]);
     }
@@ -80,7 +108,7 @@ class PurchaseController extends Controller
             throw ValidationException::withMessages($e->errors);
         }
 
-        $redirect = redirect()->route('arrivages.show', $purchase)->with('status', 'Arrivage enregistré.');
+        $redirect = redirect()->route('arrivages.show', $purchase)->with(['status' => 'Facture enregistrée.', 'purchase_saved' => true]);
 
         if ($warnings = $action->luhnWarnings($purchase)) {
             $redirect->with('warning', 'IMEI à vérifier (clé de contrôle incorrecte) : '.implode(', ', $warnings).'. Corrigez-le sur la fiche appareil si c\'est une erreur de saisie.');
@@ -93,20 +121,29 @@ class PurchaseController extends Controller
     {
         $user = $request->user();
         $movements = $purchase->movements()->with('item')->orderBy('id')->get();
-        $canPay = $this->canPay($user, $purchase);
+        $showMoney = SupplierAccess::seesAmounts($user);
+        $entries = $showMoney
+            ? $purchase->ledgerEntries()->with(['document' => fn ($morph) => $morph->morphWith([SupplierPayment::class => ['cashMovement']]), 'user'])->orderBy('id')->get()
+            : collect();
 
         return view('purchases.show', [
             'purchase' => $purchase->load('user', 'shop'),
             'devices' => $movements->filter(fn ($m) => $m->item instanceof Device),
             'products' => $movements->filter(fn ($m) => $m->item instanceof Product),
             'showCosts' => $user->can('marges.voir'),
-            'showMoney' => SupplierAccess::seesAmounts($user),
-            'total' => $purchase->total,
-            'paid' => $purchase->paid(),
-            'remaining' => $purchase->remaining(),
-            'payments' => $purchase->ledgerEntries()->whereIn('type', [SupplierEntryType::Paiement, SupplierEntryType::Annulation])
-                ->with(['document.cashMovement', 'user'])->orderBy('id')->get(),
-            'canPay' => $canPay,
+            'showSupplier' => SupplierAccess::seesSuppliers($user),
+            'showMoney' => $showMoney,
+            // Sommes des lignes du compte : rien n'est calculé pour qui ne voit pas les montants.
+            'account' => $showMoney ? [
+                'corrections' => $entries->where('type', SupplierEntryType::Correction)->sum('amount'),
+                'paid' => -$entries->whereIn('type', [SupplierEntryType::Paiement, SupplierEntryType::Annulation])->sum('amount'),
+                'credit' => -$entries->where('type', SupplierEntryType::ImputationAvoir)->sum('amount'),
+                'remaining' => $entries->sum('amount'),
+            ] : null,
+            // Tout ce qui a changé la dette depuis la facture elle-même.
+            'entries' => $entries->where('type', '!=', SupplierEntryType::Achat),
+            'canPay' => $showMoney && $this->canPay($user, $purchase),
+            'correction' => CorrectSupplierAccount::allowed($user) ? $this->correctionConfig($purchase) : null,
             'places' => array_values(array_filter(CashPlace::cases(), fn (CashPlace $p) => $this->canPay($user, $purchase, $p))),
             'buckets' => CashBucket::cases(),
             'paymentKey' => (string) (old('idempotency_key') ?: Str::uuid()),
@@ -142,6 +179,44 @@ class PurchaseController extends Controller
         }
 
         return redirect()->route('arrivages.show', $purchase)->with('status', 'Paiement enregistré.');
+    }
+
+    /** Correction de compte. Champs et erreurs sous `correction.*` : la fiche porte aussi le formulaire de paiement. */
+    public function correct(Request $request, Purchase $purchase, CorrectSupplierAccount $action): RedirectResponse
+    {
+        abort_unless(CorrectSupplierAccount::allowed($request->user()), 403);
+
+        $data = $request->validate([
+            'correction.amount' => ['required', 'integer', 'not_in:0'],
+            'correction.reason' => ['nullable', 'string', 'max:255'],
+            'correction.idempotency_key' => ['required', 'uuid'],
+        ], ['correction.amount.not_in' => 'Le montant doit être différent de 0.'], ['correction.amount' => 'montant', 'correction.reason' => 'motif'])['correction'];
+
+        try {
+            $action->handle($request->user(), $purchase, $data['amount'], $data['reason'] ?? null, $data['idempotency_key']);
+        } catch (StockRuleViolation $e) {
+            throw ValidationException::withMessages(collect($e->errors)->mapWithKeys(fn (string $message, string $field) => ["correction.{$field}" => $message])->all());
+        }
+
+        return redirect()->route('arrivages.show', $purchase)->with('status', 'Correction enregistrée.');
+    }
+
+    /**
+     * Ce qu'il faut à la page pour montrer le reste dû et l'avoir avant et après la correction.
+     *
+     * @return array<string, mixed>
+     */
+    private function correctionConfig(Purchase $purchase): array
+    {
+        $open = SupplierAccount::openPurchases($purchase->shop_id, $purchase->supplier_id);
+
+        return [
+            'due' => $purchase->remaining(),
+            'credit' => SupplierAccount::credit($purchase->shop_id, $purchase->supplier_id),
+            'othersDue' => (int) $open->where('id', '!=', $purchase->id)->sum('due'),
+            'value' => $purchase->total + $purchase->corrections(),
+            'amount' => old('correction.amount', ''),
+        ];
     }
 
     /** Paiement depuis la caisse de la boutique de la facture (un lieu précis, ou l'un des deux). */

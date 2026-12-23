@@ -329,10 +329,10 @@ class SupplierPaymentTest extends TestCase
         $this->assertSame(100000, $purchase->paid());
         $post(400000)->assertSessionHasErrors(['amount' => 'Reste à payer : '.fcfa(315000).'.']);
         // Reste et paiements, mais aucun prix ligne par ligne sans marges.voir.
-        $this->get($url)->assertOk()->assertSee('Payer le fournisseur')->assertSee(fcfa(315000))->assertSee('Payé en partie')
+        $this->get($url)->assertOk()->assertSee('Payer le fournisseur')->assertSee(fcfa(315000))->assertSee('Payée en partie')
             ->assertDontSee(fcfa(200000))->assertDontSee(fcfa(1500));
         $this->get(route('caisse.index'))->assertOk()->assertSee('Paiement fournisseur Grossiste Adjamé')
-            ->assertSee(route('fournisseurs.show', $this->grossiste));
+            ->assertSee(route('paiements-fournisseur.show', SupplierPayment::withoutGlobalScopes()->sole()));
 
         $buyer = User::factory()->vendeur($this->a)->create();
         $buyer->givePermissionTo('stock.acheter');

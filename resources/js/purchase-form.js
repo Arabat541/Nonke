@@ -1,4 +1,4 @@
-// Formulaire « Nouvel arrivage » : lignes téléphones et accessoires, brouillon gardé dans le navigateur,
+// Formulaire « Nouvelle facture » : lignes téléphones et accessoires, brouillon gardé dans le navigateur,
 // avertissement IMEI (clé de Luhn), prix proposé, date limite et garantie proposées selon le fournisseur,
 // création rapide d'un modèle, d'un accessoire ou d'un fournisseur.
 
@@ -59,12 +59,14 @@ export default (config) => ({
                     this.settlement = { ...emptySettlement(), ...draft.settlement };
                     this.accessories = draft.accessories;
                     // Un brouillon repris garde son jeton : si l'envoi précédent est arrivé au serveur sans
-                    // que la réponse revienne, le renvoyer retrouve l'arrivage au lieu d'en créer un second.
+                    // que la réponse revienne, le renvoyer retrouve la facture au lieu d'en créer une seconde.
                     if (draft.idempotencyKey) this.idempotencyKey = draft.idempotencyKey;
                     this.restored = true;
                 }
             } catch (e) { /* brouillon illisible : on repart de zéro */ }
         }
+        // Lieu qui n'est plus proposé (droit retiré depuis) : sans ce repli, la liste paraîtrait vide et l'envoi serait refusé.
+        if (!this.payFrom.includes(this.settlement.from)) this.settlement.from = 'tiroir';
         if (!this.devices.length && !this.accessories.length) this.devices.push(emptyDevice());
 
         this.$watch('header', () => this.saveDraft(), { deep: true });
@@ -118,7 +120,7 @@ export default (config) => ({
 
     addDevice() {
         const last = this.devices[this.devices.length - 1];
-        // Même modèle, même état et même prix que la ligne précédente : un arrivage compte souvent plusieurs pièces identiques.
+        // Même modèle, même état et même prix que la ligne précédente : une facture compte souvent plusieurs pièces identiques.
         this.devices.push(last ? { ...emptyDevice(), phone_model_id: last.phone_model_id, condition: last.condition, acquisition_cost: last.acquisition_cost, sale_price: last.sale_price, storage: last.storage, suggested: last.suggested } : emptyDevice());
         this.$nextTick(() => document.getElementById(`imei-${this.devices.length - 1}`)?.focus());
     },

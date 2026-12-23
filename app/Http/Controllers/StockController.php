@@ -50,7 +50,7 @@ class StockController extends Controller
                 ? Device::where('condition', DeviceCondition::Neuf)->whereNull('sale_price')
                     ->whereIn('status', DeviceStatus::sellable())->count()
                 : 0,
-            'counts' => $this->counts(),
+            'counts' => self::counts(),
         ]);
     }
 
@@ -74,7 +74,7 @@ class StockController extends Controller
             'filters' => ['q' => $search, 'sous_seuil' => $belowThreshold],
             'showCosts' => $request->user()->can('marges.voir'),
             'showShop' => $context->isAllShops(),
-            'counts' => $this->counts(),
+            'counts' => self::counts(),
         ]);
     }
 
@@ -83,7 +83,7 @@ class StockController extends Controller
      *
      * @return array{devices: int, below: int}
      */
-    private function counts(): array
+    public static function counts(): array
     {
         return [
             'devices' => Device::whereNotIn('status', self::NOT_IN_STOCK)->count(),

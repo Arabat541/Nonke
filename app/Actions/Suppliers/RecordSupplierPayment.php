@@ -28,6 +28,20 @@ class RecordSupplierPayment
             && self::reachesShop($actor, $shopId);
     }
 
+    /**
+     * Où l'argent peut être pris ou reçu, à l'écran : lieux de la caisse, et hors caisse pour le patron.
+     *
+     * @return array<string, string> valeur => libellé
+     */
+    public static function places(User $actor): array
+    {
+        return [
+            CashPlace::Tiroir->value => CashPlace::Tiroir->label(),
+            ...($actor->can('caisse.coffre') ? [CashPlace::Coffre->value => CashPlace::Coffre->label()] : []),
+            ...($actor->isPatron() ? [SupplierPaymentSource::HorsCaisse->value => SupplierPaymentSource::HorsCaisse->label()] : []),
+        ];
+    }
+
     /** Un jeton déjà utilisé renvoie le paiement existant sans rien écrire. */
     public function handle(
         User $actor,

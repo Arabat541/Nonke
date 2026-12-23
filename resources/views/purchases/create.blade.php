@@ -1,5 +1,5 @@
-<x-layouts.app title="Nouvel arrivage">
-    <x-page-header title="Nouvel arrivage" :back="route('stock.devices')" subtitle="Téléphones et accessoires reçus d'un fournisseur." />
+<x-layouts.app title="Nouvelle facture fournisseur">
+    <x-page-header title="Nouvelle facture fournisseur" :back="route('arrivages.index')" subtitle="Téléphones et accessoires reçus d'un fournisseur." />
 
     <script type="application/json" id="purchase-config">{!! json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
 
@@ -20,7 +20,7 @@
 
         @error('lines')<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
 
-        {{-- En-tête de l'arrivage --}}
+        {{-- En-tête de la facture --}}
         <fieldset class="rounded-field border border-slate-200 bg-white p-4 sm:p-5">
             <legend class="px-1 text-sm font-semibold text-slate-900">Fournisseur</legend>
             <div class="grid gap-4 sm:grid-cols-2">
@@ -247,7 +247,7 @@
                     <div x-show="settlement.mode === 'partiel'" class="sm:col-span-2">
                         <label for="f-paid" class="field-label">Montant payé</label>
                         <div class="relative">
-                            <input id="f-paid" name="settlement[amount]" type="number" min="1" step="1" inputmode="numeric" class="field-input tabular pr-16" x-model="settlement.amount" autocomplete="off">
+                            <input id="f-paid" name="settlement[amount]" type="number" min="1" step="1" inputmode="numeric" class="field-input tabular pr-16" x-model="settlement.amount" autocomplete="off" :disabled="settlement.mode !== 'partiel'">
                             <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-sm text-slate-500">FCFA</span>
                         </div>
                     </div>
@@ -281,7 +281,7 @@
                     @if (auth()->user()->isPatron())
                         <div x-show="settlement.from === 'hors_caisse'">
                             <label for="f-paid-on" class="field-label">Date du paiement <span class="font-normal text-slate-500">(vide = aujourd'hui)</span></label>
-                            <input id="f-paid-on" name="settlement[paid_on]" type="date" class="field-input" x-model="settlement.paid_on" :max="today">
+                            <input id="f-paid-on" name="settlement[paid_on]" type="date" class="field-input" x-model="settlement.paid_on" :max="today" :disabled="settlement.mode === 'credit' || settlement.from !== 'hors_caisse'">
                             @error('settlement.paid_on')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
                     @endif
@@ -293,7 +293,7 @@
 
         <div class="sticky bottom-16 mt-6 flex gap-3 border-t border-slate-200 bg-slate-50 py-3 lg:static lg:border-0 lg:bg-transparent">
             <button type="submit" class="btn-primary flex-1 sm:flex-none" :disabled="sending">
-                <span x-text="sending ? 'Enregistrement…' : 'Enregistrer l\'arrivage'">Enregistrer l'arrivage</span>
+                <span x-text="sending ? 'Enregistrement…' : 'Enregistrer la facture'">Enregistrer la facture</span>
             </button>
         </div>
 

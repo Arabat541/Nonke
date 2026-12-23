@@ -1,44 +1,62 @@
-<x-layouts.app :title="'Arrivage du '.$purchase->purchased_on->format('d/m/Y')">
-    @if (session('status'))
-        {{-- Arrivage enregistré : le brouillon gardé dans le navigateur n'a plus lieu d'être. --}}
+<x-layouts.app :title="'Facture '.$purchase->displayNumber()">
+    @if (session('purchase_saved'))
+        {{-- Facture enregistrée : le brouillon gardé dans le navigateur n'a plus lieu d'être. --}}
         <script>try { localStorage.removeItem('nonke.arrivage.{{ auth()->id() }}'); } catch (e) {}</script>
     @endif
 
-    <x-page-header :title="'Arrivage du '.$purchase->purchased_on->format('d/m/Y')" :back="route('stock.devices')"
-                   :subtitle="$purchase->supplier.($purchase->invoice_number ? ' · facture '.$purchase->invoice_number : '')" />
+    <x-page-header :title="'Facture du '.$purchase->purchased_on->format('d/m/Y')" :back="$showSupplier ? route('arrivages.index') : route('stock.devices')"
+                   :subtitle="$purchase->supplier.' · '.$purchase->displayNumber()" />
 
     <dl class="mb-6 grid grid-cols-2 gap-3 rounded-field border border-slate-200 bg-white p-4 text-sm sm:grid-cols-4">
         <div><dt class="text-slate-500">Boutique</dt><dd class="font-medium text-slate-900">{{ $purchase->shop->displayName() }}</dd></div>
         <div><dt class="text-slate-500">Saisi par</dt><dd class="font-medium text-slate-900">{{ $purchase->user->name }}</dd></div>
         <div><dt class="text-slate-500">Le</dt><dd class="font-medium text-slate-900 tabular">{{ $purchase->created_at->format('d/m/Y H:i') }}</dd></div>
         @if ($showMoney)
-            <div><dt class="text-slate-500">Total de l'achat</dt><dd class="font-semibold text-slate-900 tabular">{{ fcfa($total) }}</dd></div>
+            <div><dt class="text-slate-500">Total facturé</dt><dd class="font-semibold text-slate-900 tabular">{{ fcfa($purchase->total) }}</dd></div>
+        @endif
+        @if ($showSupplier && $purchase->supplier_id)
+            <div class="col-span-2 sm:col-span-4"><a href="{{ route('fournisseurs.show', $purchase->supplier_id) }}" class="font-semibold text-primary hover:underline">Voir le fournisseur</a></div>
         @endif
     </dl>
 
     @if ($showMoney)
         <section class="mb-6 rounded-field border border-slate-200 bg-white p-4">
             <h2 class="mb-3 text-base font-semibold text-slate-900">Paiement du fournisseur</h2>
-            <dl class="mb-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-5">
-                <div><dt class="text-slate-500">État</dt><dd class="font-medium text-slate-900">{{ $purchase->state()->label() }}</dd></div>
+            <dl class="mb-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+                <div><dt class="text-slate-500">État</dt><dd class="mt-0.5"><x-purchases.state :state="$purchase->state()" /></dd></div>
                 <div><dt class="text-slate-500">À payer avant le</dt><dd class="font-medium text-slate-900 tabular">{{ $purchase->due_on?->format('d/m/Y') ?? '—' }}</dd></div>
-                <div><dt class="text-slate-500">Total</dt><dd class="font-medium text-slate-900 tabular">{{ fcfa($total) }}</dd></div>
-                <div><dt class="text-slate-500">Payé</dt><dd class="font-medium text-slate-900 tabular">{{ fcfa($paid) }}</dd></div>
-                <div><dt class="text-slate-500">Reste</dt><dd class="font-semibold text-slate-900 tabular">{{ fcfa($remaining) }}</dd></div>
+                @if ($account['corrections'] !== 0)
+                    <div><dt class="text-slate-500">Corrections</dt><dd class="font-medium text-slate-900 tabular">{{ $account['corrections'] > 0 ? '+ ' : '− ' }}{{ fcfa(abs($account['corrections'])) }}</dd></div>
+                @endif
+                <div><dt class="text-slate-500">Payé</dt><dd class="font-medium text-slate-900 tabular">{{ fcfa($account['paid']) }}</dd></div>
+                @if ($account['credit'] !== 0)
+                    <div><dt class="text-slate-500">{{ $account['credit'] > 0 ? 'Avoir utilisé' : 'Passé en avoir' }}</dt><dd class="font-medium text-slate-900 tabular">{{ fcfa(abs($account['credit'])) }}</dd></div>
+                @endif
+                <div><dt class="text-slate-500">Reste</dt><dd class="font-semibold text-slate-900 tabular">{{ fcfa($account['remaining']) }}</dd></div>
             </dl>
 
-            @if ($payments->isNotEmpty())
+            @if ($entries->isNotEmpty())
+                {{-- Effet de chaque ligne sur le reste dû. --}}
                 <ul class="mb-4 divide-y divide-slate-100 text-sm">
-                    @foreach ($payments as $payment)
-                        <li class="flex items-center justify-between gap-3 py-2">
-                            <span class="min-w-0 text-slate-700">{{ $payment->type === \App\Enums\SupplierEntryType::Annulation ? 'Annulation · ' : '' }}{{ $payment->document->paid_on->format('d/m/Y') }} · {{ $payment->document->bucket->label() }} · {{ $payment->document->cashMovement?->place->label() ?? 'Hors caisse' }}@if ($payment->document->reference) · {{ $payment->document->reference }}@endif<span class="text-slate-500"> · {{ $payment->user?->name }}</span></span>
-                            <span class="tabular text-slate-900">{{ fcfa(-$payment->amount) }}</span>
+                    @foreach ($entries as $entry)
+                        @php $payment = $entry->document instanceof \App\Models\SupplierPayment ? $entry->document : null; $label = $entry->type === \App\Enums\SupplierEntryType::ImputationAvoir && $entry->amount > 0 ? 'Passé en avoir' : $entry->type->label(); @endphp
+                        <li class="flex items-start justify-between gap-3 py-2">
+                            <div class="min-w-0">
+                                <p class="text-slate-900">@if ($payment)<a href="{{ route('paiements-fournisseur.show', $payment) }}" class="font-medium text-primary hover:underline">{{ $label }}</a>@else{{ $label }}@endif</p>
+                                <p class="break-words text-xs text-slate-500 tabular">{{ ($payment?->paid_on ?? $entry->created_at)?->format('d/m/Y') }}@if ($payment) · {{ $payment->placeLabel() }}, {{ $payment->bucket->label() }}@if ($payment->reference) · {{ $payment->reference }}@endif @endif @if ($entry->reason) · {{ $entry->reason }}@endif @if ($entry->user) · {{ $entry->user->name }}@endif</p>
+                            </div>
+                            <span class="shrink-0 tabular text-slate-900">{{ $entry->amount > 0 ? '+ ' : '− ' }}{{ fcfa(abs($entry->amount)) }}</span>
                         </li>
                     @endforeach
                 </ul>
             @endif
 
-            @if ($canPay && $remaining > 0)
+            {{-- Facture soldée par quelqu'un d'autre pendant la saisie : le refus reste visible sans le formulaire. --}}
+            @if (! $canPay || $account['remaining'] <= 0)
+                @error('amount')<div role="alert" class="rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
+            @endif
+
+            @if ($canPay && $account['remaining'] > 0)
                 <form method="POST" action="{{ route('arrivages.pay', $purchase) }}" class="grid gap-4 sm:grid-cols-2" x-data="{ sending: false }" @submit="sending = true">
                     @csrf
                     <input type="hidden" name="idempotency_key" value="{{ $paymentKey }}">
@@ -63,8 +81,8 @@
                     <div>
                         <label for="f-amount" class="field-label">Montant</label>
                         <div class="relative">
-                            <input id="f-amount" name="amount" type="number" inputmode="numeric" step="1" min="1" max="{{ $remaining }}" required
-                                   value="{{ old('amount', $remaining) }}" class="field-input tabular pr-16" autocomplete="off">
+                            <input id="f-amount" name="amount" type="number" inputmode="numeric" step="1" min="1" max="{{ $account['remaining'] }}" required
+                                   value="{{ old('amount', $account['remaining']) }}" class="field-input tabular pr-16" autocomplete="off">
                             <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-sm text-slate-500">FCFA</span>
                         </div>
                         @error('amount')<p class="field-error">{{ $message }}</p>@enderror
@@ -78,6 +96,13 @@
                         <button type="submit" class="btn-primary w-full sm:w-auto" :disabled="sending">Payer le fournisseur</button>
                     </div>
                 </form>
+                @if (auth()->user()->isPatron())
+                    <a href="{{ route('fournisseurs.paiements.create', [$purchase->supplier_id, 'boutique' => $purchase->shop_id, 'facture' => $purchase->id]) }}" class="mt-3 inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:underline">Payer hors caisse</a>
+                @endif
+            @endif
+
+            @if ($correction)
+                @include('purchases._correction')
             @endif
         </section>
     @endif
@@ -119,6 +144,6 @@
     @endif
 
     @can('stock.acheter')
-        <a href="{{ route('arrivages.create') }}" class="btn-secondary mt-6 w-full sm:w-auto"><x-icon name="plus" /> Nouvel arrivage</a>
+        <a href="{{ route('arrivages.create') }}" class="btn-secondary mt-6 w-full sm:w-auto"><x-icon name="plus" /> Nouvelle facture</a>
     @endcan
 </x-layouts.app>

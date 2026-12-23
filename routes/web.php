@@ -25,6 +25,7 @@ use App\Http\Controllers\StockController;
 use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\SuggestedPriceController;
 use App\Http\Controllers\SupplierController;
+use App\Http\Controllers\SupplierPaymentController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserPermissionController;
 use App\Http\Middleware\EnsureAccountIsUsable;
@@ -58,7 +59,8 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
     Route::put('/appareils/{device}/corriger', [DeviceController::class, 'update'])->name('appareils.update');
     Route::patch('/appareils/{device}/retrouve', [DeviceController::class, 'markFound'])->name('appareils.retrouve');
 
-    // Arrivages (achats de stock).
+    // Factures fournisseurs (« arrivages » dans le code et les URL). Liste contrôlée par SupplierAccess.
+    Route::get('/arrivages', [PurchaseController::class, 'index'])->name('arrivages.index');
     Route::middleware('can:stock.acheter')->group(function () {
         Route::get('/arrivages/nouveau', [PurchaseController::class, 'create'])->name('arrivages.create');
         Route::post('/arrivages', [PurchaseController::class, 'store'])->name('arrivages.store');
@@ -66,9 +68,10 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
     });
     Route::get('/arrivages/{purchase}', [PurchaseController::class, 'show'])->name('arrivages.show');
     Route::post('/arrivages/{purchase}/paiements', [PurchaseController::class, 'pay'])->middleware('can:fournisseurs.payer')->name('arrivages.pay');
+    Route::post('/arrivages/{purchase}/correction', [PurchaseController::class, 'correct'])->middleware('role:patron')->name('arrivages.correction');
 
     // Fournisseurs : fiches communes à toutes les boutiques. Lecture contrôlée par SupplierAccess,
-    // création par SupplierRequest (fournisseurs.gerer, ou stock.acheter depuis un arrivage).
+    // création par SupplierRequest (fournisseurs.gerer, ou stock.acheter depuis une facture).
     Route::get('/fournisseurs', [SupplierController::class, 'index'])->name('fournisseurs.index');
     Route::post('/fournisseurs', [SupplierController::class, 'store'])->name('fournisseurs.store');
     Route::middleware('can:fournisseurs.gerer')->group(function () {
@@ -77,9 +80,17 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::put('/fournisseurs/{supplier}', [SupplierController::class, 'update'])->name('fournisseurs.update');
     });
     Route::get('/fournisseurs/{supplier}', [SupplierController::class, 'show'])->name('fournisseurs.show');
+    Route::middleware('can:fournisseurs.payer')->group(function () {
+        Route::get('/fournisseurs/{supplier}/paiements/creer', [SupplierPaymentController::class, 'create'])->name('fournisseurs.paiements.create');
+        Route::post('/fournisseurs/{supplier}/paiements', [SupplierPaymentController::class, 'store'])->name('fournisseurs.paiements.store');
+        Route::get('/fournisseurs/{supplier}/avoir', [SupplierPaymentController::class, 'createRefund'])->name('fournisseurs.avoir.create');
+        Route::post('/fournisseurs/{supplier}/avoir', [SupplierPaymentController::class, 'storeRefund'])->name('fournisseurs.avoir.store');
+    });
+    Route::get('/paiements-fournisseur/{payment}', [SupplierPaymentController::class, 'show'])->name('paiements-fournisseur.show');
     Route::middleware('role:patron')->group(function () {
         Route::patch('/fournisseurs/{supplier}/archiver', [SupplierController::class, 'archive'])->name('fournisseurs.archive');
         Route::patch('/fournisseurs/{supplier}/reactiver', [SupplierController::class, 'restore'])->name('fournisseurs.restore');
+        Route::patch('/paiements-fournisseur/{payment}/annuler', [SupplierPaymentController::class, 'cancel'])->name('paiements-fournisseur.cancel');
     });
 
     // Inventaires de stock.
@@ -176,7 +187,7 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::post('/transferts/{transfer}/reglement', [StockTransferController::class, 'settle'])->name('transferts.reglement.store');
     });
 
-    // Création d'un modèle ou d'un accessoire : le patron, ou depuis un arrivage (droit d'achat).
+    // Création d'un modèle ou d'un accessoire : le patron, ou depuis une facture (droit d'achat).
     Route::post('/catalogue/modeles', [PhoneModelController::class, 'store'])->name('modeles.store');
     Route::post('/catalogue/accessoires', [AccessoryController::class, 'store'])->name('accessoires.store');
 

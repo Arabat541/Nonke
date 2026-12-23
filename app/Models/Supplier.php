@@ -44,7 +44,7 @@ class Supplier extends Model
         $activity->sharedRecord = true;
     }
 
-    /** Arrivages de la boutique consultée (portée de Purchase). */
+    /** Factures de la boutique consultée (portée de Purchase). */
     public function purchases(): HasMany
     {
         return $this->hasMany(Purchase::class);

@@ -70,6 +70,18 @@ class SupplierPayment extends Model
         return $this->hasOne(self::class, 'cancels_id')->withoutGlobalScope('shop');
     }
 
+    /** Le paiement que cette annulation annule. */
+    public function cancelled(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'cancels_id')->withoutGlobalScope('shop');
+    }
+
+    /** « Tiroir », « Coffre » ou « Hors caisse ». Lit la ligne de caisse : la charger avec les listes. */
+    public function placeLabel(): string
+    {
+        return $this->cashMovement?->place->label() ?? $this->source->label();
+    }
+
     /** Lignes du compte écrites par ce paiement : une par facture réglée. */
     public function ledgerEntries(): MorphMany
     {

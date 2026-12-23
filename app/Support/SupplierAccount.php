@@ -58,6 +58,24 @@ class SupplierAccount
     }
 
     /**
+     * Totaux des comptes d'une boutique ou de toutes, groupés par `shop_id` ou `supplier_id` : `due` (reste dû), `late`
+     * (part en retard) et `credit` (avoir disponible). Dette et avoir restent séparés : ceux de deux boutiques ne se
+     * compensent pas.
+     *
+     * @return Builder<SupplierLedgerEntry>
+     */
+    public static function totalsBy(string $column, ?int $shopId): Builder
+    {
+        return SupplierLedgerEntry::withoutGlobalScopes()->from('supplier_ledger_entries as e')
+            ->leftJoin('purchases as p', 'p.id', '=', 'e.purchase_id')
+            ->when($shopId !== null, fn ($query) => $query->where('e.shop_id', $shopId))
+            ->groupBy("e.{$column}")->select("e.{$column}")
+            ->selectRaw('SUM(CASE WHEN e.purchase_id IS NOT NULL THEN e.amount ELSE 0 END) AS due')
+            ->selectRaw('SUM(CASE WHEN p.due_on < ? THEN e.amount ELSE 0 END) AS late', [today()->toDateString()])
+            ->selectRaw('-SUM(CASE WHEN e.purchase_id IS NULL THEN e.amount ELSE 0 END) AS credit');
+    }
+
+    /**
      * Vrai si aucun compte, dans aucune boutique, n'a de reste dû ni d'avoir. Compte par compte : la dette d'une boutique
      * et l'avoir d'une autre ne s'annulent pas (dans un même compte, les deux n'existent jamais ensemble).
      */
