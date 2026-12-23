@@ -36,7 +36,20 @@
                     <x-number-field name="credit_acompte_min_pct" label="Acompte minimum" :value="$s['credit_acompte_min_pct']" unit="%" max="100"
                                     hint="Exigé avant de remettre l'appareil." />
                     <x-number-field name="credit_duree_max_mois" label="Durée maximale" :value="$s['credit_duree_max_mois']" unit="mois" min="1" max="12" />
+                    <x-number-field name="credit_retractation_jours" label="Délai de rétractation" :value="$s['credit_retractation_jours']" unit="jours" min="3" max="7"
+                                    hint="Après la remise du téléphone. Aucun paiement autre que l'acompte pendant ce délai." />
+                    <x-number-field name="credit_defaut_jours" label="En défaut après" :value="$s['credit_defaut_jours']" unit="jours" min="1" max="90"
+                                    hint="Et au moins 3 échéances impayées de suite." />
+                    <x-number-field name="credit_mise_en_demeure_jours" label="Mise en demeure : délai pour payer" :value="$s['credit_mise_en_demeure_jours']" unit="jours" min="1" max="90" />
+                    <x-number-field name="credit_restitution_jours" label="Délai pour rapporter le téléphone" :value="$s['credit_restitution_jours']" unit="jours" min="1" max="90" />
                 </div>
+                <h2 class="mt-5 mb-3 text-sm font-semibold text-slate-900">Données personnelles, imprimées au contrat</h2>
+                <div class="grid gap-4 sm:grid-cols-2">
+                    <x-number-field name="credit_conservation_ans" label="Conservation après la fin du contrat" :value="$s['credit_conservation_ans']" unit="ans" min="1" max="30" />
+                    <x-field name="credit_artci_numero" label="Numéro de déclaration ARTCI" :value="$s['credit_artci_numero']" maxlength="60" />
+                    <x-field name="credit_contact_donnees" label="Contact pour les données" :value="$s['credit_contact_donnees']" maxlength="150" class="sm:col-span-2" hint="Adresse, e-mail ou numéro. Vide : le contrat renvoie à la boutique." />
+                </div>
+                <p class="mt-3 text-sm text-slate-500">Un changement ne touche pas les contrats déjà signés.</p>
             </fieldset>
 
             <fieldset class="rounded-field border border-slate-200 bg-white p-4 sm:p-5">

@@ -6,11 +6,12 @@ use App\Enums\DeviceStatus;
 use App\Exceptions\StockRuleViolation;
 use App\Models\Customer;
 use App\Models\Device;
+use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 
-/** Contrôles communs à la vente et au troc : jeton, client, appareil à vendre, nombres entiers. L'action a sa méthode allowed(). */
+/** Contrôles communs à la vente, au troc et au crédit : jeton, client, appareil et accessoires à vendre, nombres entiers. L'action a sa méthode allowed(). */
 trait ChecksSaleInput
 {
     /** Entier ≥ 0 exigé par l'action elle-même : les chaînes non entières, décimales et négatifs sont refusés. */
@@ -87,6 +88,55 @@ trait ChecksSaleInput
             'unit_cost' => $device->costPrice(),
             'previous_status' => $device->status,
             'label' => trim($device->phoneModel->label().' '.$device->storage).' · IMEI '.$device->imei,
+        ];
+    }
+
+    /** @return list<array{product_id: int, quantity: int}> */
+    protected function checkAccessories(array $accessories): array
+    {
+        $clean = [];
+        $seen = [];
+        foreach (array_values($accessories) as $index => $line) {
+            $productId = (int) ($line['product_id'] ?? 0);
+            $quantity = $line['quantity'] ?? null;
+
+            if (! is_numeric($quantity) || (int) $quantity != $quantity || (int) $quantity < 1) {
+                throw new StockRuleViolation(["accessories.$index.quantity" => 'La quantité doit être au moins 1.']);
+            }
+            if (in_array($productId, $seen, true)) {
+                throw new StockRuleViolation(["accessories.$index.product_id" => 'Cet accessoire est déjà dans le panier.']);
+            }
+            $seen[] = $productId;
+            $clean[] = ['product_id' => $productId, 'quantity' => (int) $quantity];
+        }
+
+        return $clean;
+    }
+
+    protected function productLine(int $shopId, int $index, array $line): array
+    {
+        $product = Product::withoutGlobalScope('shop')
+            ->where('shop_id', $shopId)->whereKey($line['product_id'])->lockForUpdate()->first();
+
+        if (! $product) {
+            throw new StockRuleViolation(["accessories.$index.product_id" => 'Accessoire introuvable dans le stock de cette boutique.']);
+        }
+        if ($product->sale_price === null) {
+            throw new StockRuleViolation(["accessories.$index.product_id" => 'Prix de vente à enregistrer avant la vente.']);
+        }
+        if ($line['quantity'] > $product->quantity) {
+            throw new StockRuleViolation(["accessories.$index.quantity" => "Il n'en reste que {$product->quantity} en stock."]);
+        }
+
+        $product->loadMissing('accessory');
+
+        return [
+            'model' => $product,
+            'quantity' => $line['quantity'],
+            'unit_price' => $product->sale_price,
+            'unit_cost' => $product->average_cost,
+            'previous_status' => null,
+            'label' => $product->accessory->name,
         ];
     }
 }

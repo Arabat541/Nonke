@@ -17,6 +17,7 @@ return [
         'prix.fixer_neuf' => "Fixer le prix de vente d'un appareil neuf",
         'reparations.saisir_cout' => 'Saisir un coût de réparation',
         'credits.creer' => 'Créer une vente à crédit',
+        'credits.gerer' => 'Gérer les crédits en difficulté (rétractation, mise en demeure)',
         'ventes.annuler' => 'Annuler une vente',
         'caisse.sortie' => 'Enregistrer une sortie de caisse',
         'depenses.approuver' => 'Approuver une dépense récurrente prévue par le patron',
@@ -37,7 +38,7 @@ return [
     ],
 
     'groups' => [
-        'Vente' => ['ventes.vendre', 'remises.accorder', 'remises.valider', 'credits.creer', 'ventes.annuler'],
+        'Vente' => ['ventes.vendre', 'remises.accorder', 'remises.valider', 'credits.creer', 'credits.gerer', 'ventes.annuler'],
         'Prix et marges' => ['marges.voir', 'prix.fixer_occasion', 'prix.fixer_neuf', 'reparations.saisir_cout'],
         'Caisse' => ['caisse.sortie', 'depenses.approuver', 'caisse.compter_cloturer', 'caisse.verifier', 'caisse.coffre', 'caisse.collecter', 'caisse.ajuster'],
         'Stock et SAV' => ['stock.acheter', 'sav.valider', 'transferts.valider', 'inventaires.faire', 'fournisseurs.gerer', 'fournisseurs.payer', 'fournisseurs.retourner'],
@@ -61,7 +62,7 @@ return [
         'patron' => '*',
         'gerant' => [
             'ventes.vendre', 'remises.accorder', 'remises.valider', 'prix.fixer_occasion',
-            'credits.creer', 'depenses.approuver', 'caisse.verifier', 'caisse.coffre', 'sav.valider',
+            'credits.creer', 'credits.gerer', 'depenses.approuver', 'caisse.verifier', 'caisse.coffre', 'sav.valider',
             'transferts.valider', 'inventaires.faire', 'fournisseurs.retourner',
         ],
         'vendeur' => [

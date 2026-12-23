@@ -23,7 +23,8 @@ class CollectSale
     {
         return $actor->can('ventes.vendre')
             && ($actor->isPatron() || $actor->shop_id === $sale->shop_id)
-            && $sale->status === SaleStatus::AEncaisser;
+            && $sale->status === SaleStatus::AEncaisser
+            && ! $sale->isCredit(); // un crédit se signe (SignCredit)
     }
 
     /** @param  list<array<string, mixed>>  $payments */

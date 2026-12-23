@@ -2,6 +2,7 @@
 
 namespace App\Actions\Sales;
 
+use App\Actions\Credits\Concerns\WritesCredit;
 use App\Actions\Sales\Concerns\WritesSaleStock;
 use App\Enums\SaleStatus;
 use App\Exceptions\StockRuleViolation;
@@ -13,13 +14,15 @@ use Illuminate\Support\Facades\DB;
 /** Le gérant de la boutique (ou le patron) accepte ou refuse la remise d'une vente en attente, ou le prix de reprise d'un troc. Le stock ne bouge pas. */
 class ReviewDiscount
 {
-    use WritesSaleStock;
+    use WritesCredit, WritesSaleStock;
 
     public static function allowed(User $actor, Sale $sale): bool
     {
         return $actor->can('remises.valider')
             && ($actor->isPatron() || $actor->shop_id === $sale->shop_id)
-            && $sale->status === SaleStatus::EnAttente;
+            && $sale->status === SaleStatus::EnAttente
+            // Un crédit peut n'attendre que l'accord du patron pour un client en retard (ReviewLateCustomer).
+            && (! $sale->isCredit() || $sale->creditPlan->awaitsDiscount());
     }
 
     public function handle(User $actor, Sale $sale, bool $accept, ?string $note = null): Sale
@@ -45,7 +48,8 @@ class ReviewDiscount
                 $sale->status = SaleStatus::AEncaisser;
                 $sale->validated_by = $actor->id;
                 $sale->validated_at = now();
-                $sale->save();
+                // Crédit : le contrat s'imprime quand il ne manque plus aucun accord.
+                $sale->isCredit() ? $this->advance($sale, $this->lockPlan($sale->creditPlan)) : $sale->save();
                 $this->logSale($actor, $sale, $trade ? 'Prix de reprise validé' : 'Remise validée', $amounts + ['validated_by' => $actor->id]);
             } else {
                 $sale->status = SaleStatus::Refusee;

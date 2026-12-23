@@ -7,7 +7,10 @@ use App\Models\AfterSale;
 use App\Models\CashClosing;
 use App\Models\CashCollection;
 use App\Models\CashMovement;
+use App\Models\CreditPayment;
+use App\Models\CreditPlan;
 use App\Models\Customer;
+use App\Models\CustomerIdentity;
 use App\Models\Device;
 use App\Models\DeviceRepair;
 use App\Models\Inventory;
@@ -68,6 +71,9 @@ class AppServiceProvider extends ServiceProvider
             'supplier_return' => SupplierReturn::class,
             'trade_in' => TradeIn::class,
             'device_repair' => DeviceRepair::class,
+            'credit_plan' => CreditPlan::class,
+            'credit_payment' => CreditPayment::class,
+            'customer_identity' => CustomerIdentity::class,
         ]);
 
         // Le patron a tous les droits, quelles que soient ses cases.

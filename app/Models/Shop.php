@@ -17,7 +17,7 @@ class Shop extends Model
     use HasFactory, LogsActivity;
 
     protected $fillable = [
-        'name', 'logo_path', 'city', 'address', 'phone_1', 'phone_2',
+        'name', 'logo_path', 'city', 'address', 'phone_1', 'phone_2', 'rccm', 'tax_number', 'mobile_money_phone',
         'receipt_prefix', 'thermal_printer', 'a5_printer', 'is_active',
     ];
 
