@@ -229,9 +229,10 @@ foreach (self::openPurchases($shopId, $supplierId) as $purchase) {
   - `test_fiche_paiement_et_annulation` : bouton Annuler au patron seul ; annulé → mention et lien.
   - `PurchaseIndexTest` : `test_liste_de_la_boutique` (celles de B absentes, récentes d'abord, 25 par page) ; `test_recherche_par_numero_et_fournisseur` ; `test_filtre_par_etat` (une facture par état, limite aujourd'hui = « à payer ») ; `test_montants_et_etat_caches` (`stock.acheter` seul : ni total, ni reste, ni état ; `etat` ignoré) ; `test_acces` (vendeur sans droit → 403, onglet absent) ; `test_nombre_de_requetes_constant`.
   - `test_le_mot_arrivage_a_disparu` : accueil, stock, nouvelle facture, fiche facture, historique d'un appareil → `assertDontSee('arrivage', false)` sur le texte visible (`strip_tags`).
+  - `test_correction_ne_descend_pas_sous_zero` (dans `SupplierCorrectionTest`) : facture 100 000 : −200 000 et −100 001 refusés sur `amount` « La correction dépasse le montant de la facture. », rien d'écrit ; −100 000 accepté ; puis −1 refusé ; facture 100 000 payée, −20 000 → avoir 20 000 ; après une correction de compte à 0, baisser le prix d'un appareil est refusé sur `acquisition_cost`, fiche inchangée.
   - `test_correction_depuis_l_arrivage` ; `test_lien_depuis_la_caisse` vers le paiement, si `seesAmounts`.
 - [ ] **Step 2: Run** `php artisan test --filter="SupplierScreenTest|PurchaseIndexTest"` — Expected: FAIL.
-- [ ] **Step 3: Implement.** Boutons Appeler (`tel:`) et WhatsApp (`https://wa.me/225{numéro}`). L'aperçu d'imputation se calcule dans la page à partir des arrivages ouverts envoyés dans l'ordre du serveur.
+- [ ] **Step 3: Implement.** Plancher de correction dans `Concerns/WritesSupplierCorrection` (`total + corrections() + montant ≥ 0`, relu sous le verrou), pour `CorrectSupplierAccount` et `CorrectDevice`. L'écran de correction montre le reste dû et l'avoir avant et après. Boutons Appeler (`tel:`) et WhatsApp (`https://wa.me/225{numéro}`). L'aperçu d'imputation se calcule dans la page à partir des arrivages ouverts envoyés dans l'ordre du serveur.
 - [ ] **Step 4: Run** toute la suite, `npm run build` ; parcourir les écrans en largeur 390 px — Expected: PASS, aucun débordement.
 - [ ] **Step 5: Commit** `Étape 6 : écrans du compte fournisseur`.
 
