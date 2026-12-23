@@ -284,6 +284,7 @@ class ActivityPresenter
             $add("État de l'appareil rendu", self::value('condition', $returned['condition_after'] ?? null), self::value('condition', $returned['condition_before'] ?? null));
             $add("Prix de l'appareil rendu", self::value('sale_price', $returned['sale_price_after'] ?? null), self::value('sale_price', $returned['sale_price_before'] ?? null));
         }
+        $add('Ancien téléphone rendu', isset($properties['traded_imei']) ? 'IMEI '.$properties['traded_imei'] : null);
         if ($replacement = $properties['replacement'] ?? null) {
             $add('Remplaçant', 'IMEI '.$replacement['imei'].' · '.fcfa((int) $replacement['price']));
             if (auth()->user()?->can('marges.voir')) {

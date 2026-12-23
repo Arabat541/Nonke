@@ -5,6 +5,7 @@ namespace App\Actions\AfterSales;
 use App\Actions\AfterSales\Concerns\DecidesAfterSale;
 use App\Actions\AfterSales\Concerns\ReturnsDevice;
 use App\Actions\Cash\Concerns\ChecksCashEntry;
+use App\Actions\TradeIns\Concerns\MovesTradedDevice;
 use App\Enums\AfterSaleDecision;
 use App\Enums\AfterSaleStatus;
 use App\Enums\CashBucket;
@@ -21,10 +22,12 @@ use Illuminate\Support\Facades\DB;
  * Remboursement intégral : ce que le client a payé pour l'appareil (remise déduite, plus les compléments d'un
  * remplaçant), jamais saisi à la main ; pris dans le tiroir ou le coffre (règle du solde). L'appareil revient en
  * stock « à réparer » ; les autres lignes de la vente restent vendues.
+ *
+ * Troc : on rend l'ancien téléphone avec le complément, seulement s'il est encore en boutique ; sinon aucun argent ne sort.
  */
 class RefundAfterSale
 {
-    use ChecksCashEntry, DecidesAfterSale, ReturnsDevice;
+    use ChecksCashEntry, DecidesAfterSale, MovesTradedDevice, ReturnsDevice;
 
     public static function allowed(User $actor, AfterSale $afterSale, ?CashPlace $place = null): bool
     {
@@ -44,6 +47,9 @@ class RefundAfterSale
         return DB::transaction(function () use ($actor, $afterSale, $place, $bucket, $reference) {
             $afterSale = $this->lockAfterSale($afterSale, AfterSaleStatus::Ouvert);
             $returned = $this->lockReturnedDevice($afterSale);
+
+            $givenBack = $afterSale->sale->isTradeIn()
+                ? $this->giveBackTraded($actor, $afterSale->sale, 'after_sale', "SAV n° {$afterSale->number}") : null;
 
             $amount = $afterSale->refundableAmount();
 
@@ -75,7 +81,8 @@ class RefundAfterSale
             $afterSale->closed_at = now();
             $afterSale->save();
 
-            $this->logAfterSale($actor, $afterSale, 'SAV remboursé', [
+            $this->logAfterSale($actor, $afterSale, $givenBack ? 'Ancien téléphone rendu au client' : 'SAV remboursé', [
+                ...($givenBack ? ['traded_imei' => $givenBack->imei] : []),
                 'status_before' => AfterSaleStatus::Ouvert->value, 'status_after' => $afterSale->status->value,
                 'returned' => $returnedLog, 'amount' => $amount, 'place' => $place->value, 'bucket' => $bucket->value,
             ]);

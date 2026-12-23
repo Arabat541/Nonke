@@ -111,10 +111,13 @@ class AfterSale extends Model
         return $this->sale->warrantyEndsAt();
     }
 
-    /** Ce que le client a payé pour l'appareil d'origine (remise déduite), plus les compléments des échanges précédents. */
+    /**
+     * Ce que le client a payé pour l'appareil d'origine (remise déduite ; pour un troc, le complément seul), plus les
+     * compléments des échanges précédents.
+     */
     public function refundableAmount(): int
     {
-        return $this->saleItem->line_total + $this->previousComplements();
+        return ($this->sale->isTradeIn() ? $this->sale->amountDue() : $this->saleItem->line_total) + $this->previousComplements();
     }
 
     /**
@@ -124,6 +127,23 @@ class AfterSale extends Model
     public function exchangeFloor(): int
     {
         return $this->saleItem->unit_price + $this->previousComplements();
+    }
+
+    /** Même modèle, même capacité et même état que l'appareil de ce SAV : dans un troc, il se donne sans complément. */
+    public function isIdentical(Device $device): bool
+    {
+        $storage = fn (Device $d) => mb_strtolower(preg_replace('/\s+/u', '', (string) $d->storage));
+
+        return $device->phone_model_id === $this->device->phone_model_id
+            && $device->condition === $this->device->condition
+            && $storage($device) === $storage($this->device);
+    }
+
+    /** Pour un troc, « rembourser » veut dire rendre l'ancien téléphone avec le complément. */
+    public function decisionLabel(): ?string
+    {
+        return $this->decision === AfterSaleDecision::Remboursement && $this->sale->isTradeIn()
+            ? 'Ancien téléphone rendu' : $this->decision?->label();
     }
 
     /** Compléments payés lors des échanges précédents de la chaîne (0 hors remplaçant). */

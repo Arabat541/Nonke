@@ -15,7 +15,7 @@ use Illuminate\View\View;
 class StockController extends Controller
 {
     private const NOT_IN_STOCK = [
-        DeviceStatus::Vendu, DeviceStatus::Reserve, DeviceStatus::Perdu, DeviceStatus::RetourFournisseur, DeviceStatus::Rendu,
+        DeviceStatus::Vendu, DeviceStatus::Reserve, DeviceStatus::Perdu, DeviceStatus::RetourFournisseur, DeviceStatus::Rendu, DeviceStatus::RenduClient,
     ];
 
     public function devices(Request $request, ShopContext $context): View

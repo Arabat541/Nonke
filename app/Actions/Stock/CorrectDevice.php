@@ -28,7 +28,7 @@ class CorrectDevice
     public static function allowed(User $actor, Device $device): bool
     {
         return $actor->isPatron() && ! in_array($device->status, [
-            DeviceStatus::Vendu, DeviceStatus::EnTransit, DeviceStatus::Reserve, DeviceStatus::RetourFournisseur, DeviceStatus::Rendu,
+            DeviceStatus::Vendu, DeviceStatus::EnTransit, DeviceStatus::Reserve, DeviceStatus::RetourFournisseur, DeviceStatus::Rendu, DeviceStatus::RenduClient,
         ], true);
     }
 

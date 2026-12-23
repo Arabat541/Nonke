@@ -26,6 +26,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Échange : le client repart avec un appareil vendable de la boutique, au moins aussi cher que celui qu'il rend
  * (prix catalogue, la remise d'origine n'est pas reprise) ; il paie la différence (complément) dans le tiroir.
+ * Dans un troc, un remplaçant identique se donne sans complément, quel que soit son prix.
  * L'appareil rendu revient en stock « à réparer ». Jamais un remplaçant moins cher : sinon, remboursement.
  *
  * Le double envoi est sans effet : le statut du SAV est relu sous son verrou ($idempotencyKey, jeton du
@@ -126,9 +127,14 @@ class ExchangeDevice
     {
         $replacement = $this->lockReplacement($afterSale, $this->normalizedImei($imei));
 
+        $isTradeIn = $afterSale->sale->isTradeIn();
+        if ($isTradeIn && $afterSale->isIdentical($replacement)) {
+            return [$replacement, 0];
+        }
+
         $floor = $afterSale->exchangeFloor();
         if ($replacement->sale_price < $floor) {
-            throw new StockRuleViolation(['imei' => 'Le remplaçant doit coûter au moins '.fcfa($floor).'. Sinon, remboursez le client.']);
+            throw new StockRuleViolation(['imei' => 'Le remplaçant doit coûter au moins '.fcfa($floor).($isTradeIn ? ", ou être identique à l'appareil rendu (modèle, capacité, état)." : '. Sinon, remboursez le client.')]);
         }
 
         return [$replacement, $replacement->sale_price - $floor];

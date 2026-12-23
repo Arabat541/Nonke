@@ -16,6 +16,7 @@ use App\Models\SaleItem;
 use App\Models\StockMovement;
 use App\Models\SupplierReturn;
 use App\Models\SupplierReturnLine;
+use App\Models\TradeIn;
 
 /**
  * Compare le comptage au stock actuel de la boutique, sans rien écrire.
@@ -29,6 +30,7 @@ use App\Models\SupplierReturnLine;
  * - Remplaçant donné en échange SAV pendant l'inventaire, lu : « sorti » aussi, avec le numéro du SAV.
  * - Appareil renvoyé au fournisseur par cette boutique, lu : « sorti », avec le numéro du retour. Il peut devenir « rendu »
  *   pendant l'inventaire, car un avoir n'écrit aucun mouvement. Non lu : absent des lignes, jamais « perdu ».
+ * - Ancien téléphone d'un troc rendu au client par cette boutique, lu : « sorti », avec le numéro du troc.
  * - IMEI lu inconnu, d'une autre boutique, ou vendu sans vente enregistrée : « inconnu », sans effet.
  * - Accessoire de la boutique : compté (0 s'il n'a pas été compté) + mouvements depuis le comptage (`moved`)
  *   contre la quantité en stock. Sans repère (inventaire ouvert avant la mise à jour) : pas de correction.
@@ -66,13 +68,17 @@ class ReviewInventory
         }
 
         $found = Device::withoutGlobalScope('shop')->with('phoneModel')
-            ->where('shop_id', $inventory->shop_id)->whereIn('status', [DeviceStatus::Perdu, DeviceStatus::Reserve, DeviceStatus::Vendu, DeviceStatus::RetourFournisseur, DeviceStatus::Rendu])
+            ->where('shop_id', $inventory->shop_id)->whereIn('status', [DeviceStatus::Perdu, DeviceStatus::Reserve, DeviceStatus::Vendu, DeviceStatus::RetourFournisseur, DeviceStatus::Rendu, DeviceStatus::RenduClient])
             ->whereIn('imei', $scans->keys())->get()->keyBy('imei');
 
         $movedFound = $this->movedDeviceIds($inventory, $found->where('status', DeviceStatus::Vendu)->pluck('id')->all());
         $sales = $this->salesOf($inventory, $found->filter(fn ($d) => $d->status === DeviceStatus::Reserve || isset($movedFound[$d->id]))->pluck('id')->all());
         $exchanges = $this->exchangesOf($inventory, array_keys($movedFound));
         $returns = $this->returnsOf($inventory, $found->whereIn('status', [DeviceStatus::RetourFournisseur, DeviceStatus::Rendu])->pluck('id')->all());
+
+        $givenBack = TradeIn::withoutGlobalScope('shop')->with(['sale' => fn ($q) => $q->withoutGlobalScope('shop')])
+            ->where('shop_id', $inventory->shop_id)->whereNotNull('returned_at')
+            ->whereIn('device_id', $found->where('status', DeviceStatus::RenduClient)->pluck('id'))->orderBy('id')->get()->keyBy('device_id');
 
         foreach ($scans as $imei => $scan) {
             $device = $found[$imei] ?? null;
@@ -88,6 +94,7 @@ class ReviewInventory
                     'label' => $device->status->label().' : '.$returns[$device->id]->number,
                     'return_id' => $returns[$device->id]->id,
                 ] + $this->deviceLine($device, 1, 'sorti'),
+                isset($givenBack[$device?->id]) => ['label' => 'Rendu au client : '.$givenBack[$device->id]->sale->displayNumber()] + $this->deviceLine($device, 1, 'sorti'),
                 default => ['item_type' => 'imei', 'item_id' => null, 'accessory_id' => null, 'label' => 'IMEI inconnu dans le stock de cette boutique',
                     'imei' => $imei, 'expected' => 0, 'counted' => 1, 'moved' => 0, 'difference' => 1, 'outcome' => 'inconnu', 'reason' => null, 'unit_cost' => 0],
             };
