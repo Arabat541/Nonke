@@ -2,6 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Actions\AfterSales\ExchangeDevice;
+use App\Actions\AfterSales\OpenAfterSale;
+use App\Actions\AfterSales\RefundAfterSale;
 use App\Actions\Sales\AbandonSale;
 use App\Actions\Sales\CancelSale;
 use App\Actions\Stock\OpenInventory;
@@ -9,11 +12,15 @@ use App\Actions\Stock\RecordInventoryCount;
 use App\Actions\Stock\RecordInventoryScan;
 use App\Actions\Stock\ReviewInventory;
 use App\Actions\Stock\ValidateInventory;
+use App\Enums\CashBucket;
+use App\Enums\CashPlace;
 use App\Enums\DeviceStatus;
 use App\Enums\MovementType;
 use App\Enums\SaleStatus;
 use App\Exceptions\StockRuleViolation;
 use App\Models\Accessory;
+use App\Models\AfterSale;
+use App\Models\Device;
 use App\Models\Inventory;
 use App\Models\InventoryCount;
 use App\Models\Product;
@@ -21,6 +28,7 @@ use App\Models\Sale;
 use App\Models\StockMovement;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Tests\Feature\Concerns\BuildsSales;
 use Tests\TestCase;
 
@@ -86,6 +94,29 @@ class InventoryDuringSalesTest extends TestCase
     private function adjustments(): int
     {
         return StockMovement::withoutGlobalScopes()->where('type', MovementType::Ajustement)->count();
+    }
+
+    /** Vente payée d'un appareil avec garantie, et son SAV ouvert. */
+    private function openAfterSaleFor(Device $device): AfterSale
+    {
+        $this->sell(['warranty_days' => 30, 'imeis' => [$device->imei], 'payments' => [['method' => 'especes', 'amount' => 250000]]]);
+        $this->actAs($this->vendeurA);
+
+        return app(OpenAfterSale::class)->handle($this->vendeurA, $device->fresh(), 'Ne charge plus', (string) Str::uuid());
+    }
+
+    private function exchange(AfterSale $afterSale, Device $replacement): AfterSale
+    {
+        $this->actAs($this->gerantA);
+
+        return app(ExchangeDevice::class)->handle($this->gerantA, $afterSale, $replacement->imei, [], (string) Str::uuid());
+    }
+
+    private function refund(AfterSale $afterSale): AfterSale
+    {
+        $this->actAs($this->gerantA);
+
+        return app(RefundAfterSale::class)->handle($this->gerantA, $afterSale, CashPlace::Tiroir, CashBucket::Especes, null);
     }
 
     public function test_compter_10_vendre_2_valider_donne_8(): void
@@ -453,5 +484,73 @@ class InventoryDuringSalesTest extends TestCase
             ->assertSee('name="recount" value="1"', false)->assertSee('Recompter');
         $this->post("/inventaires/{$inventory->id}/comptes", ['accessory_id' => $this->coque->accessory_id, 'counted' => 6, 'recount' => 1])
             ->assertRedirect("/inventaires/{$inventory->id}/revue")->assertSessionHas('status', 'Comptage enregistré.');
+    }
+
+    public function test_remplacant_lu_puis_sorti_en_sav_est_sorti(): void
+    {
+        $returned = $this->deviceIn($this->a);
+        $replacement = $this->deviceIn($this->a);
+        $afterSale = $this->openAfterSaleFor($returned);
+        $inventory = $this->open();
+        $this->countCoques($inventory, 10);
+        $this->scan($inventory, $replacement->imei);
+        $afterSale = $this->exchange($afterSale, $replacement);
+
+        $line = $this->line($this->review($inventory), 'device', $replacement->id);
+        $this->assertSame(['sorti', 0], [$line['outcome'], $line['difference']]);
+        $this->assertSame('Échangé en SAV : '.$afterSale->number, $line['label']);
+
+        $this->validate($inventory);
+        $this->assertSame(DeviceStatus::Vendu, $replacement->fresh()->status);
+        $this->assertSame(0, $this->adjustments());
+        $this->assertFalse(StockMovement::withoutGlobalScopes()->where('type', MovementType::Perte)->exists());
+    }
+
+    public function test_remplacant_deja_vendu_autrefois_porte_le_libelle_du_sav(): void
+    {
+        $replacement = $this->deviceIn($this->a);
+        $this->refund($this->openAfterSaleFor($replacement));
+        $replacement->refresh()->update(['status' => DeviceStatus::EnStock, 'sale_price' => 250000]);
+        $afterSale = $this->openAfterSaleFor($this->deviceIn($this->a));
+        $inventory = $this->open();
+        $this->scan($inventory, $replacement->imei);
+        $afterSale = $this->exchange($afterSale, $replacement);
+
+        $this->assertSame('Échangé en SAV : '.$afterSale->number, $this->line($this->review($inventory), 'device', $replacement->id)['label']);
+    }
+
+    public function test_appareil_retourne_apres_ouverture_lu_est_present(): void
+    {
+        $phone = $this->deviceIn($this->a);
+        $afterSale = $this->openAfterSaleFor($phone);
+        $inventory = $this->open();
+        $this->countCoques($inventory, 10);
+        $this->refund($afterSale);
+        $this->scan($inventory, $phone->imei);
+
+        $lines = $this->review($inventory);
+        $line = $this->line($lines, 'device', $phone->id);
+        $this->assertSame(['ok', 0], [$line['outcome'], $line['difference']]);
+        $this->assertNotContains('inconnu', array_column($lines, 'outcome'));
+
+        $this->validate($inventory);
+        $this->assertSame(DeviceStatus::AReparer, $phone->fresh()->status);
+        $this->assertSame(0, $this->adjustments());
+    }
+
+    public function test_appareil_retourne_apres_ouverture_non_lu_est_non_verifie(): void
+    {
+        $phone = $this->deviceIn($this->a);
+        $afterSale = $this->openAfterSaleFor($phone);
+        $inventory = $this->open();
+        $this->countCoques($inventory, 10);
+        $this->refund($afterSale);
+
+        $this->assertSame('non_verifie', $this->line($this->review($inventory), 'device', $phone->id)['outcome']);
+
+        $this->validate($inventory);
+        $this->assertSame(DeviceStatus::AReparer, $phone->fresh()->status);
+        $this->assertSame(0, $this->adjustments());
+        $this->assertFalse(StockMovement::withoutGlobalScopes()->where('type', MovementType::Perte)->exists());
     }
 }

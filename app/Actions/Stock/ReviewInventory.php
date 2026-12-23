@@ -3,8 +3,10 @@
 namespace App\Actions\Stock;
 
 use App\Enums\DeviceStatus;
+use App\Enums\MovementType;
 use App\Enums\SaleStatus;
 use App\Models\Accessory;
+use App\Models\AfterSale;
 use App\Models\Device;
 use App\Models\Inventory;
 use App\Models\Product;
@@ -21,6 +23,7 @@ use App\Models\StockMovement;
  *   boutique depuis l'ouverture (réservé puis abandonné, vente annulée…) : « non vérifié », sans effet.
  * - Appareil perdu de cette boutique, lu : « retrouvé ».
  * - Appareil de cette boutique lu, réservé (même avant l'ouverture) ou vendu pendant l'inventaire (mouvement depuis l'ouverture) : « sorti », sans effet, avec le numéro de la vente.
+ * - Remplaçant donné en échange SAV pendant l'inventaire, lu : « sorti » aussi, avec le numéro du SAV.
  * - IMEI lu inconnu, d'une autre boutique, ou vendu sans vente enregistrée : « inconnu », sans effet.
  * - Accessoire de la boutique : compté (0 s'il n'a pas été compté) + mouvements depuis le comptage (`moved`)
  *   contre la quantité en stock. Sans repère (inventaire ouvert avant la mise à jour) : pas de correction.
@@ -63,6 +66,7 @@ class ReviewInventory
 
         $movedFound = $this->movedDeviceIds($inventory, $found->where('status', DeviceStatus::Vendu)->pluck('id')->all());
         $sales = $this->salesOf($inventory, $found->filter(fn ($d) => $d->status === DeviceStatus::Reserve || isset($movedFound[$d->id]))->pluck('id')->all());
+        $exchanges = $this->exchangesOf($inventory, array_keys($movedFound));
 
         foreach ($scans as $imei => $scan) {
             $device = $found[$imei] ?? null;
@@ -71,6 +75,8 @@ class ReviewInventory
                 ? ($sales[$device->id] ?? null) : null;
             $lines[] = match (true) {
                 $device?->status === DeviceStatus::Perdu => $this->deviceLine($device, 1, 'retrouve'),
+                // Avant la vente : un remplaçant déjà vendu puis repris garde son ancienne ligne de vente.
+                isset($exchanges[$device?->id]) => ['label' => 'Échangé en SAV : '.$exchanges[$device->id]] + $this->deviceLine($device, 1, 'sorti'),
                 $sale !== null => ['label' => 'Vendu ou réservé : '.$sale->displayNumber()] + $this->deviceLine($device, 1, 'sorti'),
                 default => ['item_type' => 'imei', 'item_id' => null, 'accessory_id' => null, 'label' => 'IMEI inconnu dans le stock de cette boutique',
                     'imei' => $imei, 'expected' => 0, 'counted' => 1, 'moved' => 0, 'difference' => 1, 'outcome' => 'inconnu', 'reason' => null, 'unit_cost' => 0],
@@ -167,6 +173,25 @@ class ReviewInventory
         return StockMovement::withoutGlobalScopes()->where('shop_id', $inventory->shop_id)->where('item_type', 'device')
             ->whereIn('item_id', $ids)->where('id', '>', $inventory->opened_movement_id)->distinct()->pluck('item_id')
             ->mapWithKeys(fn ($id) => [$id => true])->all();
+    }
+
+    /**
+     * Appareils dont le dernier mouvement depuis l'ouverture est une sortie en échange SAV, même boutique : pas de fuite.
+     *
+     * @param  list<int>  $deviceIds  appareils vendus qui ont bougé depuis l'ouverture
+     * @return array<int, string> numéro du SAV par id d'appareil
+     */
+    private function exchangesOf(Inventory $inventory, array $deviceIds): array
+    {
+        if ($deviceIds === []) {
+            return [];
+        }
+        $exits = StockMovement::withoutGlobalScopes()->where('shop_id', $inventory->shop_id)->where('item_type', 'device')
+            ->whereIn('item_id', $deviceIds)->where('id', '>', $inventory->opened_movement_id)->orderBy('id')->get()
+            ->keyBy('item_id')->filter(fn (StockMovement $m) => $m->type === MovementType::Sav && $m->quantity < 0);
+
+        return AfterSale::withoutGlobalScopes()->where('shop_id', $inventory->shop_id)->whereIn('id', $exits->pluck('document_id'))
+            ->pluck('number', 'replacement_device_id')->all();
     }
 
     /**
