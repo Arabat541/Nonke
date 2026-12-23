@@ -2,7 +2,10 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Suppliers\RecordSupplierPayment;
+use App\Enums\CashBucket;
 use App\Enums\CashPlace;
+use App\Enums\SupplierPaymentSource;
 use App\Models\CashMovement;
 use App\Models\Device;
 use App\Models\Purchase;
@@ -10,10 +13,12 @@ use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
 use App\Models\SupplierPayment;
 use App\Support\Cash;
+use App\Support\SupplierAccount;
 use App\Support\SupplierBackfill;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use LogicException;
 use Tests\Feature\Concerns\BuildsSuppliers;
 use Tests\TestCase;
 
@@ -30,10 +35,10 @@ class SupplierBackfillTest extends TestCase
     }
 
     /** Arrivage tel que l'étape 5 l'enregistrait : un nom en texte, ni fiche, ni date limite, ni compte. */
-    private function oldPurchase(string $supplier, int $total, string $at = '2026-12-10 09:00:00'): int
+    private function oldPurchase(string $supplier, int $total, string $at = '2026-12-10 09:00:00', ?int $shopId = null): int
     {
         return DB::table('purchases')->insertGetId([
-            'shop_id' => $this->a->id, 'user_id' => $this->patron->id, 'supplier' => $supplier,
+            'shop_id' => $shopId ?? $this->a->id, 'user_id' => $this->patron->id, 'supplier' => $supplier,
             'purchased_on' => substr($at, 0, 10), 'total' => $total, 'idempotency_key' => (string) Str::uuid(),
             'created_at' => $at, 'updated_at' => $at,
         ]);
@@ -174,6 +179,88 @@ class SupplierBackfillTest extends TestCase
         SupplierBackfill::run();
 
         $this->assertSame($before, $snapshot());
+    }
+
+    public function test_deux_boutiques_deux_comptes(): void
+    {
+        $inA = $this->oldPurchase('Ets Koné', 90000);
+        $inB = $this->oldPurchase('ets kone', 50000, shopId: $this->b->id);
+        $this->oldPayment($inA, 90000);
+        $this->oldPayment($inB, 20000, ['shop_id' => $this->b->id]);
+
+        SupplierBackfill::run();
+
+        $supplier = Supplier::sole();
+        $this->assertSame($this->b->id, SupplierPayment::where('amount', 20000)->sole()->shop_id);
+        foreach ([$inA => $this->a->id, $inB => $this->b->id] as $purchaseId => $shopId) {
+            $this->assertSame([$shopId, $shopId], SupplierLedgerEntry::where('purchase_id', $purchaseId)->pluck('shop_id')->all());
+        }
+        $this->assertSame([0, 30000], [SupplierAccount::balance($supplier->id, $this->a->id), SupplierAccount::balance($supplier->id, $this->b->id)]);
+        $this->assertAccountsHold();
+    }
+
+    /** Retour arrière de la seule reprise puis nouvelle migration : la caisse retrouve ses paiements, sans en recréer. */
+    private function assertReplayRestores(): void
+    {
+        $snapshot = fn () => array_map($this->rows(...), ['cash_movements', 'supplier_payments', 'supplier_ledger_entries']);
+        $before = $snapshot();
+
+        SupplierBackfill::revert();
+        SupplierBackfill::run();
+
+        $this->assertSame($before, $snapshot());
+        $this->assertAccountsHold();
+    }
+
+    public function test_rejouer_apres_revert_rattache_les_paiements(): void
+    {
+        $first = $this->oldPurchase('Ets Koné', 90000);
+        $second = $this->oldPurchase('Ets Koné', 50000);
+        $this->oldPayment($first, 40000);
+        $this->oldPayment($second, 50000);
+        SupplierBackfill::run();
+
+        $this->assertReplayRestores();
+    }
+
+    public function test_rejouer_apres_revert_avec_deux_paiements_identiques(): void
+    {
+        $id = $this->oldPurchase('Ets Koné', 90000);
+        $this->oldPayment($id, 30000);
+        $this->oldPayment($id, 30000);
+        SupplierBackfill::run();
+
+        $this->assertReplayRestores();
+    }
+
+    public function test_rejouer_apres_revert_avec_un_paiement_sur_deux_factures(): void
+    {
+        $this->oldPurchase('Ets Koné', 30000);
+        $this->oldPurchase('Ets Koné', 50000);
+        SupplierBackfill::run();
+        DB::table('cash_movements')->insert([
+            'shop_id' => $this->a->id, 'place' => 'tiroir', 'method' => 'especes', 'amount' => 100000, 'type' => 'ajustement', 'created_at' => now(),
+        ]);
+        $this->actAs($this->patron);
+        app(RecordSupplierPayment::class)->handle(
+            $this->patron, Supplier::sole(), $this->a->id, SupplierPaymentSource::Caisse, CashPlace::Tiroir,
+            CashBucket::Especes, 60000, null, null, null, null, (string) Str::uuid(),
+        );
+        // En service, la ligne de caisse peut être datée de la seconde qui suit celle du paiement.
+        DB::table('cash_movements')->where('source_type', 'supplier_payment')->update(['created_at' => now()->addSecond()]);
+        $this->assertSame(2, SupplierPayment::sole()->ledgerEntries()->count());
+
+        $this->assertReplayRestores();
+    }
+
+    public function test_une_ligne_sans_paiement_correspondant_est_refusee(): void
+    {
+        $id = $this->oldPurchase('Ets Koné', 90000);
+        SupplierBackfill::run();
+        $this->oldPayment($id, 10000);
+
+        $this->expectException(LogicException::class);
+        SupplierBackfill::run();
     }
 
     public function test_revert_remet_la_source(): void

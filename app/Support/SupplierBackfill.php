@@ -10,8 +10,10 @@ use App\Enums\SupplierPaymentSource;
 use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
 use App\Models\SupplierPayment;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use LogicException;
 
 /**
  * Reprise des arrivages et paiements de l'étape 5 dans les comptes fournisseurs (migration 2026_12_23_060003).
@@ -24,10 +26,15 @@ use Illuminate\Support\Str;
  */
 class SupplierBackfill
 {
-    /** Rejouable : un arrivage qui a déjà sa fiche fournisseur est ignoré. */
+    /**
+     * Rejouable : un arrivage qui a déjà sa fiche fournisseur n'est pas repris une seconde fois ; ses lignes de caisse
+     * revenues sur lui par revert() retrouvent leur paiement.
+     */
     public static function run(): void
     {
         DB::transaction(function () {
+            self::relinkPayments();
+
             $accounts = [];
 
             foreach (DB::table('purchases')->whereNull('supplier_id')->lazyById(500) as $purchase) {
@@ -60,6 +67,9 @@ class SupplierBackfill
     /**
      * Rend aux lignes de caisse leur arrivage pour source, avant que les tables des comptes soient retirées.
      * Un paiement réparti sur plusieurs factures revient sur la première ; un paiement hors caisse est perdu.
+     *
+     * Après un usage réel de l'étape 6, restaurer une sauvegarde au lieu de revenir en arrière : les lignes de caisse
+     * d'annulation de paiement et d'avoir remboursé ne sont pas traitées.
      */
     public static function revert(): void
     {
@@ -77,6 +87,49 @@ class SupplierBackfill
                 DB::table('cash_movements')->where('id', $line->id)->update(['source_type' => 'purchase', 'source_id' => $purchaseId]);
             }
         });
+    }
+
+    /**
+     * Après un retour arrière de cette seule reprise, les paiements existent toujours mais leur ligne de caisse pointe
+     * de nouveau sur l'arrivage : on les rattache au lieu d'en créer d'autres. Des paiements identiques s'apparient dans
+     * l'ordre des id, et un paiement qui a retrouvé sa ligne n'est plus proposé.
+     */
+    private static function relinkPayments(): void
+    {
+        $lines = DB::table('cash_movements')
+            ->join('purchases', 'purchases.id', '=', 'cash_movements.source_id')
+            ->where('cash_movements.type', CashMovementType::Fournisseur->value)
+            ->where('cash_movements.source_type', 'purchase')
+            ->whereNotNull('purchases.supplier_id')
+            ->orderBy('cash_movements.id')
+            ->get('cash_movements.*');
+
+        foreach ($lines as $line) {
+            // Le montant est celui du paiement, pas de la ligne de compte : un paiement réparti n'en a qu'une part ici.
+            // En service, la ligne de caisse est datée juste après le paiement, parfois la seconde suivante.
+            $paymentId = DB::table('supplier_payments AS p')
+                ->where('p.kind', SupplierPaymentKind::Paiement->value)
+                ->where('p.source', SupplierPaymentSource::Caisse->value)
+                ->where('p.shop_id', $line->shop_id)
+                ->where('p.method', $line->method)
+                ->where('p.network', $line->network)
+                ->where('p.reference', $line->reference)
+                ->where('p.amount', -$line->amount)
+                ->whereBetween('p.created_at', [Carbon::parse($line->created_at)->subSeconds(5)->toDateTimeString(), $line->created_at])
+                ->whereExists(fn ($query) => $query->from('supplier_ledger_entries AS e')
+                    ->where('e.document_type', 'supplier_payment')->whereColumn('e.document_id', 'p.id')
+                    ->where('e.purchase_id', $line->source_id))
+                ->whereNotExists(fn ($query) => $query->from('cash_movements AS c')
+                    ->where('c.source_type', 'supplier_payment')->whereColumn('c.source_id', 'p.id'))
+                ->orderByDesc('p.created_at')->orderBy('p.id')
+                ->value('p.id');
+
+            if ($paymentId === null) {
+                throw new LogicException("Reprise impossible : aucun paiement fournisseur ne correspond à la ligne de caisse n° {$line->id}.");
+            }
+
+            DB::table('cash_movements')->where('id', $line->id)->update(['source_type' => 'supplier_payment', 'source_id' => $paymentId]);
+        }
     }
 
     /**
