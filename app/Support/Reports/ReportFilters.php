@@ -6,7 +6,6 @@ use App\Models\Shop;
 use App\Models\User;
 use App\Support\ShopContext;
 use Carbon\CarbonImmutable;
-use Illuminate\Auth\Access\AuthorizationException;
 
 /**
  * Filtres validés d'un rapport. Les boutiques sont toujours une liste explicite : une tâche de fond n'a pas d'utilisateur
@@ -35,7 +34,7 @@ class ReportFilters
         $shopIds = array_values(array_intersect($allowed, $asked));
         if ($shopIds === []) {
             $viewed = app(ShopContext::class)->shopId();
-            $shopIds = $asked === [] && $viewed !== null ? array_values(array_intersect($allowed, [$viewed])) : $allowed;
+            $shopIds = $viewed === null ? $allowed : array_values(array_intersect($allowed, [$viewed]));
         }
 
         $today = CarbonImmutable::today();
@@ -73,12 +72,29 @@ class ReportFilters
             fn ($value) => $value !== '' && $value !== []);
     }
 
-    /** Refuse un export dont une boutique n'est plus permise à son auteur (compte déplacé depuis la demande). */
-    public static function ensureShops(User $user, array $shopIds): void
+    /** @return list<string> en-tête d'un fichier : boutiques, dates et filtres choisis */
+    public function describe(Report $report, User $user): array
     {
-        if ($shopIds === [] || array_diff($shopIds, self::shopsOf($user)) !== []) {
-            throw new AuthorizationException;
+        $names = Shop::findMany($this->shopIds)->map(fn (Shop $shop) => $shop->displayName())->implode(', ');
+        $lines = [(count($this->shopIds) > 1 ? 'Boutiques : ' : 'Boutique : ').$names];
+        if ($report->usesDay()) {
+            $lines[] = 'Jour : '.$this->from->format('d/m/Y');
+        } elseif ($report->usesPeriod()) {
+            $lines[] = 'Période : du '.$this->from->format('d/m/Y').' au '.$this->to->format('d/m/Y');
         }
+        foreach ($report->filters($user, $this->shopIds) as $name => $filter) {
+            if (($value = $this->value($name)) !== null) {
+                $lines[] = $filter['label'].' : '.($filter['options'][$value] ?? $value);
+            }
+        }
+
+        return $lines;
+    }
+
+    /** Faux si une boutique n'est plus permise : un compte peut changer de boutique après sa demande d'export. */
+    public static function mayRead(User $user, array $shopIds): bool
+    {
+        return $shopIds !== [] && array_diff($shopIds, self::shopsOf($user)) === [];
     }
 
     /** @return list<int> boutiques lisibles : toutes pour le patron, archivées comprises, la sienne pour les autres */

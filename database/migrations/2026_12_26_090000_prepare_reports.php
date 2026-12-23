@@ -39,6 +39,7 @@ return new class extends Migration
             $table->string('status', 20);
             $table->string('path', 255)->nullable();
             $table->string('error', 255)->nullable();
+            $table->boolean('with_costs')->default(false);
             $table->timestamp('expires_at')->index();
             $table->string('idempotency_key', 64)->unique();
             $table->timestamps();

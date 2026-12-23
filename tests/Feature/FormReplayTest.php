@@ -4,10 +4,12 @@ namespace Tests\Feature;
 
 use App\Enums\CashBucket;
 use App\Enums\CashPlace;
+use App\Jobs\GenerateReportExport;
 use App\Models\Device;
 use App\Models\Sale;
 use App\Support\ShopContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Feature\Concerns\BuildsCredits;
@@ -48,12 +50,25 @@ class FormReplayTest extends TestCase
         ];
     }
 
+    public function test_fichier_de_rapport(): void
+    {
+        $form = ['rapport' => 'caisse', 'format' => 'pdf', 'date' => '2026-12-23', 'idempotency_key' => 'k1'];
+        $this->actAs($this->patron);
+        Bus::fake();
+        $this->assertReplayed('/rapports/fichiers', $form, ['rapport' => 'stock', 'format' => 'xlsx'] + $form,
+            'Caisse du jour (PDF) : fichier demandé.', 'Caisse du jour (PDF) demandé');
+        Bus::assertDispatchedTimes(GenerateReportExport::class, 1);
+        $this->gerantA->givePermissionTo('rapports.voir');
+        $this->actAs($this->gerantA);
+        $this->post('/rapports/fichiers', $form)->assertForbidden();
+    }
+
     /** @return array<string, mixed> */
     private function written(): array
     {
         $tables = ['sales', 'sale_items', 'payments', 'cash_movements', 'cash_collections', 'stock_movements', 'devices', 'products',
             'stock_transfers', 'stock_transfer_items', 'after_sales', 'trade_ins', 'trade_in_checks', 'device_repairs', 'activity_log',
-            'credit_plans', 'installments', 'credit_payments', 'credit_allocations'];
+            'credit_plans', 'installments', 'credit_payments', 'credit_allocations', 'report_exports'];
 
         return array_map(fn (string $table) => DB::table($table)->orderBy('id')->get()->toArray(), array_combine($tables, $tables));
     }

@@ -32,7 +32,7 @@ class TrendSignals
         if ($enough && $m['sales'] > 0 && $m['salesBefore'] > 0) {
             [$now, $before] = [$m['profit'] / $m['sales'] * 100, $m['profitBefore'] / $m['salesBefore'] * 100];
             if (round($now - $before, 6) <= -3) {
-                $add('La marge baisse : '.self::pct($now).' des ventes contre '.self::pct($before).'.', 'benefice');
+                $add('La marge baisse : '.Section::format($now, 'percent').' des ventes contre '.Section::format($before, 'percent').'.', 'benefice');
             }
         }
 

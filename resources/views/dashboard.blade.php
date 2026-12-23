@@ -1,6 +1,13 @@
 <x-layouts.app title="Accueil">
-    <h1 class="text-xl font-semibold text-slate-900">Accueil</h1>
-    <p class="mt-1 text-sm text-slate-600">{{ $user->name }} · {{ config('nonke_permissions.roles.'.$user->roleName()) }}</p>
+    <div class="flex items-start justify-between gap-3">
+        <div class="min-w-0">
+            <h1 class="text-xl font-semibold text-slate-900">Accueil</h1>
+            <p class="mt-1 text-sm text-slate-600">{{ $user->name }} · {{ config('nonke_permissions.roles.'.$user->roleName()) }}</p>
+        </div>
+        @if ($user->can('rapports.voir') && $user->can('marges.voir'))
+            <a href="{{ route('rapports.show', 'evolution') }}" class="btn-secondary h-11 shrink-0 px-4 text-sm"><x-icon name="chart" /> Évolution</a>
+        @endif
+    </div>
 
     @if ($sales)
         <section class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Ventes">
@@ -76,8 +83,14 @@
         </section>
     @endif
 
-    @if ($suppliers['soon'] > 0 || $suppliers['lateCount'] > 0 || $suppliers['returnsAlert'] > 0)
+    @if ($suppliers['due'] > 0 || $suppliers['returnsAlert'] > 0)
         <section class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Fournisseurs">
+            @if ($shops->isNotEmpty() && $suppliers['due'] > 0)
+                <a href="{{ route('fournisseurs.index', ['tri' => 'solde']) }}" class="rounded-field border border-slate-200 bg-white px-4 py-3 hover:bg-slate-50">
+                    <p class="text-sm text-slate-600">À payer aux fournisseurs</p>
+                    <p class="text-lg font-semibold text-slate-900 tabular">{{ fcfa($suppliers['due']) }}</p>
+                </a>
+            @endif
             @if ($suppliers['soon'] > 0)
                 <a href="{{ route('fournisseurs.index', ['tri' => 'solde']) }}" class="rounded-field border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900 hover:bg-amber-100">
                     <p class="text-sm">À payer dans les 7 jours</p>
@@ -182,10 +195,22 @@
             @else
                 <ul class="mt-3 divide-y divide-slate-100 rounded-field border border-slate-200 bg-white">
                     @foreach ($shops as $s)
-                        <li class="flex items-center justify-between gap-3 px-4 py-3">
+                        @php $p = $perShop[$s->id]; @endphp
+                        <li class="flex items-start justify-between gap-3 px-4 py-3">
                             <div class="min-w-0">
-                                <p class="truncate text-sm font-medium text-slate-900">{{ $s->displayName() }}</p>
-                                <p class="text-xs text-slate-500">Reçus {{ $s->receipt_prefix }} · {{ $s->staff_count }} {{ Str::plural('compte', $s->staff_count) }}</p>
+                                <p class="font-medium text-slate-900">{{ $s->displayName() }}</p>
+                                <p class="text-sm text-slate-700 tabular">{{ $p['sales'] }} {{ $p['sales'] > 1 ? 'ventes' : 'vente' }} aujourd'hui{{ $p['sales'] > 0 ? ', '.fcfa($p['total']) : '' }}</p>
+                                <p class="text-sm text-slate-600 tabular">Tiroir {{ fcfa($p['drawer']) }}, coffre {{ fcfa($p['safe']) }}</p>
+                                @php
+                                    $alerts = array_filter([
+                                        $p['late'] ? $p['late'].($p['late'] > 1 ? ' crédits' : ' crédit').' en retard' : null,
+                                        $p['alert'] ? $p['alert'].($p['alert'] > 1 ? ' transferts' : ' transfert').' en alerte' : null,
+                                        $p['below'] ? $p['below'].($p['below'] > 1 ? ' accessoires' : ' accessoire').' sous le seuil' : null,
+                                    ]);
+                                    $calm = $p['transit'] - $p['alert'];
+                                @endphp
+                                @if ($alerts)<p class="text-sm font-medium text-red-700">{{ ucfirst(implode(', ', $alerts)) }}</p>@endif
+                                @if ($calm > 0)<p class="text-sm text-slate-600">{{ $calm }} {{ $calm > 1 ? 'transferts' : 'transfert' }} en transit</p>@endif
                             </div>
                             <form method="POST" action="{{ route('shop-context.update') }}">
                                 @csrf

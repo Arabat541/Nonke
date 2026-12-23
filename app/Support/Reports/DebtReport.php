@@ -55,7 +55,7 @@ class DebtReport extends Report
             new Section('Trocs de la période', $this->columns($filters, [
                 'at' => ['Date', 'date'], 'shop' => ['Boutique', 'text'], 'number' => ['Reçu', 'text'], 'customer' => ['Client', 'text'], 'sold' => ['Téléphone cédé', 'text'],
                 'traded' => ['Téléphone repris', 'text'], 'price' => ['Prix du cédé', 'money'], 'final' => ['Prix de reprise', 'money'], 'topup' => ['Complément', 'money'], 'status' => ['Statut', 'text'],
-            ]), $trades()->with(['customer', 'items', 'tradeIn'])->select('sales.*')->orderByDesc('trade_ins.created_at')->orderByDesc('sales.id'),
+            ]), $trades()->with(['customer', 'items', 'tradeIn' => fn ($q) => $q->withoutGlobalScope('shop')])->select('sales.*')->orderByDesc('trade_ins.created_at')->orderByDesc('sales.id'),
                 fn ($page) => $page->map(fn (Sale $s) => [
                     'at' => $s->tradeIn->created_at, 'shop' => $names[$s->shop_id], 'number' => $s->displayNumber(), 'customer' => $s->customer?->name, 'sold' => $s->items->first()?->label,
                     'traded' => $s->tradeIn->label, 'price' => $s->total, 'final' => $s->tradeIn->final_price, 'topup' => $s->amountDue(), 'status' => $s->status->label(),

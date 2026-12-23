@@ -37,7 +37,7 @@ class NavigationStockTest extends TestCase
     {
         $labels = array_column(Navigation::for(User::factory()->patron()->create()), 'label');
 
-        $this->assertSame(['Accueil', 'Vendre', 'Ventes', 'Stock', 'Clients', 'Crédits', 'Caisse', 'SAV', 'Transferts', 'Inventaires', 'Fournisseurs', 'Catalogue', 'Boutiques', 'Comptes', 'Journal', 'Réglages'], $labels);
+        $this->assertSame(['Accueil', 'Vendre', 'Ventes', 'Stock', 'Clients', 'Crédits', 'Caisse', 'SAV', 'Transferts', 'Inventaires', 'Fournisseurs', 'Rapports', 'Catalogue', 'Boutiques', 'Comptes', 'Journal', 'Réglages'], $labels);
     }
 
     public function test_la_barre_du_bas_a_au_plus_cinq_entrees(): void
