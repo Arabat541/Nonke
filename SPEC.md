@@ -130,7 +130,7 @@ Chaque rapport accepte un filtre boutique : une, plusieurs ou toutes. Le patron 
 
 - Index sur la boutique et la date pour toutes les grandes tables, pagination partout.
 - Rapports regroupés calculés par requêtes d’agrégation, exports PDF et Excel lancés en tâche de fond.
-- Hébergement : les trois boutiques de départ restent sur le compte Hostinger existant si le test de charge de l’étape 9 le confirme ; un plan Hostinger Cloud ou un VPS dès que le réseau dépasse quelques boutiques, à confirmer sur la charge réelle.
+- Hébergement : les trois boutiques de départ restent sur le compte Hostinger existant si le test de charge de l’étape 10 le confirme ; un plan Hostinger Cloud ou un VPS dès que le réseau dépasse quelques boutiques, à confirmer sur la charge réelle.
 - Fichiers privés (pièces d’identité, contrats) rangés dans un dossier par boutique.
 - Trois boutiques ouvrent au départ : Abengourou et deux autres. Hypothèse : Abengourou démarre seule pendant l’essai de deux semaines, avant l’ouverture des deux autres. Les boutiques suivantes n’ont pas de date.
 - Le patron ajoute une boutique lui-même, sans développeur : il remplit sa fiche boutique, crée son gérant et ses vendeurs, puis saisit son stock et ses prix. Les trois boutiques de départ ne sont pas un cas particulier dans le code.
@@ -363,7 +363,7 @@ L’interface est pensée d’abord pour le téléphone, puis adaptée à l’or
 - Caisse : mouvements du jour, sorties, dépenses récurrentes à approuver, clôture en trois temps (comptage, vérification, puis clôture).
 - Fournisseurs : liste (recherche, solde et retard avec le droit de voir les montants), fiche fournisseur (coordonnées, bouton Appeler et lien WhatsApp, arrivages et reste dû, paiements, avoirs, retours), payer un fournisseur, nouveau retour fournisseur, fiche retour avec la réponse ligne par ligne. Onglet « Factures fournisseurs » du stock, qui liste toutes les factures de la boutique. Nouvel arrivage avec choix du fournisseur et bloc « Règlement » ; fiche arrivage avec reste dû et état ; fiche appareil avec fournisseur et fin de garantie fournisseur. Accueil : fournisseurs à payer cette semaine, paiements en retard, retours en alerte.
 - Rapports.
-- Paramètres : plafond de remise, acompte minimum, durée maximale d’un crédit, barème des pénalités de retard, délai d’alerte des transferts, déductions du formulaire d’état, utilisateurs et droits.
+- Paramètres : plafond de remise, acompte minimum, durée maximale d’un crédit, barème des pénalités de retard, délai d’alerte des transferts, délai avant qu’un appareil dorme, déductions du formulaire d’état, utilisateurs et droits.
 - Journal d’activité.
 
 ## Rapports du patron
@@ -380,6 +380,16 @@ Six rapports répondent aux questions du patron, tous réservés au droit « voi
 | Achats et qualité par fournisseur | Montant acheté, nombre d’appareils et d’accessoires, appareils rendus et taux de retour, avoirs obtenus, bénéfice des appareils vendus venant de ce fournisseur | Période, boutique, fournisseur, neuf ou occasion |
 
 Le rapport « Bénéfice par téléphone » gagne une colonne et un filtre fournisseur ; dans « Caisse du jour », les paiements fournisseur et les remboursements d’avoir apparaissent comme des lignes à part. Le total du rapport « Dettes fournisseurs » égale la somme du grand livre fournisseur, boutique par boutique et au total. Le tableau de bord regroupé gagne une tuile « À payer aux fournisseurs ».
+
+**Décisions du 23 déc. 2026 sur les rapports**
+
+- **Évolution de l’activité** : une page en plus des six rapports, pour décider. Elle compare la période choisie (mois en cours, mois dernier, semaine, 30 jours) à la précédente sur le même nombre de jours, et montre dans le temps les ventes, le bénéfice, les dépenses, l’argent encaissé, les dettes des clients et des fournisseurs, et le stock (nombre, valeur, entrées et sorties). Elle liste les modèles qui rapportent, ceux qui dorment, les boutiques, les vendeurs, les pertes, et ce qu’il faut surveiller, sans jamais affirmer la cause.
+- **Bénéfice d’un crédit** : compté en entier le jour où le téléphone est remis, avec le reste dû affiché à côté.
+- **Annulation, remboursement, échange** : comptés à leur propre date. Un mois passé ne change plus.
+- **Résultat estimé** = bénéfice + pénalités encaissées − dépenses payées par la caisse, corrigé des écarts de caisse. Une dépense payée hors caisse n’y est pas : ce n’est pas un résultat comptable.
+- Bénéfice, comparaison des boutiques, Évolution et achats par fournisseur demandent aussi le droit de voir les marges. Les autres rapports cachent les coûts sans ce droit, à l’écran comme dans les fichiers.
+- Un appareil « dort » après 60 jours en vente, délai réglable par le patron.
+- Fichiers : PDF jusqu’à 1 000 lignes, Excel jusqu’à 20 000, visibles de leur auteur seul et supprimés après 7 jours.
 
 ## Stack, sécurité, hébergement et sauvegardes
 
@@ -406,7 +416,7 @@ La base technique est Laravel + MySQL sur Hostinger, avec Blade, Alpine.js et Ta
 **Hébergement et sauvegardes**
 
 - Production sur Hostinger, sur le compte Hostinger existant du patron, avec un nom de domaine à acheter plus tard chez Hostinger, pour tout le réseau de boutiques. D’ici là, les essais se font sur l’adresse provisoire fournie par Hostinger. L’hébergement doit monter en gamme avec le nombre de boutiques (voir la section « Plusieurs boutiques »).
-- Sauvegarde quotidienne de la base et des fichiers privés vers un stockage externe, conservée 30 jours.
+- Sauvegarde quotidienne de la base et des fichiers privés vers un stockage externe, Backblaze B2 (décision du 23 déc. 2026), conservée 30 jours. Les sauvegardes contiennent des pièces d’identité : espace B2 privé, fichiers chiffrés avant l’envoi, clés seulement dans le `.env` du serveur. Mise en place à l’étape 10.
 - Un test de restauration complet avant la mise en service, puis un par trimestre.
 
 ## Plan de construction par étapes
@@ -421,7 +431,7 @@ Dix étapes, dans cet ordre, chacune livrée avec ses tests et validée par toi 
 6. **Fournisseurs.** Fiches fournisseurs communes, arrivage rattaché à un fournisseur, achat comptant, en partie ou à crédit avec date limite, grand livre fournisseur par boutique, paiements depuis la caisse, par la banque ou hors caisse, retours fournisseur (avoir, remplacement, réparation), garantie fournisseur sur la fiche appareil, reprise des arrivages déjà saisis. Fin : un arrivage à crédit chez un grossiste, payé en deux fois dont une depuis la caisse, puis un téléphone défectueux renvoyé contre un avoir ; le solde du fournisseur, le stock et la caisse du jour tombent justes.
 7. **Troc.** Déductions réglables, formulaire d’état, prix suggéré, assistant en quatre étapes, entrée du téléphone repris, coût de réparation. Fin : un troc de bout en bout, toutes les règles testées.
 8. **Vente à crédit.** Acompte, échéancier sur trois mois au plus au rythme du client, contrat PDF, personne de référence, contrôle des retards dans toutes les boutiques, retards et pénalités, message WhatsApp, paiement d’échéance. Fin : un crédit suivi jusqu’à son dernier paiement.
-9. **Rapports et exports.** Les six rapports avec filtre boutique, tableau de bord regroupé, exports PDF et Excel. Fin : chaque chiffre recoupe la caisse et le stock, boutique par boutique et au total.
+9. **Rapports et exports.** Les six rapports avec filtre boutique, page « Évolution de l’activité », tableau de bord regroupé, exports PDF et Excel. Fin : chaque chiffre recoupe la caisse et le stock, boutique par boutique et au total.
 10. **Durcissement et mise en service.** Revue de sécurité, test de charge avec des données simulées de plus de dix boutiques (arrivages à crédit et paiements fournisseur compris), saisie des fiches fournisseurs réelles avant l’essai, sauvegarde et test de restauration, suppression des données d’essai, fiches boutique complétées par le patron (logo, adresse et numéros de chaque boutique ; le nom Nonké et les couleurs bleu et blanc sont déjà connus), achat du nom de domaine chez Hostinger et branchement à l’application, prise en main. Fin : un essai de deux semaines en parallèle du cahier papier à Abengourou, sans écart, avant l’ouverture des deux autres boutiques de départ.
 
 Le blocage à distance forme un projet à part, à lancer une fois la V1 stable.

@@ -143,6 +143,8 @@ class RecordTradeIn
             'discount_share' => 0,
             'line_total' => $line['unit_price'],
             'unit_cost' => $line['unit_cost'],
+            'condition' => $line['condition'],
+            'purchase_id' => $line['purchase_id'],
             'previous_status' => $line['previous_status'],
             'label' => $line['label'],
         ]);

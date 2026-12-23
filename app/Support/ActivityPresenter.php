@@ -54,6 +54,7 @@ class ActivityPresenter
         'credit_artci_numero' => 'Numéro ARTCI', 'rccm' => 'Numéro RCCM', 'tax_number' => 'Compte contribuable',
         'mobile_money_phone' => 'Numéro mobile money',
         'transfert_alerte_heures' => 'Alerte des transferts (heures)', 'retour_fournisseur_alerte_jours' => 'Alerte des retours fournisseur (jours)',
+        'stock_dormant_jours' => 'Stock dormant après (jours)',
         'sale_price' => 'Prix de vente', 'alert_threshold' => "Seuil d'alerte", 'imei' => 'IMEI',
         'phone_model_id' => 'Modèle', 'condition' => 'État', 'storage' => 'Capacité', 'color' => 'Couleur',
         'acquisition_cost' => "Prix d'achat", 'repair_cost' => 'Coût de réparation', 'status' => 'Statut', 'archived_at' => 'Archivé le',

@@ -33,6 +33,7 @@ class Settings
         'credit_artci_numero' => null,
         'transfert_alerte_heures' => 24,
         'retour_fournisseur_alerte_jours' => 14,
+        'stock_dormant_jours' => 60,
     ];
 
     public function get(string $key, mixed $default = null): mixed

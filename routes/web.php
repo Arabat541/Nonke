@@ -21,6 +21,8 @@ use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ReceiptController;
 use App\Http\Controllers\RecurringExpenseController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\ReportExportController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SaleWorkflowController;
 use App\Http\Controllers\SettingController;
@@ -55,6 +57,16 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::put('/reglages', [SettingController::class, 'update'])->name('reglages.update');
         Route::get('/reglages/deductions', [DeductionRuleController::class, 'edit'])->name('reglages.deductions.edit');
         Route::put('/reglages/deductions', [DeductionRuleController::class, 'update'])->name('reglages.deductions.update');
+    });
+
+    // Rapports : chaque rapport vérifie en plus ses propres droits.
+    Route::middleware('can:rapports.voir')->prefix('rapports')->name('rapports.')->group(function () {
+        Route::get('/', [ReportController::class, 'index'])->name('index');
+        Route::get('/fichiers', [ReportExportController::class, 'index'])->name('exports.index');
+        Route::post('/fichiers', [ReportExportController::class, 'store'])->name('exports.store');
+        Route::get('/fichiers/{export}', [ReportExportController::class, 'download'])->name('exports.download');
+        Route::post('/fichiers/{export}/relancer', [ReportExportController::class, 'retry'])->name('exports.retry');
+        Route::get('/{report}', [ReportController::class, 'show'])->name('show');
     });
 
     // Stock de la boutique consultée (tous les rôles).
