@@ -69,7 +69,7 @@ class RecordSupplierPayment
         return $this->onceInShopTransaction(
             $shopId,
             $key,
-            $this->paymentWithKey(...),
+            fn (string $key) => $this->paymentWithKey($actor, $key),
             fn () => $this->writePayment($actor, $supplier, $shopId, $source, $place, $bucket, $amount, $reference, $paidOn, $note, $purchase, $key),
         );
     }

@@ -11,6 +11,7 @@ use App\Enums\PurchaseState;
 use App\Enums\SupplierEntryType;
 use App\Enums\SupplierPaymentSource;
 use App\Exceptions\StockRuleViolation;
+use App\Http\Controllers\Concerns\AnnouncesSupplierWrite;
 use App\Http\Requests\PurchaseRequest;
 use App\Models\Accessory;
 use App\Models\Device;
@@ -33,6 +34,8 @@ use Illuminate\View\View;
 
 class PurchaseController extends Controller
 {
+    use AnnouncesSupplierWrite;
+
     /** Onglet « Factures fournisseurs » de la boutique consultée. Montants, état et filtre par état : SupplierAccess::seesAmounts. */
     public function index(Request $request, ShopContext $context): View
     {
@@ -108,7 +111,8 @@ class PurchaseController extends Controller
             throw ValidationException::withMessages($e->errors);
         }
 
-        $redirect = redirect()->route('arrivages.show', $purchase)->with(['status' => 'Facture enregistrée.', 'purchase_saved' => true]);
+        // `purchase_saved` vide le brouillon, au rejeu aussi : gardé après un double appui, il ferait saisir deux fois les mêmes accessoires.
+        $redirect = $this->announce(redirect()->route('arrivages.show', $purchase)->with('purchase_saved', true), $request->user(), $purchase, 'Facture enregistrée.');
 
         if ($warnings = $action->luhnWarnings($purchase)) {
             $redirect->with('warning', 'IMEI à vérifier (clé de contrôle incorrecte) : '.implode(', ', $warnings).'. Corrigez-le sur la fiche appareil si c\'est une erreur de saisie.');
@@ -170,7 +174,7 @@ class PurchaseController extends Controller
         }
 
         try {
-            $action->handle(
+            $payment = $action->handle(
                 $user, $supplier, $purchase->shop_id, SupplierPaymentSource::Caisse, $place, CashBucket::from($data['bucket']),
                 $data['amount'], $data['reference'] ?? null, null, null, $purchase, $data['idempotency_key'],
             );
@@ -178,7 +182,7 @@ class PurchaseController extends Controller
             throw ValidationException::withMessages($e->errors);
         }
 
-        return redirect()->route('arrivages.show', $purchase)->with('status', 'Paiement enregistré.');
+        return $this->announce(redirect()->route('arrivages.show', $purchase), $user, $payment, 'Paiement enregistré.');
     }
 
     /** Correction de compte. Champs et erreurs sous `correction.*` : la fiche porte aussi le formulaire de paiement. */
@@ -193,12 +197,12 @@ class PurchaseController extends Controller
         ], ['correction.amount.not_in' => 'Le montant doit être différent de 0.'], ['correction.amount' => 'montant', 'correction.reason' => 'motif'])['correction'];
 
         try {
-            $action->handle($request->user(), $purchase, $data['amount'], $data['reason'] ?? null, $data['idempotency_key']);
+            $correction = $action->handle($request->user(), $purchase, $data['amount'], $data['reason'] ?? null, $data['idempotency_key']);
         } catch (StockRuleViolation $e) {
             throw ValidationException::withMessages(collect($e->errors)->mapWithKeys(fn (string $message, string $field) => ["correction.{$field}" => $message])->all());
         }
 
-        return redirect()->route('arrivages.show', $purchase)->with('status', 'Correction enregistrée.');
+        return $this->announce(redirect()->route('arrivages.show', $purchase), $request->user(), $correction, 'Correction enregistrée.');
     }
 
     /**

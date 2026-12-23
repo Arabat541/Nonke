@@ -9,6 +9,7 @@ use App\Enums\DeviceCondition;
 use App\Enums\SupplierReturnOutcome;
 use App\Enums\SupplierReturnStatus;
 use App\Exceptions\StockRuleViolation;
+use App\Http\Controllers\Concerns\AnnouncesSupplierWrite;
 use App\Models\Device;
 use App\Models\Product;
 use App\Models\Shop;
@@ -34,6 +35,8 @@ use Illuminate\View\View;
  */
 class SupplierReturnController extends Controller
 {
+    use AnnouncesSupplierWrite;
+
     private const TABS = ['cours' => 'En cours', 'historique' => 'Historique'];
 
     /** Frais de réparation : même plafond que les autres montants saisis, la colonne est un entier de 32 bits. */
@@ -116,8 +119,8 @@ class SupplierReturnController extends Controller
             throw ValidationException::withMessages($e->errors);
         }
 
-        // `return_sent` vide le brouillon : seul un envoi réussi le pose.
-        $redirect = redirect()->route('retours-fournisseur.show', $return)->with(['status' => 'Retour envoyé.', 'return_sent' => true]);
+        // `return_sent` vide le brouillon, au rejeu aussi : gardé après un double appui, il ferait renvoyer deux fois les mêmes accessoires.
+        $redirect = $this->announce(redirect()->route('retours-fournisseur.show', $return)->with('return_sent', true), $user, $return, 'Retour envoyé.');
         if ($warnings = SendSupplierReturn::warnings($return)) {
             $redirect->with('warning', 'Garantie à vérifier avec le fournisseur. '.implode(' ; ', $warnings).'.');
         }
@@ -210,8 +213,8 @@ class SupplierReturnController extends Controller
         }
 
         $closed = $supplierReturn->fresh()->status === SupplierReturnStatus::Clos;
-        $redirect = redirect()->route('retours-fournisseur.show', $supplierReturn)
-            ->with('status', $closed ? 'Réponse enregistrée : le retour est clos.' : 'Réponse enregistrée.');
+        $redirect = $this->announce(redirect()->route('retours-fournisseur.show', $supplierReturn), $request->user(), $answer,
+            $closed ? 'Réponse enregistrée : le retour est clos.' : 'Réponse enregistrée.');
         if (($new = $answer->replacementDevice) && ! Imei::passesLuhn($new->imei)) {
             $redirect->with('warning', "IMEI à vérifier (clé de contrôle incorrecte) : {$new->imei}. Vérifiez-le sur l'appareil reçu.");
         }

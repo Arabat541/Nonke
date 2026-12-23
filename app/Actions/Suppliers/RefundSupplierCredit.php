@@ -50,7 +50,7 @@ class RefundSupplierCredit
         $paidOn = $this->paymentDate($source, $paidOn);
         $note = $this->noteFor($note);
 
-        return $this->onceInShopTransaction($shopId, $key, $this->paymentWithKey(...), function () use ($actor, $supplier, $shopId, $source, $place, $bucket, $amount, $reference, $paidOn, $note, $key) {
+        return $this->onceInShopTransaction($shopId, $key, fn (string $key) => $this->paymentWithKey($actor, $key), function () use ($actor, $supplier, $shopId, $source, $place, $bucket, $amount, $reference, $paidOn, $note, $key) {
             $credit = SupplierAccount::credit($shopId, $supplier->id);
             if ($amount > $credit) {
                 throw new StockRuleViolation(['amount' => 'Avoir disponible : '.fcfa($credit).'.']);

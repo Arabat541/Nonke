@@ -45,7 +45,7 @@ class RecordPurchase
      */
     public function handle(User $actor, array $data): Purchase
     {
-        if ($existing = $this->existing($data['idempotency_key'])) {
+        if ($existing = $this->existing($actor, $data['idempotency_key'])) {
             return $existing;
         }
 
@@ -90,7 +90,7 @@ class RecordPurchase
             });
         } catch (QueryException $e) {
             // Double envoi simultané : le second bute sur le jeton unique, on renvoie le premier.
-            if ($existing = $this->existing($data['idempotency_key'])) {
+            if ($existing = $this->existing($actor, $data['idempotency_key'])) {
                 return $existing;
             }
 
@@ -197,9 +197,15 @@ class RecordPurchase
             + (int) array_sum(array_map(fn ($a) => (int) $a['quantity'] * (int) $a['unit_cost'], $accessories));
     }
 
-    private function existing(string $key): ?Purchase
+    /** Un jeton d'une autre boutique est refusé : il ne donne jamais sa facture. */
+    private function existing(User $actor, string $key): ?Purchase
     {
-        return Purchase::withoutGlobalScope('shop')->where('idempotency_key', $key)->first();
+        $purchase = Purchase::withoutGlobalScope('shop')->where('idempotency_key', $key)->first();
+        if ($purchase && ! self::reachesShop($actor, $purchase->shop_id)) {
+            throw new AuthorizationException;
+        }
+
+        return $purchase;
     }
 
     /**

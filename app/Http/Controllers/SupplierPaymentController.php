@@ -9,6 +9,7 @@ use App\Enums\CashBucket;
 use App\Enums\CashPlace;
 use App\Enums\SupplierPaymentSource;
 use App\Exceptions\StockRuleViolation;
+use App\Http\Controllers\Concerns\AnnouncesSupplierWrite;
 use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
@@ -27,6 +28,8 @@ use Illuminate\View\View;
  */
 class SupplierPaymentController extends Controller
 {
+    use AnnouncesSupplierWrite;
+
     public function create(Request $request, Supplier $supplier, ShopContext $context): View
     {
         return view('suppliers.pay', $this->form($request, $supplier, $context, 'due'));
@@ -42,12 +45,12 @@ class SupplierPaymentController extends Controller
                 ?? throw ValidationException::withMessages(['purchase_id' => "Cette facture n'appartient pas à ce compte fournisseur."]);
         }
 
-        $this->run(fn () => $action->handle(
+        $payment = $this->run(fn () => $action->handle(
             $request->user(), $supplier, $data['shop_id'], $data['source'], $data['place'], $data['bucket'], $data['amount'],
             $data['reference'], $data['paid_on'], $data['note'], $purchase, $data['idempotency_key'],
         ));
 
-        return redirect()->route('fournisseurs.show', $supplier)->with('status', 'Paiement enregistré.');
+        return $this->announce(redirect()->route('fournisseurs.show', $supplier), $request->user(), $payment, 'Paiement enregistré.');
     }
 
     public function createRefund(Request $request, Supplier $supplier, ShopContext $context): View
@@ -59,12 +62,12 @@ class SupplierPaymentController extends Controller
     {
         $data = $this->validated($request, $context);
 
-        $this->run(fn () => $action->handle(
+        $refund = $this->run(fn () => $action->handle(
             $request->user(), $supplier, $data['shop_id'], $data['source'], $data['place'], $data['bucket'], $data['amount'],
             $data['reference'], $data['paid_on'], $data['note'], $data['idempotency_key'],
         ));
 
-        return redirect()->route('fournisseurs.show', $supplier)->with('status', 'Remboursement enregistré.');
+        return $this->announce(redirect()->route('fournisseurs.show', $supplier), $request->user(), $refund, 'Remboursement enregistré.');
     }
 
     public function show(Request $request, SupplierPayment $payment): View
@@ -185,10 +188,10 @@ class SupplierPaymentController extends Controller
         ] + $data;
     }
 
-    private function run(callable $fn): void
+    private function run(callable $fn): SupplierPayment
     {
         try {
-            $fn();
+            return $fn();
         } catch (StockRuleViolation $e) {
             throw ValidationException::withMessages($e->errors);
         }

@@ -17,6 +17,7 @@ use App\Models\SupplierPayment;
 use App\Models\User;
 use App\Support\Cash;
 use App\Support\SupplierAccount;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Collection;
 
 /** Écriture d'un paiement fournisseur, de son annulation ou d'un avoir remboursé : document, et ligne de caisse s'il en vient. */
@@ -117,9 +118,15 @@ trait WritesSupplierPayment
         return $payment;
     }
 
-    protected function paymentWithKey(string $key): ?SupplierPayment
+    /** Un jeton d'une autre boutique est refusé : il ne donne jamais son paiement. */
+    protected function paymentWithKey(User $actor, string $key): ?SupplierPayment
     {
-        return SupplierPayment::withoutGlobalScopes()->where('idempotency_key', $key)->first();
+        $payment = SupplierPayment::withoutGlobalScopes()->where('idempotency_key', $key)->first();
+        if ($payment && ! self::reachesShop($actor, $payment->shop_id)) {
+            throw new AuthorizationException;
+        }
+
+        return $payment;
     }
 
     protected function noteFor(?string $note): ?string
