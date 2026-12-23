@@ -40,6 +40,9 @@ class Trend
 
     public readonly int $dormantDays;
 
+    /** Vrai si la boutique avait déjà des ventes, du stock ou des dettes : un 0 d'avant est alors une vraie valeur. */
+    public readonly bool $hasPast;
+
     private const INCOME = ['vente', 'acompte', 'echeance', 'complement_sav', 'remboursement'];
 
     /** @param  list<int>  $shopIds */
@@ -54,14 +57,16 @@ class Trend
         $penalties = Timeline::penalties($shopIds);
         $customers = Timeline::customerDebt($shopIds);
         $suppliers = Timeline::supplierDebt($shopIds);
-        $devices = Timeline::devices($shopIds);
+        $devices = Timeline::devices($shopIds, $start->subDay());
         $parts = Timeline::accessories($shopIds);
         // Les accessoires partent de leur valeur d'aujourd'hui : leur coût moyen arrondi ne se reconstruit pas au franc.
         $partsNow = (int) DB::table('products')->whereIn('shop_id', $shopIds)->sum(DB::raw('quantity * average_cost'));
         $partsDrift = $partsNow - (int) $parts->sum('value');
         $stockValue = fn (CarbonImmutable $on) => Timeline::at($devices, $on) + Timeline::at($parts, $on) + ($parts->where('day', '<=', $on->toDateString())->isEmpty() ? 0 : $partsDrift);
 
-        $figures = function (CarbonImmutable $from, CarbonImmutable $to) use ($profit, $expenses, $gaps, $income, $penalties, $customers, $suppliers, $devices, $parts, $stockValue): array {
+        $flows = array_map(fn (array $types) => $devices->whereIn('type', $types)->values(), Timeline::FLOWS);
+
+        $figures = function (CarbonImmutable $from, CarbonImmutable $to) use ($profit, $expenses, $gaps, $income, $penalties, $customers, $suppliers, $devices, $parts, $stockValue, $flows): array {
             $sum = fn (string $column) => Timeline::between($profit, $from, $to, $column);
             $spent = -Timeline::between($expenses, $from, $to);
             $row = [
@@ -74,8 +79,8 @@ class Trend
             ];
             $row['result'] = $row['profit'] + $row['penalties'] - $spent + $row['gaps'];
             $row['margin'] = $row['sales'] > 0 ? $row['profit'] / $row['sales'] * 100 : null;
-            foreach (Timeline::FLOWS as $name => $types) {
-                $row["flow_{$name}"] = Timeline::between($devices->whereIn('type', $types), $from, $to, 'units');
+            foreach ($flows as $name => $moves) {
+                $row["flow_{$name}"] = Timeline::between($moves, $from, $to, 'units');
             }
 
             return $row;
@@ -84,6 +89,8 @@ class Trend
         $this->steps = array_map(fn (array $step) => ['label' => $step['label']] + $figures($step['from'], $step['to']), $p->steps);
         $now = $figures($p->from, $p->to);
         $before = $figures($p->previousFrom, $p->previousTo);
+
+        $this->hasPast = (bool) array_filter($before);
 
         $plans = CreditPlan::withoutGlobalScopes()->whereIn('shop_id', $shopIds)->where('state', CreditState::EnCours)
             ->with(['installments' => fn ($q) => $q->withoutGlobalScope('shop')])->get();

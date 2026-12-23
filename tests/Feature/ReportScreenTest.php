@@ -57,10 +57,11 @@ class ReportScreenTest extends TestCase
 
     public function test_evolution_dessine_les_courbes_et_dit_sans_comparaison(): void
     {
+        $this->actingAs($this->patron)->get('/rapports/evolution')->assertOk()->assertSee('Pas encore de comparaison')->assertSee('Rien de particulier');
         $this->activity();
         $this->actingAs($this->patron);
         $page = $this->get('/rapports/evolution')->assertOk()->assertSeeInOrder(['À surveiller', "L'essentiel", 'Vend-on plus', 'Le stock suit-il', 'Les modèles qui rapportent'])
-            ->assertSee('Pas encore de comparaison')->assertSee(fcfa(800000))->getContent();
+            ->assertSee(fcfa(800000))->getContent();
         $this->assertSame(8, substr_count($page, '<svg viewBox="0 0 360'));
         $this->assertStringNotContainsString('NAN', $page);
         $this->get('/rapports/evolution?periode=jours')->assertOk()->assertSee('30 derniers jours');

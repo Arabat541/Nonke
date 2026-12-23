@@ -19,10 +19,10 @@
 
 ## Tâches
 
-- [ ] **1. Copies à la vente.** Migration : `sale_items.condition`, `sale_items.purchase_id`, `after_sales.replacement_condition`, `after_sales.replacement_purchase_id`, reprise des lignes existantes, index, table `report_exports`. Écritures : `WritesSaleStock::addLines`, `RecordTradeIn`, `ExchangeDevice`. Réglage `stock_dormant_jours`. Tests : `ReportCopiesTest`.
-- [ ] **2. Calculs de base** (`app/Support/Reports`) : `ReportFilters`, `ProfitEvents::query(array $shopIds)`, `StockTimeline` (`devices()`, `accessories()`), `DebtTimeline` (`customers()`, `suppliers()`). Tests : `ProfitEventsTest`, `StockTimelineTest`.
-- [ ] **3. Six rapports et comparaison** : `Report` (abstraite), `Section`, `Column`, une classe par rapport, `ReportRegistry`. Tests : `ReportsTest` (recoupements, droits, cloisonnement).
-- [ ] **4. Évolution** : `Trend` (période, chiffres, courbes, classements), `TrendSignals::for(...)`. Tests : `TrendTest`, chaque seuil des deux côtés.
-- [ ] **5. Écrans** : `ReportController`, vues génériques, graphiques SVG, menu, tableau de bord regroupé. Tests : `ReportScreenTest`.
-- [ ] **6. Exports** : `ReportExport`, `GenerateReportExport`, Excel, PDF, planificateur, nettoyage. Tests : `ReportExportTest`, cas de `FormReplayTest`.
-- [ ] **7. Fin** : `ReportScenarioTest`, mesure de vitesse sur 50 000 ventes, données d'essai, CLAUDE.md, SPEC.md, Edge, suite complète, PR.
+- [x] **1. Copies à la vente.** Migration : `sale_items.condition`, `sale_items.purchase_id`, `after_sales.replacement_condition`, `after_sales.replacement_purchase_id`, reprise des lignes existantes, index, table `report_exports`. Écritures : `WritesSaleStock::addLines`, `RecordTradeIn`, `ExchangeDevice`. Réglage `stock_dormant_jours`. Tests : `ReportCopiesTest`.
+- [x] **2. Calculs de base** (`app/Support/Reports`) : `ReportFilters`, `ProfitEvents::query(array $shopIds)`, `StockTimeline` (`devices()`, `accessories()`), `DebtTimeline` (`customers()`, `suppliers()`). Tests : `ProfitEventsTest`, `StockTimelineTest`.
+- [x] **3. Six rapports et comparaison** : `Report` (abstraite), `Section`, `Column`, une classe par rapport, `ReportRegistry`. Tests : `ReportsTest` (recoupements, droits, cloisonnement).
+- [x] **4. Évolution** : `Trend` (période, chiffres, courbes, classements), `TrendSignals::for(...)`. Tests : `TrendTest`, chaque seuil des deux côtés.
+- [x] **5. Écrans** : `ReportController`, vues génériques, graphiques SVG, menu, tableau de bord regroupé. Tests : `ReportScreenTest`.
+- [x] **6. Exports** : `ReportExport`, `GenerateReportExport`, Excel, PDF, planificateur, nettoyage. Tests : `ReportExportTest`, cas de `FormReplayTest`.
+- [x] **7. Fin** : `ReportScenarioTest`, mesure de vitesse sur 50 000 ventes, données d'essai, CLAUDE.md, SPEC.md, Edge, suite complète, PR.

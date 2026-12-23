@@ -61,6 +61,16 @@ class TimelineTest extends TestCase
         foreach ([$this->a, $this->b] as $shop) {
             $devices = Device::withoutGlobalScopes()->where('shop_id', $shop->id)->whereIn('status', [DeviceStatus::EnStock, DeviceStatus::PretAVendre, DeviceStatus::AReparer])->get();
             $this->assertSame([$devices->count(), (int) $devices->sum(fn ($d) => $d->costPrice())], $this->stock(now()->toDateString(), [$shop->id]));
+            // Lire depuis une date récente donne le même passé que tout relire.
+            foreach (range(1, 12) as $ago) {
+                $from = CarbonImmutable::today()->subDays($ago);
+                [$short, $full] = [Timeline::devices([$shop->id], $from), Timeline::devices([$shop->id])];
+                foreach ([$from->subDay(), $from, CarbonImmutable::today()] as $day) {
+                    foreach (['units', 'value'] as $column) {
+                        $this->assertSame(Timeline::at($full, $day, $column), Timeline::at($short, $day, $column));
+                    }
+                }
+            }
         }
     }
 
@@ -122,6 +132,11 @@ class TimelineTest extends TestCase
         $this->sell(['imeis' => [$traded->imei], 'payments' => $this->cash(130000)]);
         $moves = Timeline::devices([$this->a->id])->whereIn('type', ['troc', 'vente']);
         $this->assertSame(115000, (int) $moves->where('type', 'troc')->sum('value'));
+
+        // Le coût corrigé après la vente ne change pas la valeur du séjour : elle retombe toujours sur 0.
+        $traded->fresh()->update(['acquisition_cost' => 1]);
+        $moves = Timeline::devices([$this->a->id])->whereIn('type', ['troc']);
+        $this->assertSame(115000, (int) $moves->sum('value'));
     }
 
     public function test_perdu_a_l_inventaire_sort_du_stock(): void

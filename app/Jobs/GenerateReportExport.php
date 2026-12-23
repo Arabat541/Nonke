@@ -40,6 +40,8 @@ class GenerateReportExport implements ShouldQueue
             return;
         }
 
+        // Un PDF de 1 000 lignes prend environ 260 Mo.
+        ini_set('memory_limit', '768M');
         $report = ReportRegistry::find($export->report);
         $filters = ReportFilters::fromInput($report, $user, $export->filters);
         $sections = $report->sections($filters, $user);

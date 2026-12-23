@@ -13,7 +13,9 @@ use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Cell\DefaultValueBinder;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use Tests\Feature\Concerns\BuildsCredits;
@@ -57,6 +59,9 @@ class ReportExportTest extends TestCase
 
     private function open(ReportExport $export): Spreadsheet
     {
+        // Le lecteur garderait sinon les règles d'écriture de nos feuilles, qui changent les nombres lus en textes.
+        Cell::setValueBinder(new DefaultValueBinder);
+
         return IOFactory::load(Storage::disk('local')->path($export->path));
     }
 

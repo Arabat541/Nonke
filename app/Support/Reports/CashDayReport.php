@@ -78,8 +78,8 @@ class CashDayReport extends Report
         }
 
         $sections[] = new Section('Détail des lignes', $this->columns($filters, [
-            'at' => ['Heure', 'datetime'], 'shop' => ['Boutique', 'text'], 'type' => ['Motif', 'text'], 'reason' => ['Précision', 'text'],
-            'place' => ['Lieu', 'text'], 'bucket' => ['Moyen', 'text'], 'user' => ['Par', 'text'], 'amount' => ['Montant', 'money'],
+            'type' => ['Motif', 'text'], 'amount' => ['Montant', 'money'], 'at' => ['Heure', 'datetime'], 'bucket' => ['Moyen', 'text'],
+            'place' => ['Lieu', 'text'], 'reason' => ['Précision', 'text'], 'user' => ['Par', 'text'], 'shop' => ['Boutique', 'text'],
         ]), $lines()->with('user')->orderBy('id'), fn ($rows) => $rows->map(fn (CashMovement $m) => [
             'at' => $m->created_at, 'shop' => $names[$m->shop_id], 'type' => $m->type->label(), 'reason' => $m->reason,
             'place' => $m->place->label(), 'bucket' => $m->bucket->label(), 'user' => $m->user?->name, 'amount' => $m->amount,
@@ -111,9 +111,9 @@ class CashDayReport extends Report
             ])->values()->all();
 
         return new Section('Soldes', $this->columns($filters, [
-            'shop' => ['Boutique', 'text'], 'place' => ['Lieu', 'text'], 'bucket' => ['Moyen', 'text'], 'opening' => ['Au début du jour', 'money'],
-            'in' => ['Entrées', 'money'], 'out' => ['Sorties', 'money'], 'moved' => ['Passages', 'money'], 'gap' => ['Écarts', 'money'], 'closing' => ['À la fin', 'money'],
-        ]), $rows, total: $this->sum($rows, ['opening', 'in', 'out', 'moved', 'gap', 'closing'], [count($filters->shopIds) > 1 ? 'shop' : 'place' => 'Total']),
+            'bucket' => ['Moyen', 'text'], 'place' => ['Lieu', 'text'], 'closing' => ['À la fin', 'money'], 'shop' => ['Boutique', 'text'], 'opening' => ['Au début du jour', 'money'],
+            'in' => ['Entrées', 'money'], 'out' => ['Sorties', 'money'], 'moved' => ['Passages', 'money'], 'gap' => ['Écarts', 'money'],
+        ]), $rows, total: $this->sum($rows, ['opening', 'in', 'out', 'moved', 'gap', 'closing'], ['bucket' => 'Total']),
             empty: 'Aucun argent en caisse à cette date.');
     }
 

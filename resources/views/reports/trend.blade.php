@@ -37,7 +37,7 @@
                         @if ($kpi['change'] !== null)
                             <span @class(['tabular font-semibold', 'text-slate-700' => $up === null || $kpi['upIsGood'] === null, 'text-green-700' => $up !== null && $kpi['upIsGood'] === $up, 'text-red-700' => $up !== null && $kpi['upIsGood'] === ! $up])>{{ $up === null ? '=' : ($up ? '▲' : '▼') }} {{ Section::format(abs($kpi['change']), 'percent') }}</span>
                             <span class="tabular text-slate-500">avant : {{ fcfa($kpi['before']) }}</span>
-                        @elseif ($kpi['before'] !== 0)
+                        @elseif ($trend->hasPast)
                             <span class="tabular text-slate-500">avant : {{ fcfa($kpi['before']) }}</span>
                         @else
                             <span class="text-slate-500">Pas encore de comparaison</span>

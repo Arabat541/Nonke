@@ -182,6 +182,7 @@ Quand le patron consulte « Toutes les boutiques », la liste des boutiques devi
 - Un crédit que le client ne paiera jamais reste dans le bénéfice : il n'existe pas encore de passage en perte. Le reste dû et les retards sont donc affichés à côté.
 - Les accessoires perdus pendant un transfert n'ont pas de quantité dans leur trace : ils ne sont pas chiffrés dans les pertes.
 - L'Évolution devient utile après deux périodes de données, et la comparaison avec l'année précédente viendra quand il y aura une année d'historique.
+- Mesure du 23 déc. 2026 (10 boutiques, 50 000 ventes sur deux ans, MySQL local) : tous les écrans sous 2 secondes, sauf l'Évolution sur 12 mois de toutes les boutiques (environ 2,6 s). Un PDF de 1 000 lignes prend 22 s et 260 Mo, un Excel de 19 000 lignes 48 s et 210 Mo. À remesurer sur Hostinger à l'étape 10.
 - La SPEC place le test de charge à l'étape 9 dans un passage et à l'étape 10 dans le plan : il reste à l'étape 10, la SPEC sera corrigée.
 
 ## Laissé au builder

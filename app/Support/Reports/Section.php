@@ -16,7 +16,8 @@ use Illuminate\Support\Collection;
  */
 class Section
 {
-    private ?int $count = null;
+    /** Nombre de lignes ; donné par le rapport s'il l'a déjà compté. */
+    private ?int $count;
 
     /**
      * @param  array<string, array{0: string, 1: string}>  $columns
@@ -32,7 +33,10 @@ class Section
         public readonly ?array $total = null,
         public readonly ?string $note = null,
         public readonly string $empty = 'Rien à afficher.',
-    ) {}
+        ?int $count = null,
+    ) {
+        $this->count = $count;
+    }
 
     public function count(): int
     {

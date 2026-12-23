@@ -2,6 +2,8 @@
 
 namespace App\Support\Reports;
 
+use App\Enums\DeviceStatus;
+use App\Models\Device;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
@@ -13,6 +15,9 @@ use Illuminate\Support\Facades\DB;
  */
 class Timeline
 {
+    /** Statuts d'un appareil présent en boutique. */
+    private const PRESENT = [DeviceStatus::EnStock, DeviceStatus::PretAVendre, DeviceStatus::AReparer];
+
     /** Familles de mouvements, dans l'ordre d'affichage. */
     public const FLOWS = [
         'entrees' => ['achat', 'troc', 'remplacement_fournisseur'],
@@ -29,22 +34,39 @@ class Timeline
      * perdu à l'inventaire (il était là) et retrouvé (il revient) ; perdu en transfert, il était déjà sorti. Tout son séjour
      * vaut son prix de revient à la sortie, ou celui d'aujourd'hui s'il est encore là : la somme retombe toujours sur 0.
      *
+     * Avec $from, seuls les mouvements depuis cette date sont lus, et une ligne « ouverture » la veille donne le stock d'alors :
+     * celui d'aujourd'hui moins tout ce qui a bougé depuis. Le temps de lecture ne grandit donc pas avec les années.
+     *
      * @param  list<int>  $shopIds
      */
-    public static function devices(array $shopIds): Collection
+    public static function devices(array $shopIds, ?CarbonImmutable $from = null): Collection
     {
         $delta = "CASE WHEN m.quantity <> 0 THEN m.quantity
             WHEN m.type = 'perte' AND m.document_type = 'inventory' THEN -1 WHEN m.type = 'ajustement' THEN 1 ELSE 0 END";
-        $moves = DB::table('stock_movements as m')->where('m.item_type', 'device')->whereIn('m.shop_id', $shopIds)
-            ->whereRaw("({$delta}) <> 0")
-            ->selectRaw("DATE(m.created_at) AS day, m.type, m.item_id, {$delta} AS units, CAST(m.unit_cost AS SIGNED) AS unit_cost,
-                LEAD(CAST(m.unit_cost AS SIGNED)) OVER (PARTITION BY m.shop_id, m.item_id ORDER BY m.id) AS exit_cost");
+        $cost = 'CAST(d.acquisition_cost + d.repair_cost AS SIGNED)';
+        $moves = fn () => DB::table('stock_movements as m')->join('devices as d', 'd.id', '=', 'm.item_id')
+            ->where('m.item_type', 'device')->whereIn('m.shop_id', $shopIds)->whereRaw("({$delta}) <> 0")
+            ->when($from, fn ($q) => $q->where('m.created_at', '>=', $from->startOfDay()));
 
-        return DB::query()->fromSub($moves, 'x')->join('devices as d', 'd.id', '=', 'x.item_id')
-            ->groupBy('x.day', 'x.type')->orderBy('x.day')
-            ->selectRaw('x.day, x.type, SUM(x.units) AS units,
-                SUM(x.units * CASE WHEN x.units < 0 THEN x.unit_cost ELSE COALESCE(x.exit_cost, CAST(d.acquisition_cost + d.repair_cost AS SIGNED)) END) AS value')
-            ->get();
+        // Presque tous les appareils sont sortis à leur coût d'aujourd'hui : une lecture simple suffit.
+        $days = $moves()->groupByRaw('DATE(m.created_at), m.type')
+            ->selectRaw("DATE(m.created_at) AS day, m.type, SUM({$delta}) AS units, SUM(({$delta}) * {$cost}) AS value")->get();
+
+        // Les autres (racheté plus tard, réparé ou corrigé après une sortie) reçoivent l'écart avec le coût de chaque séjour.
+        $changed = $moves()->whereRaw("({$delta}) < 0 AND CAST(m.unit_cost AS SIGNED) <> {$cost}")->distinct()->pluck('m.item_id');
+        $stays = $moves()->whereIntegerInRaw('m.item_id', $changed)->selectRaw("DATE(m.created_at) AS day, m.type, {$delta} AS units, CAST(m.unit_cost AS SIGNED) AS unit_cost, {$cost} AS cost,
+            LEAD(CAST(m.unit_cost AS SIGNED)) OVER (PARTITION BY m.shop_id, m.item_id ORDER BY m.id) AS exit_cost");
+
+        $days = $days->concat($changed->isEmpty() ? [] : DB::query()->fromSub($stays, 'x')->groupBy('x.day', 'x.type')
+            ->selectRaw('x.day, x.type, 0 AS units, SUM(x.units * (CASE WHEN x.units < 0 THEN x.unit_cost ELSE COALESCE(x.exit_cost, x.cost) END - x.cost)) AS value')->get());
+
+        if ($from !== null) {
+            $now = Device::withoutGlobalScopes()->toBase()->whereIn('shop_id', $shopIds)->whereIn('status', array_column(self::PRESENT, 'value'))
+                ->selectRaw('COUNT(*) AS units, COALESCE(SUM(acquisition_cost + repair_cost), 0) AS value')->first();
+            $days->push((object) ['day' => $from->subDay()->toDateString(), 'type' => 'ouverture', 'units' => (int) $now->units - (int) $days->sum('units'), 'value' => (int) $now->value - (int) $days->sum('value')]);
+        }
+
+        return $days;
     }
 
     /** Mouvements d'accessoires par jour et par type, mêmes colonnes. @param list<int> $shopIds */
@@ -109,13 +131,21 @@ class Timeline
     /** Somme jusqu'à cette date comprise. */
     public static function at(Collection $days, CarbonImmutable $date, string $column = 'value'): int
     {
-        return (int) $days->where('day', '<=', $date->toDateString())->sum($column);
+        return self::between($days, null, $date, $column);
     }
 
     /** Somme entre deux dates comprises. */
-    public static function between(Collection $days, CarbonImmutable $from, CarbonImmutable $to, string $column = 'value'): int
+    public static function between(Collection $days, ?CarbonImmutable $from, CarbonImmutable $to, string $column = 'value'): int
     {
-        return (int) $days->whereBetween('day', [$from->toDateString(), $to->toDateString()])->sum($column);
+        // Boucle simple : la page Évolution fait ce calcul des centaines de fois.
+        [$first, $last, $sum] = [$from?->toDateString() ?? '', $to->toDateString(), 0];
+        foreach ($days as $row) {
+            if ($row->day >= $first && $row->day <= $last) {
+                $sum += (int) $row->{$column};
+            }
+        }
+
+        return $sum;
     }
 
     private static function daily(Builder $rows): Collection

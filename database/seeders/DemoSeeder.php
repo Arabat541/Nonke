@@ -9,7 +9,9 @@ use App\Actions\AfterSales\RefundAfterSale;
 use App\Actions\AfterSales\StartRepair;
 use App\Actions\Cash\ApproveRecurringExpense;
 use App\Actions\Cash\CloseCash;
+use App\Actions\Cash\CollectSafe;
 use App\Actions\Cash\CountCash;
+use App\Actions\Cash\RecordExpense;
 use App\Actions\Cash\ReviewCashCount;
 use App\Actions\CreateUser;
 use App\Actions\Credits\RecordCredit;
@@ -66,6 +68,7 @@ use RuntimeException;
  * (une approuvée, une à approuver par le patron), un arrivage partiellement payé, un SAV par décision,
  * trois fournisseurs avec une facture payée comptant, une en retard, un retour clos par un avoir et un retour en cours,
  * les déductions du troc, deux trocs payés (un ancien téléphone à réparer, l'autre réparé et en vente) et un troc à valider ;
+ * dix semaines de ventes passées dans les deux boutiques (page Évolution) ;
  * des crédits : un soldé, un en retard et un en cours dans la seconde boutique, un à signer dans la première. Mot de passe de tous les comptes : « password ».
  *
  *   php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder
@@ -202,6 +205,8 @@ class DemoSeeder extends Seeder
         User::where('phone', '0202020201')->first()?->givePermissionTo('stock.acheter', 'fournisseurs.payer');
         $grossiste = Supplier::create(['name' => 'Grossiste Adjamé', 'payment_terms_days' => 30, 'warranty_days' => 90]);
 
+        $this->seedHistory($patron, $recordPurchase, $shopIds, $grossiste, $models->pluck('id', 'name')->all());
+
         Auth::login($patron);
         $imei = 352099000000000;
         foreach ($shopIds as $n => $shopId) {
@@ -227,6 +232,61 @@ class DemoSeeder extends Seeder
         $this->seedTransfersAndInventory($patron, $shopIds, $accessories[0]);
         $this->seedSales($shopIds, $accessories[0]);
         Auth::logout();
+    }
+
+    /**
+     * Étape 9 : dix semaines de ventes au comptant, avant tout le reste, pour que la page Évolution ait un passé. La première
+     * boutique progresse, la seconde ralentit ; trois tablettes sans prix dorment dans la seconde. Chaque arrivage est payé
+     * par la banque et vendu en entier, la caisse est clôturée puis collectée : rien ne reste pour la suite des essais.
+     *
+     * @param  list<int>  $shopIds
+     * @param  array<string, int>  $models
+     */
+    private function seedHistory(User $patron, RecordPurchase $recordPurchase, array $shopIds, Supplier $supplier, array $models): void
+    {
+        $end = Carbon::now();
+        $catalog = [['Galaxy A15', 'neuf', 95000, 120000], ['Spark 20', 'neuf', 55000, 72000], ['iPhone 11', 'occasion', 115000, 150000], ['Hot 40i', 'neuf', 65000, 85000]];
+        $imei = 352098000000000;
+        $customer = Customer::create(['name' => 'Client de passage', 'phone' => '0505050599', 'origin_shop_id' => $shopIds[0]]);
+
+        foreach ($shopIds as $n => $shopId) {
+            [$gerant, $vendeur] = array_map(fn (string $role) => User::where('shop_id', $shopId)->whereHas('roles', fn ($q) => $q->where('name', $role))->firstOrFail(), ['gerant', 'vendeur']);
+            // Téléphones vendus par semaine, de la plus ancienne à la dernière.
+            foreach ($n === 0 ? [2, 2, 3, 3, 3, 4, 4, 5, 5, 5] : [4, 4, 5, 4, 4, 3, 2, 2, 1, 1] as $week => $count) {
+                $monday = $end->copy()->subDays(7 * (10 - $week) + 2);
+                Carbon::setTestNow($monday);
+                $lines = array_map(function (int $i) use (&$imei, $catalog, $models, $week) {
+                    [$model, $condition, $cost, $price] = $catalog[($i + $week) % 4];
+
+                    return ['phone_model_id' => $models[$model], 'imei' => (string) $imei++, 'condition' => $condition, 'acquisition_cost' => $cost,
+                        'sale_price' => $price, 'storage' => '128 Go', 'color' => 'Noir'];
+                }, range(0, $count - 1));
+                $tablets = $n === 1 && $week === 0 ? array_map(function () use (&$imei, $models) {
+                    return ['phone_model_id' => $models['Galaxy Tab A9'], 'imei' => (string) $imei++, 'condition' => 'neuf', 'acquisition_cost' => 85000, 'storage' => '64 Go', 'color' => 'Gris'];
+                }, range(1, 3)) : [];
+                $this->actAs($patron);
+                $recordPurchase->handle($patron, ['shop_id' => $shopId, 'supplier_id' => $supplier->id, 'invoice_number' => 'H-'.$n.$week, 'purchased_on' => now()->toDateString(),
+                    'idempotency_key' => (string) Str::uuid(), 'devices' => [...$lines, ...$tablets], 'accessories' => [],
+                    'settlement' => ['mode' => 'entier', 'source' => 'banque', 'reference' => 'VIR-H'.$n.$week]]);
+
+                $this->actAs($vendeur);
+                foreach ($lines as $i => $line) {
+                    Carbon::setTestNow($monday->copy()->addDays($i)->setTime(11 + $i, 15));
+                    app(RecordSale::class)->handle($vendeur, ['shop_id' => $shopId, 'idempotency_key' => (string) Str::uuid(), 'customer_id' => $customer->id, 'warranty_days' => 30,
+                        'discount' => 0, 'imeis' => [$line['imei']], 'accessories' => [], 'payments' => [['method' => 'especes', 'amount' => $line['sale_price']]]]);
+                }
+
+                Carbon::setTestNow($monday->copy()->addDays(5)->setTime(18, 0));
+                $this->actAs($patron);
+                app(RecordExpense::class)->handle($patron, $shopId, CashPlace::Tiroir, CashBucket::Especes, 12000 + 1000 * $week, 'Transport et internet', null, (string) Str::uuid());
+                if ($week % 3 === 0) {
+                    $this->closeCash($vendeur, $gerant, $shopId);
+                    $this->actAs($patron);
+                    app(CollectSafe::class)->handle($patron, $shopId, Cash::balances($shopId, CashPlace::Coffre), null, (string) Str::uuid());
+                }
+            }
+        }
+        Carbon::setTestNow($end);
     }
 
     /**

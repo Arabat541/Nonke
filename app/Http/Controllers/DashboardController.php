@@ -100,7 +100,7 @@ class DashboardController extends Controller
      */
     private static function perShop(Collection $shops, array $today): array
     {
-        $sales = Sale::where('status', SaleStatus::Payee)->whereBetween('paid_at', $today)->toBase()->groupBy('shop_id')
+        $sales = Sale::whereIn('shop_id', $shops->modelKeys())->where('status', SaleStatus::Payee)->whereBetween('paid_at', $today)->toBase()->groupBy('shop_id')
             ->selectRaw('shop_id, COUNT(*) AS n, SUM(total) AS total')->get()->keyBy('shop_id');
         $cash = CashMovement::toBase()->groupBy('shop_id', 'place')->selectRaw('shop_id, place, SUM(amount) AS total')->get();
         $late = CreditPlan::late()->toBase()->groupBy('shop_id')->selectRaw('shop_id, COUNT(*) AS n')->pluck('n', 'shop_id');

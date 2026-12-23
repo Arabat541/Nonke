@@ -49,10 +49,10 @@ class ProfitReport extends Report
     {
         $names = $this->shopNames();
         $events = $this->events($filters);
-        $sum = fn ($query) => (array) $query->selectRaw('COALESCE(SUM(e.units), 0) AS units, COALESCE(SUM(e.revenue), 0) AS revenue, COALESCE(SUM(e.cost), 0) AS cost')->first();
-        $rows = [['label' => 'Téléphones et tablettes'] + $this->profit($sum($events()->where('e.item_type', 'device')))];
+        $sums = $events()->groupBy('e.item_type')->selectRaw('e.item_type, SUM(e.units) AS units, SUM(e.revenue) AS revenue, SUM(e.cost) AS cost, COUNT(*) AS n')->get()->keyBy('item_type');
+        $rows = [['label' => 'Téléphones et tablettes'] + $this->profit($sums->get('device'))];
         if ($filters->value('etat') === null && $filters->value('fournisseur') === null) {
-            $rows[] = ['label' => 'Accessoires'] + $this->profit($sum($events()->where('e.item_type', 'product')));
+            $rows[] = ['label' => 'Accessoires'] + $this->profit($sums->get('product'));
         }
 
         return [
@@ -61,11 +61,11 @@ class ProfitReport extends Report
             ], $rows, total: $this->sum($rows, ['units', 'revenue', 'cost', 'profit'], ['label' => 'Total']),
                 note: 'Avant loyer, salaires et autres dépenses. Les réparations SAV sont dans les coûts. Une annulation ou un retour est retiré à sa propre date.'),
             new Section('Détail par téléphone', $this->columns($filters, [
-                'at' => ['Date', 'date'], 'shop' => ['Boutique', 'text'], 'model' => ['Modèle', 'text'], 'imei' => ['IMEI', 'text'], 'kind' => ['Événement', 'text'],
-                'condition' => ['État', 'text'], 'supplier' => ['Fournisseur', 'text'], 'seller' => ['Vendeur', 'text'],
-                'cost' => ['Prix de revient', 'money'], 'revenue' => ['Prix de vente', 'money'], 'profit' => ['Bénéfice', 'money'], 'due' => ['Reste dû', 'money'],
+                'model' => ['Modèle', 'text'], 'at' => ['Date', 'date'], 'profit' => ['Bénéfice', 'money'], 'revenue' => ['Prix de vente', 'money'], 'cost' => ['Prix de revient', 'money'],
+                'due' => ['Reste dû', 'money'], 'kind' => ['Événement', 'text'], 'imei' => ['IMEI', 'text'], 'condition' => ['État', 'text'], 'supplier' => ['Fournisseur', 'text'],
+                'seller' => ['Vendeur', 'text'], 'shop' => ['Boutique', 'text'],
             ]), $events()->where('e.item_type', 'device')->orderByDesc('e.at')->orderByDesc('e.ref')->orderBy('e.kind'),
-                fn (Collection $page) => $this->rows($page, $user, $names), empty: 'Aucun téléphone vendu dans cette période.'),
+                fn (Collection $page) => $this->rows($page, $user, $names), empty: 'Aucun téléphone vendu dans cette période.', count: (int) ($sums->get('device')->n ?? 0)),
         ];
     }
 
@@ -81,11 +81,11 @@ class ProfitReport extends Report
             ->when($supplier !== null && $supplier !== 'troc', fn ($q) => $q->whereIn('e.purchase_id', DB::table('purchases')->where('supplier_id', $supplier)->select('id')));
     }
 
-    private function profit(array $sums): array
+    private function profit(?object $sums): array
     {
-        $sums = array_map('intval', $sums);
+        [$units, $revenue, $cost] = [(int) ($sums->units ?? 0), (int) ($sums->revenue ?? 0), (int) ($sums->cost ?? 0)];
 
-        return $sums + ['profit' => $sums['revenue'] - $sums['cost']];
+        return ['units' => $units, 'revenue' => $revenue, 'cost' => $cost, 'profit' => $revenue - $cost];
     }
 
     private function rows(Collection $page, User $user, array $names): Collection
