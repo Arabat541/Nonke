@@ -8,6 +8,7 @@ use App\Actions\Stock\SendTransfer;
 use App\Actions\Stock\SettleTransfer;
 use App\Enums\TransferStatus;
 use App\Exceptions\StockRuleViolation;
+use App\Http\Controllers\Concerns\AnnouncesReplay;
 use App\Models\Device;
 use App\Models\Product;
 use App\Models\Shop;
@@ -25,6 +26,8 @@ use Illuminate\View\View;
 
 class StockTransferController extends Controller
 {
+    use AnnouncesReplay;
+
     private const TABS = ['recevoir' => 'À recevoir', 'envoyes' => 'Envoyés', 'regler' => 'À régler', 'historique' => 'Historique'];
 
     public function index(Request $request, ShopContext $context): View
@@ -97,7 +100,11 @@ class StockTransferController extends Controller
             throw ValidationException::withMessages($e->errors);
         }
 
-        return redirect()->route('transferts.show', $transfer)->with('status', 'Transfert envoyé.');
+        // `transfer_sent` vide le brouillon du navigateur, au rejeu aussi.
+        return $this->announceOnce(
+            $transfer, $transfer->from_shop_id, route('transferts.show', $transfer), route('transferts.index'),
+            'Transfert envoyé.', "transfert {$transfer->number} envoyé",
+        )->with('transfer_sent', true);
     }
 
     /** Vérification d'un IMEI à la saisie : seulement dans la boutique d'envoi, réponse générique sinon. */

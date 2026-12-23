@@ -40,7 +40,7 @@ class CollectSafe
         $collected = $this->cleanCollected($collected);
         $note = $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 255) : null;
 
-        $existing = fn (string $key) => CashCollection::withoutGlobalScopes()->where('idempotency_key', $key)->first();
+        $existing = fn (string $key) => $this->ownDocument($actor, CashCollection::withoutGlobalScopes()->where('idempotency_key', $key)->first());
 
         return $this->onceInShopTransaction($shopId, $idempotencyKey, $existing, function () use ($actor, $shopId, $collected, $note, $idempotencyKey) {
             $balances = Cash::balances($shopId, CashPlace::Coffre);

@@ -13,6 +13,7 @@ use App\Enums\CashBucket;
 use App\Enums\CashPlace;
 use App\Enums\PaymentKind;
 use App\Exceptions\StockRuleViolation;
+use App\Http\Controllers\Concerns\AnnouncesReplay;
 use App\Http\Requests\PaymentPartsRequest;
 use App\Models\Activity;
 use App\Models\AfterSale;
@@ -30,10 +31,12 @@ use Illuminate\View\View;
 
 /**
  * SAV : liste, ouverture par IMEI, fiche avec les décisions (droits par allowed()), reçus.
- * Un second envoi d'un formulaire déjà traité renvoie à la fiche avec « Ce SAV est déjà traité. ».
+ * Un second envoi d'une décision déjà traitée renvoie à la fiche avec « Ce SAV est déjà traité. ».
  */
 class AfterSaleController extends Controller
 {
+    use AnnouncesReplay;
+
     private const ALREADY_DONE = 'Ce SAV est déjà traité.';
 
     public function index(Request $request, ShopContext $context): View
@@ -67,9 +70,9 @@ class AfterSaleController extends Controller
             'idempotency_key' => ['required', 'uuid'],
         ], [], ['imei' => 'IMEI', 'reason' => 'motif du retour']);
 
-        // Double envoi : le SAV existe déjà, on le montre.
-        if ($existing = AfterSale::where('idempotency_key', $data['idempotency_key'])->first()) {
-            return $this->alreadyDone($existing);
+        // Avant l'IMEI : au rejeu, il a pu être changé.
+        if ($existing = $action->existing($request->user(), $data['idempotency_key'])) {
+            return $this->announceOpened($existing);
         }
 
         $device = Device::withoutGlobalScope('shop')->where('imei', Imei::normalize($data['imei']))->first();
@@ -79,7 +82,15 @@ class AfterSaleController extends Controller
 
         $afterSale = $this->run(fn () => $action->handle($request->user(), $device, $data['reason'], $data['idempotency_key']));
 
-        return redirect()->route('sav.show', $afterSale)->with('status', "SAV {$afterSale->number} ouvert.");
+        return $this->announceOpened($afterSale);
+    }
+
+    private function announceOpened(AfterSale $afterSale): RedirectResponse
+    {
+        return $this->announceOnce(
+            $afterSale, $afterSale->shop_id, route('sav.show', $afterSale), route('sav.index'),
+            "SAV {$afterSale->number} ouvert.", "SAV {$afterSale->number} ouvert",
+        );
     }
 
     public function show(Request $request, AfterSale $afterSale, ExchangeDevice $exchange): View

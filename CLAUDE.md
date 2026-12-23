@@ -108,6 +108,13 @@ export PATH="/c/laragon/bin/php/php-8.3.37-Win32-vs16-x64:/c/laragon/bin/nodejs/
 - Migration `2026_12_23_060003_backfill_suppliers` (`App\Support\SupplierBackfill`) moved stage 5 purchases and payments into the accounts. Once in production, restore a backup rather than roll it back: stage 5 code cannot represent split or cancelled payments.
 - End-of-stage proof: `tests/Feature/SupplierScenarioTest.php`; `BuildsSuppliers::assertAccountsHold()` checks the account invariants, call it in any test that writes to an account.
 
+## Forms sent twice (idempotency keys)
+
+- A form whose key was already used writes nothing, and its content may have changed (browser Back button): never announce a success. Controllers go through `AnnouncesReplay::announceOnce()` (cash, sale, transfer, SAV opening) or `AnnouncesSupplierWrite::announce()` (suppliers): flash `status` when the document was just created, else flash `replayed` (amber), which says what was recorded the first time and that nothing new was written.
+- The action's key lookup refuses (`AuthorizationException`, 403) a key used by another shop, even for the shop that receives a transfer; only the patron passes, and the message then names the shop when it is not the one he views. An action that takes a key returns its document, so the controller can tell the two cases apart.
+- Browser drafts are cleared by their own flash (`sale_saved_shop`, `transfer_sent`, `purchase_saved`, `return_sent`), set on a replay too.
+- Tests: `FormReplayTest`, `SupplierReplayTest`; add a case there for every new form with a key.
+
 ## Build order
 
 Ten stages, in order, one git branch per stage, each delivered with tests and validated by the owner before the next (see "Plan de construction par étapes" in SPEC.md): 1 foundations & shops → 2 catalog & stock → 3 transfers & inventory → 4 customers & cash sale → 5 cash register & after-sales → 6 suppliers → 7 trade-in → 8 credit → 9 reports → 10 hardening & go-live. Stage 6 was added on 2026-12-22; its [design](docs/superpowers/specs/2026-12-23-etape-6-fournisseurs-design.md) prevails over the earlier [scoping note](docs/superpowers/specs/2026-12-22-etape-6-fournisseurs-cadrage.md). Remote locking, offline mode, auto SMS/WhatsApp, mobile-money APIs and detailed repair tracking are out of V1.

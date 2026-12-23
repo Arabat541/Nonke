@@ -39,7 +39,7 @@ class RecordSale
      */
     public function handle(User $actor, array $data): Sale
     {
-        if ($existing = $this->existing($data['idempotency_key'])) {
+        if ($existing = $this->replayed($actor, $data['idempotency_key'])) {
             return $existing;
         }
 
@@ -65,7 +65,7 @@ class RecordSale
             return DB::transaction(fn () => $this->record($actor, $data, $shopId, $imeis, $accessories, $discount, $warranty));
         } catch (QueryException|StockRuleViolation $e) {
             // Double envoi : l'autre requête a commis entre-temps (clé unique, ou appareil déjà vendu).
-            if ($existing = $this->existing($data['idempotency_key'])) {
+            if ($existing = $this->replayed($actor, $data['idempotency_key'])) {
                 return $existing;
             }
 
@@ -167,6 +167,17 @@ class RecordSale
         }
         if ($selfValidated) {
             $this->logSale($actor, $sale, 'Remise validée', ['amount' => $discount, 'validated_by' => $actor->id]);
+        }
+
+        return $sale;
+    }
+
+    /** Un jeton d'une autre boutique est refusé : il ne donne jamais sa vente. */
+    private function replayed(User $actor, string $key): ?Sale
+    {
+        $sale = $this->existing($key);
+        if ($sale && ! self::allowed($actor, $sale->shop_id)) {
+            throw new AuthorizationException;
         }
 
         return $sale;

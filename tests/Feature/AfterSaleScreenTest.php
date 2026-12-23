@@ -106,7 +106,7 @@ class AfterSaleScreenTest extends TestCase
 
         // Second envoi du même formulaire : on montre le SAV, sans erreur ni doublon.
         $this->post(route('sav.store'), ['imei' => $device->imei, 'reason' => 'Écran qui clignote', 'idempotency_key' => $key])
-            ->assertRedirect(route('sav.show', $afterSale))->assertSessionHas('warning', 'Ce SAV est déjà traité.');
+            ->assertRedirect(route('sav.show', $afterSale))->assertSessionHas('replayed');
         $this->assertSame(1, AfterSale::count());
 
         $this->get(route('sav.index'))->assertOk()->assertSee('ABG-S0001');

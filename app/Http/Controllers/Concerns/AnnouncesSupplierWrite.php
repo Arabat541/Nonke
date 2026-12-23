@@ -15,6 +15,8 @@ use Illuminate\Http\RedirectResponse;
 /** Message après l'envoi d'un formulaire fournisseur à jeton : réussite, ou jeton déjà utilisé (rien n'a été écrit). */
 trait AnnouncesSupplierWrite
 {
+    use AnnouncesReplay;
+
     /**
      * $document : ce que l'action a renvoyé. Au rejeu, elle le relit en base : il n'est ni « créé à l'instant », ni, pour une
      * réponse complète (qui modifie sa ligne au lieu d'en créer une), changé à l'instant.
@@ -46,9 +48,8 @@ trait AnnouncesSupplierWrite
             $document instanceof SupplierReturn => ["retour {$document->number} envoyé", $document->sent_at],
             $document instanceof SupplierReturnLine => ["réponse « {$document->outcome->label()} »{$this->answerDetails($user, $document)} enregistrée", $document->resolved_at],
         };
-        $when = $at->isToday() ? $at->format('\à H:i') : $at->format('\l\e d/m/Y \à H:i');
 
-        return "Ce formulaire avait déjà servi : {$what} {$when}. Rien de nouveau n'a été enregistré.";
+        return $this->alreadyUsed($what, $at);
     }
 
     /** « (2 pièces, 3 000 FCFA) ». L'avoir révèle le prix d'achat : `marges.voir` ; les frais : qui voit les montants. */
