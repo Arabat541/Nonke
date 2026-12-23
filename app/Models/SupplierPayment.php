@@ -49,9 +49,10 @@ class SupplierPayment extends Model
         static::deleting(fn () => throw new LogicException('Un paiement fournisseur ne se supprime pas.'));
     }
 
+    /** Null pour un paiement par banque. */
     protected function bucket(): Attribute
     {
-        return Attribute::get(fn () => CashBucket::of($this->method, $this->network));
+        return Attribute::get(fn () => $this->method ? CashBucket::of($this->method, $this->network) : null);
     }
 
     public function supplier(): BelongsTo
@@ -76,10 +77,16 @@ class SupplierPayment extends Model
         return $this->belongsTo(self::class, 'cancels_id')->withoutGlobalScope('shop');
     }
 
-    /** « Tiroir », « Coffre » ou « Hors caisse ». Lit la ligne de caisse : la charger avec les listes. */
+    /** « Tiroir », « Coffre », « Banque » ou « Hors caisse ». Lit la ligne de caisse : la charger avec les listes. */
     public function placeLabel(): string
     {
         return $this->cashMovement?->place->label() ?? $this->source->label();
+    }
+
+    /** « Tiroir, Espèces » ; « Banque » seul. */
+    public function meansLabel(): string
+    {
+        return implode(', ', array_filter([$this->placeLabel(), $this->bucket?->label()]));
     }
 
     /** Lignes du compte écrites par ce paiement : une par facture réglée. */

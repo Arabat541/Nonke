@@ -259,12 +259,12 @@
                                 <option value="{{ $value }}">{{ $label }}</option>
                             @endforeach
                         </select>
-                        <input type="hidden" name="settlement[source]" :value="settlement.from === 'hors_caisse' ? 'hors_caisse' : 'caisse'">
-                        <input type="hidden" name="settlement[place]" :value="settlement.from === 'hors_caisse' ? '' : settlement.from">
+                        <input type="hidden" name="settlement[source]" :value="outside ? settlement.from : 'caisse'">
+                        <input type="hidden" name="settlement[place]" :value="outside ? '' : settlement.from">
                         @error('settlement.source')<p class="field-error">{{ $message }}</p>@enderror
                         @error('settlement.place')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
-                    <div>
+                    <div x-show="settlement.from !== 'banque'">
                         <label for="f-bucket" class="field-label">Moyen</label>
                         <select id="f-bucket" name="settlement[bucket]" class="field-input" x-model="settlement.bucket">
                             @foreach (\App\Enums\CashBucket::cases() as $bucket)
@@ -273,15 +273,15 @@
                         </select>
                         @error('settlement.bucket')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
-                    <div x-show="settlement.bucket !== 'especes'">
-                        <label for="f-reference" class="field-label">Référence de la transaction</label>
+                    <div x-show="settlement.from === 'banque' || settlement.bucket !== 'especes'">
+                        <label for="f-reference" class="field-label" x-text="settlement.from === 'banque' ? 'Référence du virement ou numéro du chèque' : 'Référence de la transaction'">Référence de la transaction</label>
                         <input id="f-reference" name="settlement[reference]" class="field-input tabular" x-model="settlement.reference" maxlength="100" autocomplete="off">
                         @error('settlement.reference')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
                     @if (auth()->user()->isPatron())
-                        <div x-show="settlement.from === 'hors_caisse'">
+                        <div x-show="outside">
                             <label for="f-paid-on" class="field-label">Date du paiement <span class="font-normal text-slate-500">(vide = aujourd'hui)</span></label>
-                            <input id="f-paid-on" name="settlement[paid_on]" type="date" class="field-input" x-model="settlement.paid_on" :max="today" :disabled="settlement.mode === 'credit' || settlement.from !== 'hors_caisse'">
+                            <input id="f-paid-on" name="settlement[paid_on]" type="date" class="field-input" x-model="settlement.paid_on" :max="today" :disabled="settlement.mode === 'credit' || ! outside">
                             @error('settlement.paid_on')<p class="field-error">{{ $message }}</p>@enderror
                         </div>
                     @endif

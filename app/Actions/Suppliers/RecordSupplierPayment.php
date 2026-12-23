@@ -13,8 +13,8 @@ use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 
 /**
- * Paiement d'un fournisseur par une boutique, avec l'argent du tiroir, du coffre (`caisse.coffre` en plus) ou hors
- * caisse (patron seul). Permis pendant un inventaire et pour un fournisseur archivé : sa dette reste à régler.
+ * Paiement d'un fournisseur par une boutique, avec l'argent du tiroir, du coffre (`caisse.coffre` en plus), par la
+ * banque ou hors caisse (patron seul). Permis pendant un inventaire et pour un fournisseur archivé : sa dette reste à régler.
  */
 class RecordSupplierPayment
 {
@@ -23,13 +23,13 @@ class RecordSupplierPayment
     public static function allowed(User $actor, int $shopId, SupplierPaymentSource $source = SupplierPaymentSource::Caisse, ?CashPlace $place = null): bool
     {
         return $actor->can('fournisseurs.payer')
-            && ($source !== SupplierPaymentSource::HorsCaisse || $actor->isPatron())
+            && ($source === SupplierPaymentSource::Caisse || $actor->isPatron())
             && ($place !== CashPlace::Coffre || $actor->can('caisse.coffre'))
             && self::reachesShop($actor, $shopId);
     }
 
     /**
-     * Où l'argent peut être pris ou reçu, à l'écran : lieux de la caisse, et hors caisse pour le patron.
+     * Où l'argent peut être pris ou reçu, à l'écran : lieux de la caisse, et banque ou hors caisse pour le patron.
      *
      * @return array<string, string> valeur => libellé
      */
@@ -38,18 +38,21 @@ class RecordSupplierPayment
         return [
             CashPlace::Tiroir->value => CashPlace::Tiroir->label(),
             ...($actor->can('caisse.coffre') ? [CashPlace::Coffre->value => CashPlace::Coffre->label()] : []),
-            ...($actor->isPatron() ? [SupplierPaymentSource::HorsCaisse->value => SupplierPaymentSource::HorsCaisse->label()] : []),
+            ...($actor->isPatron() ? [
+                SupplierPaymentSource::Banque->value => SupplierPaymentSource::Banque->label(),
+                SupplierPaymentSource::HorsCaisse->value => SupplierPaymentSource::HorsCaisse->label(),
+            ] : []),
         ];
     }
 
-    /** Un jeton déjà utilisé renvoie le paiement existant sans rien écrire. */
+    /** $bucket : null pour la banque, obligatoire sinon. Un jeton déjà utilisé renvoie le paiement existant sans rien écrire. */
     public function handle(
         User $actor,
         Supplier $supplier,
         int $shopId,
         SupplierPaymentSource $source,
         ?CashPlace $place,
-        CashBucket $bucket,
+        ?CashBucket $bucket,
         mixed $amount,
         ?string $reference,
         ?string $paidOn,
@@ -62,7 +65,7 @@ class RecordSupplierPayment
         }
 
         $amount = $this->positiveAmount($amount);
-        $reference = $this->referenceFor($bucket, $reference);
+        [$bucket, $reference] = $this->paymentMeans($source, $bucket, $reference);
         $paidOn = $this->paymentDate($source, $paidOn);
         $note = $this->noteFor($note);
 

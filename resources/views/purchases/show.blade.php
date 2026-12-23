@@ -43,7 +43,7 @@
                         <li class="flex items-start justify-between gap-3 py-2">
                             <div class="min-w-0">
                                 <p class="text-slate-900">@if ($payment)<a href="{{ route('paiements-fournisseur.show', $payment) }}" class="font-medium text-primary hover:underline">{{ $label }}</a>@else{{ $label }}@endif</p>
-                                <p class="break-words text-xs text-slate-500 tabular">{{ ($payment?->paid_on ?? $entry->created_at)?->format('d/m/Y') }}@if ($payment) · {{ $payment->placeLabel() }}, {{ $payment->bucket->label() }}@if ($payment->reference) · {{ $payment->reference }}@endif @endif @if ($entry->reason) · {{ $entry->reason }}@endif @if ($entry->user) · {{ $entry->user->name }}@endif</p>
+                                <p class="break-words text-xs text-slate-500 tabular">{{ ($payment?->paid_on ?? $entry->created_at)?->format('d/m/Y') }}@if ($payment) · {{ $payment->meansLabel() }}@if ($payment->reference) · {{ $payment->reference }}@endif @endif @if ($entry->reason) · {{ $entry->reason }}@endif @if ($entry->user) · {{ $entry->user->name }}@endif</p>
                             </div>
                             <span class="shrink-0 tabular text-slate-900">{{ $entry->amount > 0 ? '+ ' : '− ' }}{{ fcfa(abs($entry->amount)) }}</span>
                         </li>
@@ -97,7 +97,8 @@
                     </div>
                 </form>
                 @if (auth()->user()->isPatron())
-                    <a href="{{ route('fournisseurs.paiements.create', [$purchase->supplier_id, 'boutique' => $purchase->shop_id, 'facture' => $purchase->id]) }}" class="mt-3 inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:underline">Payer hors caisse</a>
+                    <a href="{{ route('fournisseurs.paiements.create', [$purchase->supplier_id, 'boutique' => $purchase->shop_id, 'facture' => $purchase->id, 'place' => 'banque']) }}" class="mt-3 mr-5 inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:underline">Payer par la banque</a>
+                    <a href="{{ route('fournisseurs.paiements.create', [$purchase->supplier_id, 'boutique' => $purchase->shop_id, 'facture' => $purchase->id, 'place' => 'hors_caisse']) }}" class="mt-3 mr-5 inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:underline">Payer hors caisse</a>
                 @endif
             @endif
 

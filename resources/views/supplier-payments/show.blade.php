@@ -22,7 +22,9 @@
         <div class="col-span-2 sm:col-span-3"><dt class="text-slate-500">Montant</dt><dd class="text-xl font-semibold text-slate-900 tabular">{{ fcfa($payment->amount) }}</dd></div>
         <div><dt class="text-slate-500">Date</dt><dd class="font-medium text-slate-900 tabular">{{ $payment->paid_on->format('d/m/Y') }}</dd></div>
         <div><dt class="text-slate-500">Lieu</dt><dd class="font-medium text-slate-900">{{ $payment->placeLabel() }}</dd></div>
-        <div><dt class="text-slate-500">Moyen</dt><dd class="font-medium text-slate-900">{{ $payment->bucket->label() }}</dd></div>
+        @if ($payment->bucket)
+            <div><dt class="text-slate-500">Moyen</dt><dd class="font-medium text-slate-900">{{ $payment->bucket->label() }}</dd></div>
+        @endif
         @if ($payment->reference)
             <div><dt class="text-slate-500">Référence</dt><dd class="break-words font-medium text-slate-900 tabular">{{ $payment->reference }}</dd></div>
         @endif
@@ -68,7 +70,7 @@
                         @error('place')<p class="field-error">{{ $message }}</p>@enderror
                     </div>
                 @else
-                    <p class="text-sm text-slate-600">Hors caisse : la caisse ne change pas.</p>
+                    <p class="text-sm text-slate-600">{{ $payment->source->label() }} : la caisse ne change pas.</p>
                 @endif
                 <x-field name="reason" label="Motif" maxlength="255" :required="true" autocomplete="off" />
                 <button type="submit" class="btn-danger w-full sm:w-auto" :disabled="sending">Confirmer l'annulation</button>

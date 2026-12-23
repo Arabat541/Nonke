@@ -133,24 +133,27 @@ class SupplierPaymentController extends Controller
             $request->session()->now('_old_input', ['amount' => ''] + $request->session()->getOldInput());
         }
 
+        $places = RecordSupplierPayment::places($request->user());
+        $asked = (string) $request->query('place');
+
         return [
             'supplier' => $supplier,
             'accounts' => $accounts,
             'gone' => $gone,
-            'places' => RecordSupplierPayment::places($request->user()),
+            'places' => $places,
             'choosesShop' => $request->user()->isPatron(),
             'config' => [
                 'accounts' => $accounts,
                 'shop' => $shop['id'] ?? '',
                 'purchase' => $purchase['id'] ?? '',
-                'place' => old('place', 'tiroir'),
+                'place' => old('place', isset($places[$asked]) ? $asked : 'tiroir'),
                 'amount' => old('amount'),
             ],
         ];
     }
 
     /**
-     * @return array{shop_id: int, source: SupplierPaymentSource, place: ?CashPlace, bucket: CashBucket, amount: mixed, reference: ?string, paid_on: ?string, note: ?string, purchase_id: ?int, idempotency_key: string}
+     * @return array{shop_id: int, source: SupplierPaymentSource, place: ?CashPlace, bucket: ?CashBucket, amount: mixed, reference: ?string, paid_on: ?string, note: ?string, purchase_id: ?int, idempotency_key: string}
      */
     private function validated(Request $request, ShopContext $context): array
     {
@@ -162,7 +165,7 @@ class SupplierPaymentController extends Controller
             'shop_id' => ['required', 'integer', Rule::exists('shops', 'id')],
             'purchase_id' => ['nullable', 'integer'],
             'place' => ['required', Rule::in(array_keys(RecordSupplierPayment::places($user)))],
-            'bucket' => ['required', Rule::enum(CashBucket::class)],
+            'bucket' => ['nullable', 'required_unless:place,banque', Rule::enum(CashBucket::class)],
             'amount' => ['required', 'integer', 'min:1'],
             'reference' => ['nullable', 'string', 'max:100'],
             'paid_on' => ['nullable', 'string'],
@@ -171,6 +174,7 @@ class SupplierPaymentController extends Controller
         ], [
             'shop_id.required' => 'Choisissez la boutique.',
             'shop_id.exists' => 'Choisissez la boutique.',
+            'bucket.required_unless' => 'Choisissez le moyen de paiement.',
             'place.in' => "Vous n'avez pas le droit de choisir ce lieu.",
         ], ['purchase_id' => 'facture', 'place' => 'lieu', 'bucket' => 'moyen', 'amount' => 'montant', 'reference' => 'référence', 'paid_on' => 'date', 'note' => 'note']);
 
@@ -179,9 +183,9 @@ class SupplierPaymentController extends Controller
         return [
             'shop_id' => (int) $data['shop_id'],
             'purchase_id' => isset($data['purchase_id']) ? (int) $data['purchase_id'] : null,
-            'source' => $place ? SupplierPaymentSource::Caisse : SupplierPaymentSource::HorsCaisse,
+            'source' => $place ? SupplierPaymentSource::Caisse : SupplierPaymentSource::from($data['place']),
             'place' => $place,
-            'bucket' => CashBucket::from($data['bucket']),
+            'bucket' => CashBucket::tryFrom($data['bucket'] ?? ''),
             'reference' => $data['reference'] ?? null,
             'paid_on' => $data['paid_on'] ?? null,
             'note' => $data['note'] ?? null,

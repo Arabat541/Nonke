@@ -311,7 +311,7 @@ class DemoSeeder extends Seeder
             'shop_id' => $shopId, 'supplier_id' => Supplier::where('name', 'Fournisseur Essai Accessoires')->value('id'),
             'invoice_number' => 'EA-02', 'purchased_on' => now()->toDateString(), 'idempotency_key' => (string) Str::uuid(),
             'devices' => $devices, 'accessories' => [],
-            'settlement' => ['mode' => 'entier', 'source' => 'hors_caisse', 'bucket' => 'especes'],
+            'settlement' => ['mode' => 'entier', 'source' => 'banque', 'reference' => 'VIR-0001'],
         ]);
 
         $trade = function (int $n, string $model, string $customer, int $start, array $defects, int $suggested, int $final, array $payments) use ($vendeur, $shopId, $devices, $models) {

@@ -16,7 +16,7 @@ use App\Models\User;
 use App\Support\SupplierAccount;
 use Illuminate\Auth\Access\AuthorizationException;
 
-/** Le fournisseur rend en argent tout ou partie de l'avoir disponible d'une boutique : dans sa caisse, ou hors caisse (patron). */
+/** Le fournisseur rend en argent tout ou partie de l'avoir disponible d'une boutique : dans sa caisse, ou par la banque ou hors caisse (patron). */
 class RefundSupplierCredit
 {
     use WritesSupplierPayment;
@@ -34,7 +34,7 @@ class RefundSupplierCredit
         int $shopId,
         SupplierPaymentSource $source,
         ?CashPlace $place,
-        CashBucket $bucket,
+        ?CashBucket $bucket,
         mixed $amount,
         ?string $reference,
         ?string $paidOn,
@@ -46,7 +46,7 @@ class RefundSupplierCredit
         }
 
         $amount = $this->positiveAmount($amount);
-        $reference = $this->referenceFor($bucket, $reference);
+        [$bucket, $reference] = $this->paymentMeans($source, $bucket, $reference);
         $paidOn = $this->paymentDate($source, $paidOn);
         $note = $this->noteFor($note);
 
@@ -69,7 +69,7 @@ class RefundSupplierCredit
             $this->logSupplier($actor, $payment, 'Avoir remboursé', [
                 'supplier' => $supplier->name, 'source' => $source->value,
                 'place' => $source === SupplierPaymentSource::Caisse ? $place->value : null,
-                'bucket' => $bucket->value, 'amount' => $amount, 'reference' => $reference, 'paid_on' => $paidOn, 'note' => $note,
+                'bucket' => $bucket?->value, 'amount' => $amount, 'reference' => $reference, 'paid_on' => $paidOn, 'note' => $note,
                 'balance_before' => $before, 'balance_after' => $before + $amount,
             ]);
 

@@ -59,7 +59,7 @@
                         <a href="{{ route('paiements-fournisseur.show', $payment) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                             <div class="min-w-0 flex-1">
                                 <p class="text-sm font-medium text-slate-900">{{ $payment->kind->label() }}@if ($payment->cancellation) <span class="font-normal text-red-700">· annulé</span>@endif</p>
-                                <p class="mt-0.5 text-xs text-slate-500 tabular">{{ $payment->paid_on->format('d/m/Y') }} · {{ $payment->placeLabel() }}, {{ $payment->bucket->label() }}@if ($payment->user) · {{ $payment->user->name }}@endif @if ($showShop) · {{ $payment->shop->displayName() }}@endif</p>
+                                <p class="mt-0.5 text-xs text-slate-500 tabular">{{ $payment->paid_on->format('d/m/Y') }} · {{ $payment->meansLabel() }}@if ($payment->user) · {{ $payment->user->name }}@endif @if ($showShop) · {{ $payment->shop->displayName() }}@endif</p>
                             </div>
                             <span @class(['shrink-0 text-sm font-medium tabular', 'text-slate-900' => ! $payment->cancellation, 'text-slate-500 line-through' => $payment->cancellation])>{{ fcfa($payment->amount) }}</span>
                             <x-icon name="chevron-right" class="size-4 text-slate-400" />

@@ -27,7 +27,7 @@ trait WritesSupplierPayment
 
     /**
      * À appeler dans une transaction qui a verrouillé la boutique, droits déjà vérifiés, montant, référence et date
-     * déjà contrôlés (positiveAmount, referenceFor, paymentDate). Sans facture choisie, la date limite la plus ancienne
+     * déjà contrôlés (positiveAmount, paymentMeans, paymentDate). Sans facture choisie, la date limite la plus ancienne
      * est réglée d'abord. Le reste dû est relu ici : un écran resté ouvert ne paie jamais trop.
      */
     protected function writePayment(
@@ -36,7 +36,7 @@ trait WritesSupplierPayment
         int $shopId,
         SupplierPaymentSource $source,
         ?CashPlace $place,
-        CashBucket $bucket,
+        ?CashBucket $bucket,
         int $amount,
         ?string $reference,
         string $paidOn,
@@ -72,7 +72,7 @@ trait WritesSupplierPayment
         $this->logSupplier($actor, $payment, 'Fournisseur payé', [
             'supplier' => $supplier->name, 'source' => $source->value,
             'place' => $source === SupplierPaymentSource::Caisse ? $place->value : null,
-            'bucket' => $bucket->value, 'amount' => $amount, 'reference' => $reference, 'paid_on' => $paidOn, 'note' => $note,
+            'bucket' => $bucket?->value, 'amount' => $amount, 'reference' => $reference, 'paid_on' => $paidOn, 'note' => $note,
             'balance_before' => $before, 'balance_after' => $before - $amount,
         ]);
 
@@ -91,7 +91,7 @@ trait WritesSupplierPayment
         int $shopId,
         SupplierPaymentSource $source,
         ?CashPlace $place,
-        CashBucket $bucket,
+        ?CashBucket $bucket,
         int $signed,
         CashMovementType $type,
         string $reason,
@@ -105,8 +105,8 @@ trait WritesSupplierPayment
             'shop_id' => $shopId,
             'supplier_id' => $supplier->id,
             'source' => $source,
-            'method' => $bucket->method(),
-            'network' => $bucket->network(),
+            'method' => $bucket?->method(),
+            'network' => $bucket?->network(),
             'amount' => abs($signed),
             'user_id' => $actor->id,
         ]);
@@ -116,6 +116,27 @@ trait WritesSupplierPayment
         }
 
         return $payment;
+    }
+
+    /**
+     * Moyen et référence contrôlés. Banque : pas de moyen, référence du virement ou numéro du chèque obligatoire.
+     *
+     * @return array{?CashBucket, ?string}
+     */
+    protected function paymentMeans(SupplierPaymentSource $source, ?CashBucket $bucket, ?string $reference): array
+    {
+        if ($source !== SupplierPaymentSource::Banque) {
+            return $bucket
+                ? [$bucket, $this->referenceFor($bucket, $reference)]
+                : throw new StockRuleViolation(['bucket' => 'Choisissez le moyen de paiement.']);
+        }
+
+        $reference = trim((string) $reference);
+        if ($reference === '') {
+            throw new StockRuleViolation(['reference' => 'Indiquez la référence du virement ou le numéro du chèque.']);
+        }
+
+        return [null, mb_substr($reference, 0, 100)];
     }
 
     /** Un jeton d'une autre boutique est refusé : il ne donne jamais son paiement. */
@@ -139,7 +160,7 @@ trait WritesSupplierPayment
         return $note === '' ? null : $note;
     }
 
-    /** Caisse : toujours aujourd'hui. Hors caisse : aujourd'hui par défaut, jamais dans le futur. */
+    /** Caisse : toujours aujourd'hui. Banque et hors caisse : aujourd'hui par défaut, jamais dans le futur. */
     protected function paymentDate(SupplierPaymentSource $source, ?string $paidOn): string
     {
         if ($source === SupplierPaymentSource::Caisse || $paidOn === null || trim($paidOn) === '') {
