@@ -73,7 +73,7 @@ class TradeInForm
         foreach (self::points() as $point => $label) {
             $answer = $answers[$point] ?? null;
             if (! is_string($answer) || ! array_key_exists($answer, self::ANSWERS)) {
-                throw new StockRuleViolation(["answers.$point" => "Répondez au point « {$label} »."]);
+                throw new StockRuleViolation(["trade.answers.$point" => "Répondez au point « {$label} »."]);
             }
             $checks[] = ['point' => $point, 'answer' => $answer, 'deduction' => $answer === 'correct' ? 0 : $amounts[$point][$answer]];
         }
@@ -81,10 +81,10 @@ class TradeInForm
         foreach (self::BLOCKING as $point => [$question, $refusal]) {
             $answer = $answers[$point] ?? null;
             if (! in_array($answer, ['oui', 'non'], true)) {
-                throw new StockRuleViolation(["answers.$point" => "Répondez au point « {$question} »."]);
+                throw new StockRuleViolation(["trade.answers.$point" => "Répondez au point « {$question} »."]);
             }
             if ($answer === 'non') {
-                throw new StockRuleViolation(["answers.$point" => $refusal]);
+                throw new StockRuleViolation(["trade.answers.$point" => $refusal]);
             }
             $checks[] = ['point' => $point, 'answer' => $answer, 'deduction' => 0];
         }

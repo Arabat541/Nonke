@@ -94,7 +94,7 @@ class DeductionRuleTest extends TestCase
             TradeInForm::check($this->answers([$point => 'non']));
             $this->fail('Refus attendu.');
         } catch (StockRuleViolation $e) {
-            $this->assertStringStartsWith('Troc impossible', $e->errors["answers.$point"]);
+            $this->assertStringStartsWith('Troc impossible', $e->errors["trade.answers.$point"]);
         }
     }
 
@@ -105,7 +105,7 @@ class DeductionRuleTest extends TestCase
                 TradeInForm::check($this->answers([$point => $answer]));
                 $this->fail('Refus attendu.');
             } catch (StockRuleViolation $e) {
-                $this->assertArrayHasKey("answers.$point", $e->errors);
+                $this->assertArrayHasKey("trade.answers.$point", $e->errors);
             }
         }
     }

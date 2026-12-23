@@ -9,24 +9,18 @@ use App\Models\Device;
 use App\Models\Shop;
 use App\Models\User;
 
-/** Entrée d'un appareil venu d'un fournisseur : facture, ou remplacement d'un appareil renvoyé. */
+/** Entrée d'un appareil : facture fournisseur, remplacement d'un appareil renvoyé, ou reprise en troc (sans facture). */
 trait EntersDevice
 {
     /**
      * À appeler dans une transaction, avec un IMEI déjà normalisé ; l'appelant écrit le mouvement de stock.
      *
-     * @param  array{phone_model_id: int, condition: mixed, acquisition_cost: int, sale_price: ?int, storage: ?string, color: ?string}  $attributes
+     * @param  array{phone_model_id: int, condition: mixed, acquisition_cost: int, sale_price: ?int, storage: ?string, color: ?string, status?: DeviceStatus, origin?: DeviceOrigin}  $attributes
      * @param  string  $errorKey  champ de l'IMEI à l'écran
      */
-    protected function enterDevice(User $actor, int $shopId, int $purchaseId, string $imei, array $attributes, string $errorKey): Device
+    protected function enterDevice(User $actor, int $shopId, ?int $purchaseId, string $imei, array $attributes, string $errorKey): Device
     {
-        // Unique dans tout le réseau : on cherche hors du filtre de boutique.
-        $device = Device::withoutGlobalScope('shop')->where('imei', $imei)->lockForUpdate()->first();
-
-        if ($device && ! in_array($device->status, DeviceStatus::reopenable(), true)) {
-            $where = $actor->isPatron() ? ' à '.Shop::find($device->shop_id)?->displayName() : '';
-            throw new StockRuleViolation([$errorKey => "Cet IMEI est déjà en stock{$where}."]);
-        }
+        $device = $this->lockEnterable($actor, $imei, $errorKey);
 
         $attributes += [
             'status' => DeviceStatus::EnStock,
@@ -43,5 +37,19 @@ trait EntersDevice
         }
 
         return Device::create(['shop_id' => $shopId, 'imei' => $imei, ...$attributes]);
+    }
+
+    /** Fiche existante de cet IMEI, verrouillée, si elle peut se rouvrir ; null s'il est inconnu, refus s'il est en stock. */
+    protected function lockEnterable(User $actor, string $imei, string $errorKey): ?Device
+    {
+        // Unique dans tout le réseau : on cherche hors du filtre de boutique.
+        $device = Device::withoutGlobalScope('shop')->where('imei', $imei)->lockForUpdate()->first();
+
+        if ($device && ! in_array($device->status, DeviceStatus::reopenable(), true)) {
+            $where = $actor->isPatron() ? ' à '.Shop::find($device->shop_id)?->displayName() : '';
+            throw new StockRuleViolation([$errorKey => "Cet IMEI est déjà en stock{$where}."]);
+        }
+
+        return $device;
     }
 }

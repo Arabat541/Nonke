@@ -23,7 +23,8 @@ class ChangeDiscount
     {
         return $actor->can('ventes.vendre')
             && ($actor->isPatron() || $actor->shop_id === $sale->shop_id)
-            && in_array($sale->status, [SaleStatus::EnAttente, SaleStatus::Refusee], true);
+            && in_array($sale->status, [SaleStatus::EnAttente, SaleStatus::Refusee], true)
+            && ! $sale->isTradeIn(); // un troc se négocie sur le prix de reprise (ChangeTradeInPrice)
     }
 
     public function handle(User $actor, Sale $sale, int $discount): Sale

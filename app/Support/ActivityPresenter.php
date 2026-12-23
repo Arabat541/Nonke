@@ -188,6 +188,11 @@ class ActivityPresenter
         } elseif (isset($properties['amount'])) {
             $add('Remise', fcfa((int) $properties['amount']).(isset($properties['percentage']) ? ' ('.$properties['percentage'].' %)' : ''));
         }
+        if (isset($properties['trade_in_price'])) {
+            $add('Prix de reprise', fcfa((int) $properties['trade_in_price']), isset($properties['trade_in_before']) ? fcfa((int) $properties['trade_in_before']) : '');
+            $add('Prix suggéré', isset($properties['suggested_price']) ? fcfa((int) $properties['suggested_price']) : null);
+        }
+        $add('Ancien téléphone rendu', isset($properties['traded_imei']) ? 'IMEI '.$properties['traded_imei'] : null);
         $add('Motif', $properties['reason'] ?? null);
         $add('Note', $properties['note'] ?? null);
         $add('Remboursé', isset($properties['refunded']) ? fcfa((int) $properties['refunded']) : null);

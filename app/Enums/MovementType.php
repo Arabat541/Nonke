@@ -9,6 +9,7 @@ enum MovementType: string
 {
     case Achat = 'achat';
     case Troc = 'troc';
+    case TrocRendu = 'troc_rendu';
     case Vente = 'vente';
     case Annulation = 'annulation';
     case TransfertSortie = 'transfert_sortie';
@@ -25,6 +26,7 @@ enum MovementType: string
         return match ($this) {
             self::Achat => 'Achat',
             self::Troc => 'Reprise en troc',
+            self::TrocRendu => 'Ancien téléphone rendu au client',
             self::Vente => 'Vente',
             self::Annulation => 'Annulation de vente',
             self::TransfertSortie => 'Transfert envoyé',
