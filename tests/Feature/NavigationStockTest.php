@@ -69,10 +69,10 @@ class NavigationStockTest extends TestCase
         $this->actingAs($gerant)->get('/')
             ->assertSeeText('2 appareils en stock')
             ->assertSeeText('1 accessoire sous le seuil')
-            ->assertDontSee('Nouvel arrivage');
+            ->assertDontSee('Nouvelle facture');
 
         $gerant->givePermissionTo('stock.acheter');
-        $this->actingAs($gerant->fresh())->get('/')->assertSee('Nouvel arrivage');
+        $this->actingAs($gerant->fresh())->get('/')->assertSee('Nouvelle facture');
     }
 
     public function test_le_seeder_de_demo_remplit_le_stock(): void

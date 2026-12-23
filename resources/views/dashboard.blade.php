@@ -91,7 +91,7 @@
     </section>
 
     @can('stock.acheter')
-        <a href="{{ route('arrivages.create') }}" class="btn-primary mt-3 w-full sm:w-auto"><x-icon name="plus" /> Nouvel arrivage</a>
+        <a href="{{ route('arrivages.create') }}" class="btn-primary mt-3 w-full sm:w-auto"><x-icon name="plus" /> Nouvelle facture fournisseur</a>
     @endcan
 
     @if ($shop)

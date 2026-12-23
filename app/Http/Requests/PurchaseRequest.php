@@ -109,7 +109,7 @@ class PurchaseRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'shop_id.required' => 'Choisissez la boutique qui reçoit cet arrivage.',
+            'shop_id.required' => 'Choisissez la boutique qui reçoit cette facture.',
             'supplier_id.required' => 'Choisissez le fournisseur.',
             'supplier_id.exists' => 'Ce fournisseur est archivé ou introuvable.',
             'due_on.after_or_equal' => "La date limite ne peut pas être avant la date de l'achat.",

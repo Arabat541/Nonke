@@ -62,7 +62,7 @@
                 @endforeach
             </ul>
             <datalist id="motifs">
-                <option value="Casse"><option value="Vol"><option value="Erreur de saisie"><option value="Oubli d'arrivage">
+                <option value="Casse"><option value="Vol"><option value="Erreur de saisie"><option value="Facture fournisseur oubliée">
             </datalist>
         @endif
 

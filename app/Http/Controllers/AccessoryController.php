@@ -42,7 +42,7 @@ class AccessoryController extends Controller
     {
         $accessory->update(['is_active' => false]);
 
-        return back()->with('status', "Accessoire {$accessory->name} archivé : il n'est plus proposé dans les arrivages.");
+        return back()->with('status', "Accessoire {$accessory->name} archivé : il n'est plus proposé dans les factures fournisseurs.");
     }
 
     public function restore(Accessory $accessory): RedirectResponse

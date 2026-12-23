@@ -17,7 +17,7 @@
     @if ($open->isEmpty() || $needsShop)
         <form method="POST" action="{{ route('inventaires.store') }}" class="mb-6 rounded-field border border-slate-200 bg-white p-4" x-data="{ envoi: false }" @submit="envoi = true">
             @csrf
-            <p class="mb-3 text-sm text-slate-600">Pendant l'inventaire, la boutique ne peut ni envoyer ni recevoir de transfert, ni enregistrer d'arrivage.</p>
+            <p class="mb-3 text-sm text-slate-600">Pendant l'inventaire, la boutique ne peut ni envoyer ni recevoir de transfert, ni enregistrer de facture fournisseur.</p>
             @if ($needsShop)
                 <label for="f-shop" class="field-label">Boutique</label>
                 <select id="f-shop" name="shop_id" class="field-input mb-3" required>
