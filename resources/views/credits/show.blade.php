@@ -44,9 +44,9 @@
     <dl class="mb-6 grid grid-cols-2 gap-3 rounded-field border border-slate-200 bg-white p-4 text-sm sm:grid-cols-3">
         <div><dt class="text-slate-500">État</dt><dd class="mt-0.5"><x-credits.status :plan="$plan" /></dd></div>
         <div><dt class="text-slate-500">Prix total</dt><dd class="font-medium tabular text-slate-900">{{ fcfa($sale->total) }}</dd></div>
-        @if ($plan->signed_at)
+        @if ($plan->isRunning() || $plan->state === \App\Enums\CreditState::Solde)
             <div><dt class="text-slate-500">Versé sur le prix</dt><dd class="font-medium tabular text-slate-900">{{ fcfa($plan->principalPaid()) }}</dd></div>
-        @else
+        @elseif (! $plan->signed_at)
             <div><dt class="text-slate-500">Acompte à la signature</dt><dd class="font-medium tabular text-slate-900">{{ fcfa($plan->deposit) }}</dd></div>
         @endif
         @if ($plan->isRunning())

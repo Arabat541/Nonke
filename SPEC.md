@@ -200,6 +200,23 @@ Le vendeur saisit une durée en jours à chaque vente. Zéro signifie sans garan
 - Avant d’accorder un crédit, l’app cherche les échéances en retard du client dans toutes les boutiques. S’il en a, le crédit est refusé, sauf accord du patron. Une autre boutique voit seulement l’indicateur « en retard », sans le détail. Les pièces d’identité restent visibles seulement dans la boutique qui les a prises et pour le patron.
 - Un paiement d’échéance crée un encaissement en caisse et réduit le solde dû.
 
+**Précisions décidées à l’étape 8** (validées par toi le 23 déc. 2026 ; le détail est dans le [design de l’étape 8](docs/superpowers/specs/2026-12-23-etape-8-credit-design.md))
+
+- Déroulé : le vendeur prépare le crédit (le téléphone est mis de côté), imprime le contrat en deux exemplaires, le fait signer, le photographie, encaisse l’acompte, puis remet le téléphone. Un contrat vaut pour le jour où il est imprimé ; signé un autre jour, il se refait en un clic.
+- Un contrat porte un seul appareil, avec des accessoires si le client en veut. Les frais de crédit sont à 0.
+- Un contrat signé ne change plus : ni un nouveau réglage, ni un nouveau numéro du client ne le modifie.
+- Rétractation : avec la remise immédiate du téléphone, demandée par écrit, le client peut renoncer pendant 3 jours (réglable de 3 à 7). Aucune échéance n’est encaissée pendant ce délai. L’acompte est rendu en entier.
+- Une remise au-dessus du plafond et un client en retard sont deux accords distincts. Seul le patron accorde un crédit à un client en retard.
+- Un crédit s’encaisse seulement dans la boutique de la vente.
+- Client en défaut : au moins 3 échéances consécutives impayées et 15 jours de retard. L’app prépare la mise en demeure sur WhatsApp et suit son délai de 7 jours.
+- Le message à la personne de référence ne parle jamais d’argent.
+- Un paiement saisi par erreur : le patron seul annule le dernier, avec un motif, et l’argent ressort de la caisse.
+- Vente annulée : tout ce qui a été versé est rendu, pénalités comprises. SAV remboursé : le client reprend ce qu’il a versé sur le prix, moins les accessoires qu’il garde ; les pénalités payées ne sont pas rendues.
+- Un téléphone encore à crédit ne peut être ni repris en troc ni racheté, dans aucune boutique. Un client avec un crédit ouvert ne s’archive pas.
+- Au dernier franc payé, l’app imprime une attestation de fin de paiement.
+- La reprise du téléphone d’un client en défaut (article 10 du contrat) fait l’objet d’un ajout séparé, à livrer avant la mise en service.
+- Le contrat doit être relu par un juriste avant la mise en service, avec la durée de conservation des données (5 ans).
+
 ### Caisse
 
 - Chaque encaissement et chaque sortie porte un moyen de paiement. Pour le mobile money : le réseau, le montant et la référence de transaction.
@@ -262,7 +279,7 @@ La base compte une vingtaine de tables autour de trois objets : l’appareil sui
 | Table | Contenu |
 | --- | --- |
 | users, roles, permissions | Comptes avec boutique de rattachement, rôles et droits réglables par utilisateur |
-| customers | Nom, numéro de téléphone, adresse, pièce d’identité (type, numéro, photo), niveau de fiche (simple ou complète), boutique d’origine |
+| customers | Nom, numéro de téléphone, adresse, niveau de fiche (simple ou complète), boutique d’origine |
 | phone\_models | Marque, modèle, catégorie (téléphone, tablette, autre) |
 | devices | Un appareil par ligne : modèle, IMEI unique, neuf ou occasion, statut, prix de revient, coût de réparation, prix de vente (vide pour un appareil neuf tant que le patron ne l’a pas enregistré), origine (achat ou troc), dernier arrivage (pour le fournisseur et la fin de garantie fournisseur) |
 | products | Accessoires : nom, catégorie, quantité en stock, seuil d’alerte, prix d’achat, prix de vente |
@@ -274,8 +291,10 @@ La base compte une vingtaine de tables autour de trois objets : l’appareil sui
 | device\_repairs | Réparation terminée d’un appareil du stock : coût, tiroir ou coffre, moyen, note, auteur |
 | deduction\_rules | Groupe, point contrôlé, réponse, montant de déduction réglable |
 | payments | Montant, moyen, réseau et référence mobile money, vente ou échéance liée, utilisateur |
-| credit\_plans | Vente à crédit : acompte, rythme (jour, semaine ou mois), nombre d’échéances, minimum par échéance, personne de référence, photo du contrat signé, consentement au blocage |
-| installments | Échéance : date, montant, montant payé, pénalité, pénalité payée, statut (à venir, payée, en retard) |
+| customer\_identities | Pièce d’identité d’un client, prise par une boutique : type, numéro, délivrance, expiration, photo privée |
+| credit\_plans | Vente à crédit : numéro de contrat, état, acompte, rythme (jour, semaine ou mois), montant par échéance, personne de référence, accord du patron, contrat figé avec son barème et ses délais, photos du contrat signé, fin de rétractation, mise en demeure, consentement au blocage |
+| installments | Échéance : date, montant, montant payé, pénalité payée, pénalité annulée par le patron ; le statut et la pénalité due se calculent à la lecture |
+| credit\_payments, credit\_allocations | Paiement d’échéance en ajout seul : numéro de reçu, montant, part du prix et part de pénalité, reste à payer, annulation liée ; et sa répartition par échéance |
 | cash\_movements | Entrées et sorties de caisse avec moyen de paiement et motif |
 | recurring\_expenses | Dépenses récurrentes d’une boutique : libellé, montant prévu, rythme, prochaine échéance, approuvable par le gérant, active ou non |
 | cash\_closings | Clôture du jour : solde calculé, montant compté, écart, note, compté par, vérifié par, date de vérification, clôturé par, date de clôture |
@@ -311,6 +330,7 @@ Trois rôles existent au départ : patron, gérant et vendeur. Le gérant est d�
 | Fixer le prix de vente d’un appareil neuf | Oui | Non | Non |
 | Saisir un coût de réparation | Oui | Non | Non |
 | Créer une vente à crédit | Oui | Oui | Oui |
+| Gérer les crédits en difficulté (rétractation, mise en demeure) | Oui | Oui | Non |
 | Annuler une vente | Oui | Non | Non |
 | Enregistrer une sortie de caisse | Oui | Non | Non |
 | Approuver une dépense récurrente prévue par le patron | Oui | Oui | Non |
@@ -338,6 +358,7 @@ L’interface est pensée d’abord pour le téléphone, puis adaptée à l’or
 - Stock : appareils et accessoires, filtres par statut, alertes de seuil, prix de vente modifiables par le patron et le gérant (pour un appareil neuf, par le patron seul).
 - Fiche appareil : IMEI, historique complet (achat ou troc, réparation, vente), prix de revient.
 - Clients : liste, fiche, historique d’achats et de dettes, indicateur de retard dans une autre boutique.
+- Nouveau crédit, en quatre étapes : article, client et référence, échéancier, vérification. Fiche crédit : contrat à imprimer, signature, paiements, échéancier et pénalités.
 - Crédits et retards : échéanciers, retards triés, message WhatsApp préparé.
 - Caisse : mouvements du jour, sorties, dépenses récurrentes à approuver, clôture en trois temps (comptage, vérification, puis clôture).
 - Fournisseurs : liste (recherche, solde et retard avec le droit de voir les montants), fiche fournisseur (coordonnées, bouton Appeler et lien WhatsApp, arrivages et reste dû, paiements, avoirs, retours), payer un fournisseur, nouveau retour fournisseur, fiche retour avec la réponse ligne par ligne. Onglet « Factures fournisseurs » du stock, qui liste toutes les factures de la boutique. Nouvel arrivage avec choix du fournisseur et bloc « Règlement » ; fiche arrivage avec reste dû et état ; fiche appareil avec fournisseur et fin de garantie fournisseur. Accueil : fournisseurs à payer cette semaine, paiements en retard, retours en alerte.

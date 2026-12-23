@@ -34,7 +34,7 @@
     @else
         <ul class="divide-y divide-slate-100 rounded-field border border-slate-200 bg-white">
             @foreach ($plans as $plan)
-                @include('credits._row', ['showCustomer' => true])
+                @include('credits._row', ['showCustomer' => true, 'remind' => in_array($tab, ['retard', 'semaine'], true)])
             @endforeach
         </ul>
         <div class="mt-4">{{ $plans->links() }}</div>

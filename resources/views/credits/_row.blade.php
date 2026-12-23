@@ -19,4 +19,10 @@
         </div>
         <x-icon name="chevron-right" class="size-4 text-slate-400" />
     </a>
+    @if (($remind ?? false) && $plan->isRunning() && $next)
+        <div class="px-4 pb-3">
+            <a href="{{ \App\Support\CreditMessages::link($plan->customer->phone, \App\Support\CreditMessages::reminder($plan)) }}" target="_blank" rel="noopener"
+               class="btn-secondary w-full sm:w-auto" aria-label="WhatsApp à {{ $plan->customer->name }}">WhatsApp</a>
+        </div>
+    @endif
 </li>

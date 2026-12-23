@@ -149,7 +149,7 @@
     </table>
     <p style="margin-top: 6px">Témoin, si le contrat est lu dans une autre langue. Nom : ______________________ Signature : ______________________</p>
 
-    <h1 class="break">Annexe 1. Échéancier du contrat n° {{ $number }}</h1>
+    <h1 style="margin-top: 24px">Annexe 1. Échéancier du contrat n° {{ $number }}</h1>
     <table>
         <thead><tr><th>N°</th><th>Date</th><th class="right">Montant minimum</th><th>Payé le</th><th>Montant payé</th><th>Pénalité</th><th>Reçu n°</th></tr></thead>
         <tbody>
