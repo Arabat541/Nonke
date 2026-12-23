@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\SupplierReturnStatus;
 use App\Http\Requests\SupplierRequest;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
+use App\Models\SupplierReturn;
 use App\Support\Phone;
 use App\Support\ShopContext;
 use App\Support\SupplierAccess;
@@ -106,10 +108,15 @@ class SupplierController extends Controller
     public function archive(Supplier $supplier): RedirectResponse
     {
         DB::transaction(function () use ($supplier) {
-            // Attend une facture en cours d'enregistrement (verrou partagé de RecordPurchase) avant de lire les comptes.
+            // Attend une facture ou un retour en cours d'enregistrement (verrou partagé de LocksSupplier) avant de lire.
             $locked = Supplier::whereKey($supplier->id)->lockForUpdate()->firstOrFail();
             if (! SupplierAccount::isSettled($locked->id)) {
                 throw ValidationException::withMessages(['general' => "{$locked->name} a encore un reste dû ou un avoir dans une boutique : soldez son compte avant d'archiver la fiche."]);
+            }
+
+            // Dans toutes les boutiques, même si le patron n'en consulte qu'une.
+            if (SupplierReturn::withoutGlobalScope('shop')->where('supplier_id', $locked->id)->where('status', SupplierReturnStatus::Envoye)->exists()) {
+                throw ValidationException::withMessages(['general' => "{$locked->name} a encore un retour sans réponse : notez sa réponse ou annulez le retour avant d'archiver la fiche."]);
             }
 
             $locked->update(['archived_at' => now()]);

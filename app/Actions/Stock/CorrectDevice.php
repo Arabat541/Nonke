@@ -15,7 +15,7 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Correction d'une erreur de saisie sur la fiche d'un appareil ni vendu, ni réservé, ni en transit, par le patron seul.
+ * Correction d'une erreur de saisie sur la fiche d'un appareil ni vendu, ni réservé, ni en transit, ni renvoyé au fournisseur, par le patron seul.
  * Chaque correction va au journal « stock » avec les valeurs avant et après. Un prix d'achat corrigé change aussi la dette
  * de la facture de l'appareil, dans le compte de la boutique qui l'a acheté (`purchases.total` reste figé).
  */
@@ -27,7 +27,9 @@ class CorrectDevice
 
     public static function allowed(User $actor, Device $device): bool
     {
-        return $actor->isPatron() && ! in_array($device->status, [DeviceStatus::Vendu, DeviceStatus::EnTransit, DeviceStatus::Reserve], true);
+        return $actor->isPatron() && ! in_array($device->status, [
+            DeviceStatus::Vendu, DeviceStatus::EnTransit, DeviceStatus::Reserve, DeviceStatus::RetourFournisseur, DeviceStatus::Rendu,
+        ], true);
     }
 
     /**

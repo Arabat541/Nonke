@@ -2,6 +2,7 @@
 
 namespace App\Actions\Stock;
 
+use App\Actions\Suppliers\Concerns\LocksSupplier;
 use App\Actions\Suppliers\Concerns\WritesSupplierPayment;
 use App\Actions\Suppliers\RecordSupplierPayment;
 use App\Enums\CashBucket;
@@ -35,7 +36,7 @@ use Illuminate\Support\Facades\DB;
  */
 class RecordPurchase
 {
-    use WritesSupplierPayment;
+    use LocksSupplier, WritesSupplierPayment;
 
     /**
      * @param  array{shop_id: int, supplier_id: int, invoice_number: ?string, purchased_on: string, idempotency_key: string,
@@ -111,13 +112,6 @@ class RecordPurchase
         return Device::withoutGlobalScope('shop')->whereIn('id', $ids)->orderBy('id')->pluck('imei')
             ->reject(fn (string $imei) => Imei::passesLuhn($imei))
             ->values()->all();
-    }
-
-    /** Verrou partagé, après la boutique : l'archivage (verrou exclusif) attend cette facture, ou elle voit la fiche archivée. */
-    private function activeSupplier(int $id): Supplier
-    {
-        return Supplier::active()->whereKey($id)->sharedLock()->first()
-            ?? throw new StockRuleViolation(['supplier_id' => 'Ce fournisseur est archivé ou introuvable.']);
     }
 
     /**
@@ -239,7 +233,7 @@ class RecordPurchase
         // Unique dans tout le réseau : on cherche hors du filtre de boutique.
         $device = Device::withoutGlobalScope('shop')->where('imei', $line['imei'])->lockForUpdate()->first();
 
-        if ($device && $device->status !== DeviceStatus::Vendu) {
+        if ($device && ! in_array($device->status, DeviceStatus::reopenable(), true)) {
             $where = $actor->isPatron() ? ' à '.Shop::find($device->shop_id)?->displayName() : '';
             throw new StockRuleViolation(["devices.$index.imei" => "Cet IMEI est déjà en stock{$where}."]);
         }
@@ -258,7 +252,7 @@ class RecordPurchase
         ];
 
         if ($device) {
-            // Un appareil vendu qui revient garde sa ligne : nouveau cycle dans son historique.
+            // Un appareil vendu ou rendu au fournisseur qui revient garde sa ligne : nouveau cycle dans son historique.
             $device->moveToShop($purchase->shop_id)->fill($attributes)->save();
         } else {
             $device = Device::create(['shop_id' => $purchase->shop_id, 'imei' => $line['imei'], ...$attributes]);

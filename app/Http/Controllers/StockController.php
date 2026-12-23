@@ -14,7 +14,9 @@ use Illuminate\View\View;
 
 class StockController extends Controller
 {
-    private const NOT_IN_STOCK = [DeviceStatus::Vendu, DeviceStatus::Reserve, DeviceStatus::Perdu];
+    private const NOT_IN_STOCK = [
+        DeviceStatus::Vendu, DeviceStatus::Reserve, DeviceStatus::Perdu, DeviceStatus::RetourFournisseur, DeviceStatus::Rendu,
+    ];
 
     public function devices(Request $request, ShopContext $context): View
     {
@@ -26,7 +28,7 @@ class StockController extends Controller
 
         $devices = Device::query()
             ->with(['phoneModel', 'shop'])
-            // Sans filtre de statut, les appareils vendus, réservés ou perdus ne sont pas listés : ils ne sont plus en stock.
+            // Sans filtre de statut, les appareils vendus, réservés, perdus, chez le fournisseur ou rendus ne sont pas listés : ils ne sont plus en stock.
             ->when($status, fn ($q) => $q->where('status', $status), fn ($q) => $q->whereNotIn('status', self::NOT_IN_STOCK))
             ->when($condition, fn ($q) => $q->where('condition', $condition))
             ->when($imei !== '', fn ($q) => $q->where('imei', 'like', "%{$imei}%"))
@@ -79,7 +81,7 @@ class StockController extends Controller
     }
 
     /**
-     * Compteurs des onglets : appareils en stock (ni vendus, réservés ni perdus) et accessoires sous le seuil.
+     * Compteurs des onglets : appareils en stock (hors NOT_IN_STOCK) et accessoires sous le seuil.
      *
      * @return array{devices: int, below: int}
      */

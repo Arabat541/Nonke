@@ -19,6 +19,7 @@ use App\Models\StockTransfer;
 use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
 use App\Models\SupplierPayment;
+use App\Models\SupplierReturn;
 use App\Models\User;
 use App\Support\ShopContext;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -62,6 +63,7 @@ class AppServiceProvider extends ServiceProvider
             'supplier' => Supplier::class,
             'supplier_payment' => SupplierPayment::class,
             'supplier_ledger_entry' => SupplierLedgerEntry::class,
+            'supplier_return' => SupplierReturn::class,
         ]);
 
         // Le patron a tous les droits, quelles que soient ses cases.
