@@ -12,15 +12,15 @@ Le troc est le cœur de l'app. Le vendeur, debout devant le client, doit en une 
 
 1. **SAV d'un téléphone obtenu en troc** (23 déc. 2026). La boutique ne donne pas d'argent. Elle répare le téléphone à ses frais, ou le remplace par un autre identique à celui choisi lors du troc. Si l'ancien téléphone du client est encore en boutique et que le client le souhaite, on le lui rend **avec son complément**.
 2. **Un troc n'est jamais à crédit** (23 déc. 2026). Le complément se paie en entier, tout de suite, en un ou plusieurs moyens. Pas d'acompte, à cette étape comme aux suivantes. Remplace « acompte possible » dans la SPEC.
-3. Les règles de la SPEC : prix suggéré, plafond, quatre cas bloquants, complément jamais négatif, un seul reçu.
+3. **Ancien téléphone parti : jamais d'argent** (23 déc. 2026). Le client prend un autre téléphone, en annulation comme en SAV. Le complément ne se rend qu'avec l'ancien téléphone.
+4. Les règles de la SPEC : prix suggéré, plafond, quatre cas bloquants, complément jamais négatif, un seul reçu.
 
 ## À confirmer en validant ce document
 
-1. **Annulation d'un troc** (patron) : on rend le complément et l'ancien téléphone. Si l'ancien téléphone n'est plus en boutique, l'annulation est refusée.
-2. **SAV sans téléphone identique en stock** : la règle de l'étape 5 reste possible, c'est-à-dire un autre modèle au moins aussi cher, le client payant la différence.
-3. **Réparation d'atelier** : son coût sort du tiroir ou du coffre, comme une réparation SAV, sinon la caisse ne tombe pas juste. Le patron peut aussi noter « hors caisse ». Droit : « Saisir un coût de réparation », au patron seul par défaut (tableau de la SPEC).
-4. **Un vendeur peut ajouter un modèle au catalogue pendant un troc**, car le client apporte souvent un modèle que la boutique ne vend pas. Aujourd'hui, seuls le patron et ceux qui achètent du stock le peuvent.
-5. **Déductions à 0 F au départ.** C'est au patron de saisir ses montants ; tant qu'ils sont tous à 0, le prix suggéré égale la valeur de départ et l'écran le signale.
+1. **Quel autre téléphone** : l'identique sans rien payer ; à défaut, un autre au moins aussi cher, le client payant la différence (règle de l'étape 5). Jamais un moins cher, puisque la différence ne se rend pas.
+2. **Réparation d'atelier** : son coût sort du tiroir ou du coffre, comme une réparation SAV, sinon la caisse ne tombe pas juste. Le patron peut aussi noter « hors caisse ». Droit : « Saisir un coût de réparation », au patron seul par défaut (tableau de la SPEC).
+3. **Un vendeur peut ajouter un modèle au catalogue pendant un troc**, car le client apporte souvent un modèle que la boutique ne vend pas. Aujourd'hui, seuls le patron et ceux qui achètent du stock le peuvent.
+4. **Déductions à 0 F au départ.** C'est au patron de saisir ses montants ; tant qu'ils sont tous à 0, le prix suggéré égale la valeur de départ et l'écran le signale.
 
 ## Objectifs, non-objectifs, anti-objectifs
 
@@ -83,7 +83,7 @@ Le troc est le cœur de l'app. Le vendeur, debout devant le client, doit en une 
 Une seule règle pour l'annulation et le SAV. L'ancien téléphone est « encore en boutique » s'il est dans la boutique du troc, `a_reparer`, `en_stock` ou `pret_a_vendre`, et que sa dernière entrée par troc ou achat est ce troc. Déjà réparé, il est rendu quand même et la réparation reste à la charge de la boutique.
 
 - Il sort avec le mouvement `troc_rendu` −1 et le statut `rendu_client` (« Rendu au client »), ni vendable ni compté en stock ; un achat ou un troc ultérieur rouvre sa fiche. S'il avait été vendu par cette même boutique avant le troc, il redevient `vendu` : le client retrouve sa garantie.
-- **Annulation** (`ventes.annuler`, motif) : téléphone cédé remis en stock, ancien téléphone rendu, complément remboursé par moyen de paiement. Refusée si l'ancien téléphone n'est plus en boutique. Les refus de l'étape 5 (SAV en cours, échange) restent.
+- **Annulation** (`ventes.annuler`, motif) : téléphone cédé remis en stock, ancien téléphone rendu, complément remboursé par moyen de paiement. Refusée si l'ancien téléphone n'est plus en boutique : l'écran propose alors « Donner un autre téléphone », qui ouvre un SAV sur la vente et suit les règles d'échange ci-dessous. Pour ce cas seulement, le titulaire de `ventes.annuler` peut ouvrir ce SAV même sans garantie ou après sa fin *(choix du builder : sinon le client n'aurait aucune issue)*. Les refus de l'étape 5 (SAV en cours, échange) restent.
 - **SAV** (`sav.valider`) :
 
 | Décision | Règle pour un troc |
@@ -150,7 +150,7 @@ Le client paie                               50 000 FCFA
 
 ## Tests
 
-Une règle = au moins un test. En particulier : prix suggéré jamais sous 0 ; chacun des quatre cas bloquants ; complément négatif refusé, nul accepté ; plafond au franc près ; validation, refus, changement de prix, abandon ; IMEI déjà en stock, en double entre deux trocs en attente, vendu puis repris, sous SAV ; double envoi ; déductions changées en cours de saisie ; annulation avec ancien téléphone présent, réparé, transféré, revendu ; chaque décision SAV, y compris sur un remplaçant ; réparation et solde de caisse ; inventaire ; droits et cloisonnement ; aucun coût montré sans `marges.voir`. Invariants des étapes 4 et 5 vérifiés après chaque scénario.
+Une règle = au moins un test. En particulier : prix suggéré jamais sous 0 ; chacun des quatre cas bloquants ; complément négatif refusé, nul accepté ; plafond au franc près ; validation, refus, changement de prix, abandon ; IMEI déjà en stock, en double entre deux trocs en attente, vendu puis repris, sous SAV ; double envoi ; déductions changées en cours de saisie ; annulation avec ancien téléphone présent, réparé, transféré, revendu ; ancien téléphone parti : aucun argent rendu, échange possible hors garantie avec `ventes.annuler` seulement ; chaque décision SAV, y compris sur un remplaçant ; réparation et solde de caisse ; inventaire ; droits et cloisonnement ; aucun coût montré sans `marges.voir`. Invariants des étapes 4 et 5 vérifiés après chaque scénario.
 
 **Scénario de fin d'étape** : troc au-dessus du plafond, validé, encaissé en deux moyens, reçu imprimé ; téléphone repris réparé, prix fixé, revendu ; caisse, stock et bénéfices justes au franc.
 
