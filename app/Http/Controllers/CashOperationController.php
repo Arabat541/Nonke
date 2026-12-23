@@ -7,9 +7,13 @@ use App\Actions\Cash\CollectSafe;
 use App\Actions\Cash\MoveSafeToDrawer;
 use App\Actions\Cash\RecordExpense;
 use App\Enums\CashBucket;
+use App\Enums\CashMovementType;
 use App\Enums\CashPlace;
 use App\Exceptions\StockRuleViolation;
+use App\Http\Controllers\Concerns\AnnouncesReplay;
 use App\Http\Requests\CashAmountsRequest;
+use App\Models\CashCollection;
+use App\Models\CashMovement;
 use App\Support\Cash;
 use App\Support\ShopContext;
 use Illuminate\Http\RedirectResponse;
@@ -21,6 +25,8 @@ use Illuminate\View\View;
 /** Saisies manuelles de caisse : dépense libre, passage coffre → tiroir, collecte du coffre, ajustement. */
 class CashOperationController extends Controller
 {
+    use AnnouncesReplay;
+
     public function expenseForm(Request $request, ShopContext $context): View
     {
         $shopId = $context->shopId();
@@ -51,9 +57,9 @@ class CashOperationController extends Controller
             throw ValidationException::withMessages(['place' => "Vous n'avez pas le droit de sortir de l'argent du coffre."]);
         }
 
-        $this->run(fn () => $action->handle($user, $shopId, $place, CashBucket::from($data['bucket']), $data['amount'], $data['reason'] ?? null, $data['reference'] ?? null, $data['idempotency_key']));
+        $movement = $this->run(fn () => $action->handle($user, $shopId, $place, CashBucket::from($data['bucket']), $data['amount'], $data['reason'] ?? null, $data['reference'] ?? null, $data['idempotency_key']));
 
-        return redirect()->route('caisse.index')->with('status', 'Dépense enregistrée.');
+        return $this->announce($movement, 'Dépense enregistrée.');
     }
 
     public function safeMoveForm(Request $request, ShopContext $context): View
@@ -77,9 +83,9 @@ class CashOperationController extends Controller
             'reason' => ['nullable', 'string', 'max:255'],
         ], [], $this->attributes());
 
-        $this->run(fn () => $action->handle($request->user(), $shopId, CashBucket::from($data['bucket']), $data['amount'], $data['reason'] ?? null, $data['reference'] ?? null, $data['idempotency_key']));
+        $movement = $this->run(fn () => $action->handle($request->user(), $shopId, CashBucket::from($data['bucket']), $data['amount'], $data['reason'] ?? null, $data['reference'] ?? null, $data['idempotency_key']));
 
-        return redirect()->route('caisse.index')->with('status', 'Argent passé du coffre au tiroir.');
+        return $this->announce($movement, 'Argent passé du coffre au tiroir.');
     }
 
     public function collectForm(Request $request, ShopContext $context): View
@@ -101,9 +107,9 @@ class CashOperationController extends Controller
         $shopId = $this->requireShop($context);
         abort_unless(CollectSafe::allowed($request->user(), $shopId), 403);
 
-        $this->run(fn () => $action->handle($request->user(), $shopId, $request->amounts(), $request->validated()['note'] ?? null, $request->validated()['idempotency_key']));
+        $collection = $this->run(fn () => $action->handle($request->user(), $shopId, $request->amounts(), $request->validated()['note'] ?? null, $request->validated()['idempotency_key']));
 
-        return redirect()->route('caisse.index')->with('status', 'Collecte enregistrée : le coffre est vidé.');
+        return $this->announce($collection, 'Collecte enregistrée : le coffre est vidé.');
     }
 
     public function adjustForm(Request $request, ShopContext $context): View
@@ -127,9 +133,9 @@ class CashOperationController extends Controller
             'idempotency_key' => ['required', 'uuid'],
         ], [], $this->attributes());
 
-        $this->run(fn () => $action->handle($request->user(), $shopId, CashPlace::from($data['place']), CashBucket::from($data['bucket']), $data['amount'], $data['reason'] ?? null, $data['idempotency_key']));
+        $movement = $this->run(fn () => $action->handle($request->user(), $shopId, CashPlace::from($data['place']), CashBucket::from($data['bucket']), $data['amount'], $data['reason'] ?? null, $data['idempotency_key']));
 
-        return redirect()->route('caisse.index')->with('status', 'Ajustement enregistré.');
+        return $this->announce($movement, 'Ajustement enregistré.');
     }
 
     /** @return array<string, list<mixed>> */
@@ -148,10 +154,24 @@ class CashOperationController extends Controller
         return ['place' => 'lieu', 'bucket' => 'moyen', 'amount' => 'montant', 'reason' => 'motif', 'reference' => 'référence'];
     }
 
-    private function run(callable $fn): void
+    /** Le message de rejeu suit la ligne retrouvée, pas l'écran : ces montants se voient déjà avec le droit de la saisie. */
+    private function announce(CashMovement|CashCollection $document, string $success): RedirectResponse
+    {
+        $recorded = match (true) {
+            $document instanceof CashCollection => 'collecte de '.fcfa(array_sum($document->collected)).' enregistrée',
+            $document->type === CashMovementType::DepuisCoffre => 'passage de '.fcfa(-$document->amount).' du coffre au tiroir enregistré',
+            $document->type === CashMovementType::Ajustement => 'ajustement de '.($document->amount > 0 ? '+' : '').fcfa($document->amount).' enregistré',
+            default => 'dépense de '.fcfa(-$document->amount).' enregistrée',
+        };
+        $url = route('caisse.index');
+
+        return $this->announceOnce($document, $document->shop_id, $url, $url, $success, $recorded);
+    }
+
+    private function run(callable $fn): CashMovement|CashCollection
     {
         try {
-            $fn();
+            return $fn();
         } catch (StockRuleViolation $e) {
             throw ValidationException::withMessages($e->errors);
         }

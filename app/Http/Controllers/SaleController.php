@@ -8,6 +8,7 @@ use App\Enums\DeviceStatus;
 use App\Enums\InventoryStatus;
 use App\Enums\SaleStatus;
 use App\Exceptions\StockRuleViolation;
+use App\Http\Controllers\Concerns\AnnouncesReplay;
 use App\Http\Requests\SaleRequest;
 use App\Models\Activity;
 use App\Models\Device;
@@ -27,6 +28,8 @@ use Illuminate\View\View;
 
 class SaleController extends Controller
 {
+    use AnnouncesReplay;
+
     private const TABS = ['jour' => "Aujourd'hui", 'attente' => 'En attente', 'toutes' => 'Toutes'];
 
     public function create(Request $request, ShopContext $context, Settings $settings): View
@@ -72,9 +75,12 @@ class SaleController extends Controller
             throw ValidationException::withMessages($e->errors);
         }
 
-        return redirect()->route('ventes.show', $sale)
-            ->with('status', $sale->status === SaleStatus::Payee ? 'Vente enregistrée.' : 'Vente envoyée pour validation.')
-            ->with('sale_saved_shop', $sale->shop_id);
+        // `sale_saved_shop` vide le panier du navigateur, au rejeu aussi : gardé, il ferait saisir la vente deux fois.
+        return $this->announceOnce(
+            $sale, $sale->shop_id, route('ventes.show', $sale), route('ventes.index'),
+            $sale->status === SaleStatus::Payee ? 'Vente enregistrée.' : 'Vente envoyée pour validation.',
+            $sale->number !== null ? "vente {$sale->number} enregistrée" : "vente en attente n° {$sale->id} envoyée pour validation",
+        )->with('sale_saved_shop', $sale->shop_id);
     }
 
     /** Recherche d'articles vendables de la boutique : jamais de coût. */

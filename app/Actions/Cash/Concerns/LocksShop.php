@@ -5,6 +5,7 @@ namespace App\Actions\Cash\Concerns;
 use App\Models\CashMovement;
 use App\Models\Shop;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -55,9 +56,26 @@ trait LocksShop
         }
     }
 
-    protected function movementWithKey(string $key): ?CashMovement
+    protected function movementWithKey(User $actor, string $key): ?CashMovement
     {
-        return CashMovement::withoutGlobalScopes()->where('idempotency_key', $key)->first();
+        return $this->ownDocument($actor, CashMovement::withoutGlobalScopes()->where('idempotency_key', $key)->first());
+    }
+
+    /**
+     * Un jeton d'une autre boutique est refusé : il ne donne jamais son document.
+     *
+     * @template T of Model
+     *
+     * @param  T|null  $document
+     * @return T|null
+     */
+    protected function ownDocument(User $actor, ?Model $document): ?Model
+    {
+        if ($document && ! $actor->isPatron() && $actor->shop_id !== $document->shop_id) {
+            throw new AuthorizationException;
+        }
+
+        return $document;
     }
 
     protected function logCash(User $actor, ?Model $subject, int $shopId, string $description, array $properties = []): void

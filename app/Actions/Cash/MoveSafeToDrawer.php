@@ -7,6 +7,7 @@ use App\Actions\Cash\Concerns\LocksShop;
 use App\Enums\CashBucket;
 use App\Enums\CashMovementType;
 use App\Enums\CashPlace;
+use App\Models\CashMovement;
 use App\Models\User;
 use App\Support\Cash;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -21,8 +22,8 @@ class MoveSafeToDrawer
         return $actor->can('caisse.coffre') && self::reachesShop($actor, $shopId);
     }
 
-    /** Un jeton déjà utilisé (porté par la sortie du coffre) ne réécrit rien. */
-    public function handle(User $actor, int $shopId, CashBucket $bucket, mixed $amount, ?string $reason, ?string $reference, ?string $idempotencyKey = null): void
+    /** Renvoie la sortie du coffre, qui porte le jeton ; un jeton déjà utilisé la renvoie sans rien écrire. */
+    public function handle(User $actor, int $shopId, CashBucket $bucket, mixed $amount, ?string $reason, ?string $reference, ?string $idempotencyKey = null): CashMovement
     {
         if (! self::allowed($actor, $shopId)) {
             throw new AuthorizationException;
@@ -32,7 +33,7 @@ class MoveSafeToDrawer
         $reference = $this->referenceFor($bucket, $reference);
         $reason = $reason !== null && trim($reason) !== '' ? mb_substr(trim($reason), 0, 255) : null;
 
-        $this->onceInShopTransaction($shopId, $idempotencyKey, $this->movementWithKey(...), function () use ($actor, $shopId, $bucket, $amount, $reason, $reference, $idempotencyKey) {
+        return $this->onceInShopTransaction($shopId, $idempotencyKey, fn (string $key) => $this->movementWithKey($actor, $key), function () use ($actor, $shopId, $bucket, $amount, $reason, $reference, $idempotencyKey) {
             $out = Cash::write($shopId, CashPlace::Coffre, $bucket, -$amount, CashMovementType::DepuisCoffre, $actor, null, $reason, $reference, $idempotencyKey);
             Cash::write($shopId, CashPlace::Tiroir, $bucket, $amount, CashMovementType::VersTiroir, $actor, null, $reason, $reference);
 

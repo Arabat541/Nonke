@@ -1,5 +1,5 @@
 <x-layouts.app :title="'Transfert '.$transfer->number">
-    @if (session('status'))
+    @if (session('transfer_sent'))
         {{-- Transfert envoyé : le brouillon gardé dans le navigateur n'a plus lieu d'être. --}}
         <script>try { localStorage.removeItem('nonke.transfert.{{ auth()->id() }}'); } catch (e) {}</script>
     @endif

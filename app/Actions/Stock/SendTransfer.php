@@ -30,20 +30,25 @@ class SendTransfer
     /** Statuts qu'un appareil peut avoir pour partir. */
     public const SENDABLE = [DeviceStatus::EnStock, DeviceStatus::AReparer, DeviceStatus::PretAVendre];
 
+    public static function allowed(User $actor, int $fromShopId): bool
+    {
+        return $actor->isPatron() || ($actor->shop_id === $fromShopId && $actor->can('transferts.valider'));
+    }
+
     /**
      * @param  array{from_shop_id: int, to_shop_id: int, idempotency_key: string, note?: ?string,
      *     imeis?: list<string>, accessories?: list<array{product_id: int, quantity: int}>}  $data
      */
     public function handle(User $actor, array $data): StockTransfer
     {
-        if ($existing = $this->existing($data['idempotency_key'])) {
+        if ($existing = $this->existing($actor, $data['idempotency_key'])) {
             return $existing;
         }
 
         $from = (int) $data['from_shop_id'];
         $to = (int) $data['to_shop_id'];
 
-        if (! $actor->isPatron() && ($actor->shop_id !== $from || ! $actor->can('transferts.valider'))) {
+        if (! self::allowed($actor, $from)) {
             throw new AuthorizationException;
         }
 
@@ -87,7 +92,7 @@ class SendTransfer
                 return $transfer;
             });
         } catch (QueryException $e) {
-            if ($existing = $this->existing($data['idempotency_key'])) {
+            if ($existing = $this->existing($actor, $data['idempotency_key'])) {
                 return $existing;
             }
 
@@ -95,9 +100,15 @@ class SendTransfer
         }
     }
 
-    private function existing(string $key): ?StockTransfer
+    /** Un jeton d'une autre boutique est refusé, même par celle qui reçoit le transfert. */
+    private function existing(User $actor, string $key): ?StockTransfer
     {
-        return StockTransfer::withoutGlobalScopes()->where('idempotency_key', $key)->first();
+        $transfer = StockTransfer::withoutGlobalScopes()->where('idempotency_key', $key)->first();
+        if ($transfer && ! self::allowed($actor, $transfer->from_shop_id)) {
+            throw new AuthorizationException;
+        }
+
+        return $transfer;
     }
 
     /** @return list<string> */

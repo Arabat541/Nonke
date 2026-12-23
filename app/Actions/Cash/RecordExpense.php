@@ -35,7 +35,7 @@ class RecordExpense
         $reason = $this->requiredReason($reason);
         $reference = $this->referenceFor($bucket, $reference);
 
-        return $this->onceInShopTransaction($shopId, $idempotencyKey, $this->movementWithKey(...), function () use ($actor, $shopId, $place, $bucket, $amount, $reason, $reference, $idempotencyKey) {
+        return $this->onceInShopTransaction($shopId, $idempotencyKey, fn (string $key) => $this->movementWithKey($actor, $key), function () use ($actor, $shopId, $place, $bucket, $amount, $reason, $reference, $idempotencyKey) {
             $movement = Cash::write($shopId, $place, $bucket, -$amount, CashMovementType::Depense, $actor, null, $reason, $reference, $idempotencyKey);
 
             $this->logCash($actor, $movement, $shopId, 'Dépense enregistrée', [

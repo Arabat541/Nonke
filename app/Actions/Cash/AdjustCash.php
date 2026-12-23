@@ -32,7 +32,7 @@ class AdjustCash
         $signedAmount = $this->signedAmount($signedAmount);
         $reason = $this->requiredReason($reason);
 
-        return $this->onceInShopTransaction($shopId, $idempotencyKey, $this->movementWithKey(...), function () use ($actor, $shopId, $place, $bucket, $signedAmount, $reason, $idempotencyKey) {
+        return $this->onceInShopTransaction($shopId, $idempotencyKey, fn (string $key) => $this->movementWithKey($actor, $key), function () use ($actor, $shopId, $place, $bucket, $signedAmount, $reason, $idempotencyKey) {
             $movement = Cash::write($shopId, $place, $bucket, $signedAmount, CashMovementType::Ajustement, $actor, null, $reason, null, $idempotencyKey);
 
             $this->logCash($actor, $movement, $shopId, 'Caisse ajustée', [

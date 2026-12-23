@@ -30,7 +30,7 @@ class OpenAfterSale
 
     public function handle(User $actor, Device $device, string $reason, string $idempotencyKey): AfterSale
     {
-        if ($existing = $this->existing($idempotencyKey)) {
+        if ($existing = $this->existing($actor, $idempotencyKey)) {
             return $existing;
         }
 
@@ -48,7 +48,7 @@ class OpenAfterSale
             return DB::transaction(function () use ($actor, $device, $reason, $idempotencyKey) {
                 $shop = Shop::whereKey($device->shop_id)->lockForUpdate()->firstOrFail();
 
-                if ($existing = $this->existing($idempotencyKey)) {
+                if ($existing = $this->existing($actor, $idempotencyKey)) {
                     return $existing;
                 }
 
@@ -58,7 +58,7 @@ class OpenAfterSale
             });
         } catch (QueryException $e) {
             // Double envoi simultané : le second bute sur le jeton unique, on renvoie le premier.
-            if ($existing = $this->existing($idempotencyKey)) {
+            if ($existing = $this->existing($actor, $idempotencyKey)) {
                 return $existing;
             }
 
@@ -164,8 +164,14 @@ class OpenAfterSale
         return sprintf('%s-S%04d', $shop->receipt_prefix, $max + 1);
     }
 
-    private function existing(string $key): ?AfterSale
+    /** SAV déjà ouvert avec ce jeton. Un jeton d'une autre boutique est refusé : il ne donne jamais son SAV. */
+    public function existing(User $actor, string $key): ?AfterSale
     {
-        return AfterSale::withoutGlobalScopes()->where('idempotency_key', $key)->first();
+        $afterSale = AfterSale::withoutGlobalScopes()->where('idempotency_key', $key)->first();
+        if ($afterSale && ! $actor->isPatron() && $actor->shop_id !== $afterSale->shop_id) {
+            throw new AuthorizationException;
+        }
+
+        return $afterSale;
     }
 }
