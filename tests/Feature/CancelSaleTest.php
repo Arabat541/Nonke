@@ -2,14 +2,21 @@
 
 namespace Tests\Feature;
 
+use App\Actions\AfterSales\ExchangeDevice;
+use App\Actions\AfterSales\OpenAfterSale;
+use App\Actions\AfterSales\RefundAfterSale;
+use App\Actions\AfterSales\StartRepair;
 use App\Actions\Sales\AbandonSale;
 use App\Actions\Sales\CancelSale;
+use App\Enums\CashBucket;
+use App\Enums\CashPlace;
 use App\Enums\DeviceStatus;
 use App\Enums\MovementType;
 use App\Enums\PaymentKind;
 use App\Enums\SaleStatus;
 use App\Exceptions\StockRuleViolation;
 use App\Models\Activity;
+use App\Models\AfterSale;
 use App\Models\Device;
 use App\Models\Payment;
 use App\Models\Product;
@@ -17,12 +24,13 @@ use App\Models\Sale;
 use App\Models\StockMovement;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Tests\Feature\Concerns\BuildsSales;
+use Illuminate\Support\Str;
+use Tests\Feature\Concerns\BuildsCash;
 use Tests\TestCase;
 
 class CancelSaleTest extends TestCase
 {
-    use BuildsSales, RefreshDatabase;
+    use BuildsCash, RefreshDatabase;
 
     private Device $phone;
 
@@ -192,5 +200,184 @@ class CancelSaleTest extends TestCase
         $this->actAs($this->patron);
         app(CancelSale::class)->handle($this->patron, $sale, 'Erreur');
         $this->assertQuantitiesMatchMovements();
+    }
+
+    /** Vente payée 260 000 avec garantie : appareil 250 000 + accessoire 10 000, payée 200 000 espèces + 60 000 Orange. */
+    private function paidWithWarranty(): Sale
+    {
+        $accessory = $this->productIn($this->a, price: 10000);
+
+        return $this->sell([
+            'warranty_days' => 30,
+            'imeis' => [$this->phone->imei],
+            'accessories' => [['product_id' => $accessory->id, 'quantity' => 1]],
+            'payments' => [
+                ['method' => 'especes', 'amount' => 200000],
+                ['method' => 'mobile_money', 'network' => 'orange', 'reference' => 'OM-1', 'amount' => 60000],
+            ],
+        ]);
+    }
+
+    private function openSav(Device $device): AfterSale
+    {
+        $this->actAs($this->vendeurA);
+
+        return app(OpenAfterSale::class)->handle($this->vendeurA, $device->fresh(), 'Ne charge plus', (string) Str::uuid());
+    }
+
+    private function refundSav(AfterSale $afterSale, CashPlace $place = CashPlace::Tiroir): AfterSale
+    {
+        $this->actAs($this->gerantA);
+
+        return app(RefundAfterSale::class)->handle($this->gerantA, $afterSale, $place, CashBucket::Especes, null);
+    }
+
+    private function assertCancelRefused(Sale $sale, string $field, string $message, CashPlace $place = CashPlace::Tiroir): void
+    {
+        $this->actAs($this->patron);
+        try {
+            app(CancelSale::class)->handle($this->patron, $sale, 'Erreur', $place);
+            $this->fail('Annulation acceptée à tort.');
+        } catch (StockRuleViolation $e) {
+            $this->assertSame([$field => $message], $e->errors);
+        }
+        $this->assertSame(SaleStatus::Payee, $sale->fresh()->status);
+    }
+
+    private function refunds(Sale $sale)
+    {
+        return Payment::withoutGlobalScopes()->where('sale_id', $sale->id)->whereNull('after_sale_id')
+            ->where('kind', PaymentKind::Remboursement)->orderBy('id')->get();
+    }
+
+    public function test_annulation_rembourse_le_net_par_poche(): void
+    {
+        $sale = $this->paidWithWarranty();
+        $this->cashIn($this->a, CashPlace::Coffre, CashBucket::Especes, 250000);
+        $this->refundSav($this->openSav($this->phone), CashPlace::Coffre);
+        $this->assertSame(10000, $sale->fresh()->netPaid());
+
+        $this->actAs($this->patron);
+        $sale = app(CancelSale::class)->handle($this->patron, $sale->fresh(), 'Client mécontent');
+
+        $refunds = $this->refunds($sale);
+        $this->assertCount(1, $refunds);
+        $this->assertSame(10000, $refunds[0]->amount);
+        $this->assertSame('mobile_money', $refunds[0]->method->value);
+        $this->assertSame('orange', $refunds[0]->network->value);
+        $this->assertSame('OM-1', $refunds[0]->reference);
+        $this->assertSame(0, $sale->netPaid());
+        $this->assertSame(0, Payment::withoutGlobalScopes()->where('amount', '<=', 0)->count());
+        $this->assertSame(['especes' => 200000, 'orange' => 50000, 'mtn' => 0, 'moov' => 0, 'wave' => 0], $this->drawer($this->a));
+        $this->assertSame(10000, Activity::withoutGlobalScopes()->where('description', 'Vente annulée')->sole()->properties['refunded']);
+    }
+
+    public function test_annulation_ne_remet_pas_en_stock_la_ligne_rendue(): void
+    {
+        $sale = $this->paidWithWarranty();
+        $accessory = Product::withoutGlobalScopes()->findOrFail($sale->items()->where('item_type', 'product')->sole()->item_id);
+        $this->cashIn($this->a, CashPlace::Coffre, CashBucket::Especes, 250000);
+        $this->refundSav($this->openSav($this->phone), CashPlace::Coffre);
+        $this->assertSame(DeviceStatus::AReparer, $this->phone->fresh()->status);
+
+        $this->actAs($this->patron);
+        app(CancelSale::class)->handle($this->patron, $sale->fresh(), 'Erreur');
+
+        $this->assertSame(DeviceStatus::AReparer, $this->phone->fresh()->status);
+        $this->assertSame(10, $accessory->fresh()->quantity);
+        $this->assertSame(0, StockMovement::withoutGlobalScopes()->where('type', MovementType::Annulation)
+            ->where('item_type', 'device')->where('item_id', $this->phone->id)->count());
+        $this->assertSame(1, StockMovement::withoutGlobalScopes()->where('type', MovementType::Annulation)
+            ->where('item_type', 'product')->where('item_id', $accessory->id)->count());
+        $this->assertQuantitiesMatchMovements();
+    }
+
+    public function test_annulation_refusee_avec_un_sav_ouvert(): void
+    {
+        $sale = $this->paidWithWarranty();
+        $afterSale = $this->openSav($this->phone);
+        $message = 'Cette vente a un SAV en cours : traitez-le d\'abord.';
+
+        $this->assertCancelRefused($sale, 'sale', $message);
+
+        $this->actAs($this->gerantA);
+        app(StartRepair::class)->handle($this->gerantA, $afterSale, null);
+        $this->assertCancelRefused($sale, 'sale', $message);
+        $this->assertSame(DeviceStatus::Vendu, $this->phone->fresh()->status);
+        $this->assertCount(0, $this->refunds($sale));
+    }
+
+    public function test_annulation_refusee_apres_un_echange(): void
+    {
+        $sale = $this->paidWithWarranty();
+        $replacement = $this->deviceIn($this->a, ['sale_price' => 250000]);
+        $afterSale = $this->openSav($this->phone);
+        $this->actAs($this->gerantA);
+        app(ExchangeDevice::class)->handle($this->gerantA, $afterSale, $replacement->imei, [], (string) Str::uuid());
+
+        $this->assertCancelRefused($sale, 'sale', 'Un appareil de cette vente a été échangé : elle ne peut plus être annulée.');
+        $this->assertSame(DeviceStatus::Vendu, $replacement->fresh()->status);
+    }
+
+    public function test_annulation_depuis_le_coffre(): void
+    {
+        $sale = $this->paid();
+        $this->cashIn($this->a, CashPlace::Coffre, CashBucket::Especes, 200000);
+        $this->cashIn($this->a, CashPlace::Coffre, CashBucket::Wave, 56000);
+
+        // Sans le droit du coffre : refusé, à l'action comme au formulaire.
+        $this->gerantA->givePermissionTo('ventes.annuler');
+        $this->gerantA->revokePermissionTo('caisse.coffre');
+        $this->actAs($this->gerantA);
+        $this->assertFalse(CancelSale::allowed($this->gerantA, $sale, CashPlace::Coffre));
+        $this->assertTrue(CancelSale::allowed($this->gerantA, $sale, CashPlace::Tiroir));
+        try {
+            app(CancelSale::class)->handle($this->gerantA, $sale, 'Erreur', CashPlace::Coffre);
+            $this->fail('Remboursement depuis le coffre sans droit accepté.');
+        } catch (AuthorizationException) {
+        }
+        $this->patch(route('ventes.cancel', $sale), ['reason' => 'Erreur', 'place' => 'coffre'])
+            ->assertSessionHasErrors('place');
+        $this->assertSame(SaleStatus::Payee, $sale->fresh()->status);
+
+        $this->actAs($this->patron);
+        $this->patch(route('ventes.cancel', $sale), ['reason' => 'Erreur', 'place' => 'coffre'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(SaleStatus::Annulee, $sale->fresh()->status);
+        $this->assertSame(0, array_sum($this->safe($this->a)));
+        $this->assertSame(['especes' => 200000, 'orange' => 0, 'mtn' => 0, 'moov' => 0, 'wave' => 56000], $this->drawer($this->a));
+    }
+
+    public function test_annulation_refusee_si_le_tiroir_est_vide(): void
+    {
+        $sale = $this->paid();
+        // L'argent de la vente est parti au coffre.
+        $this->cashIn($this->a, CashPlace::Tiroir, CashBucket::Especes, -200000);
+
+        $this->assertCancelRefused($sale, 'amount', "Il n'y a que ".fcfa(0).' en espèces dans le tiroir.'
+            ." Prenez-les dans le coffre ou passez de l'argent du coffre au tiroir.");
+        $this->assertSame(DeviceStatus::Vendu, $this->phone->fresh()->status);
+        $this->assertSame(8, $this->cable->fresh()->quantity);
+        $this->assertCount(0, $this->refunds($sale));
+    }
+
+    public function test_le_net_paye_compte_les_complements_d_echange(): void
+    {
+        $sale = $this->sell([
+            'warranty_days' => 30,
+            'imeis' => [$this->phone->imei],
+            'payments' => [['method' => 'especes', 'amount' => 250000]],
+        ]);
+        $replacement = $this->deviceIn($this->a, ['sale_price' => 280000]);
+        $this->actAs($this->gerantA);
+        app(ExchangeDevice::class)->handle($this->gerantA, $this->openSav($this->phone), $replacement->imei,
+            [['method' => 'especes', 'amount' => 30000]], (string) Str::uuid());
+        $this->assertSame(280000, $sale->fresh()->netPaid());
+
+        $second = $this->refundSav($this->openSav($replacement));
+
+        $this->assertSame(280000, $second->refund_amount);
+        $this->assertSame(0, $sale->fresh()->netPaid());
     }
 }

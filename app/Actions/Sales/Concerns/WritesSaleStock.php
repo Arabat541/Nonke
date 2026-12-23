@@ -46,10 +46,10 @@ trait WritesSaleStock
         $this->saleMovement($actor, $sale, $item, MovementType::Vente, -$item->quantity, $reason);
     }
 
-    /** Remet en stock toutes les lignes (abandon, annulation). */
+    /** Remet en stock les lignes (abandon, annulation), sauf celles déjà rendues en SAV (revenues par le SAV). */
     protected function putBack(User $actor, Sale $sale, string $reason): void
     {
-        foreach ($sale->items()->get() as $item) {
+        foreach ($sale->items()->whereNull('returned_at')->get() as $item) {
             if ($item->isDevice()) {
                 $device = Device::withoutGlobalScope('shop')->lockForUpdate()->findOrFail($item->item_id);
                 $device->status = $item->previous_status ?? DeviceStatus::EnStock;

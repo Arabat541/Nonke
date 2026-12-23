@@ -3,30 +3,42 @@
 namespace App\Actions\Sales;
 
 use App\Actions\Sales\Concerns\WritesSaleStock;
+use App\Enums\AfterSaleDecision;
+use App\Enums\AfterSaleStatus;
+use App\Enums\CashBucket;
+use App\Enums\CashPlace;
+use App\Enums\MobileNetwork;
 use App\Enums\PaymentKind;
+use App\Enums\PaymentMethod;
 use App\Enums\SaleStatus;
 use App\Exceptions\StockRuleViolation;
+use App\Models\AfterSale;
 use App\Models\Payment;
 use App\Models\Sale;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
-/** Annule une vente payée : articles remis en stock, chaque encaissement remboursé à l'identique. */
+/**
+ * Annule une vente payée : les lignes non rendues en SAV reviennent en stock, et le client récupère le net de ce
+ * qu'il a payé, poche par poche (encaissé − déjà remboursé, par exemple par un SAV), pris dans le tiroir ou le coffre.
+ * Refusée tant qu'un SAV de la vente est en cours, ou après un échange.
+ */
 class CancelSale
 {
     use WritesSaleStock;
 
-    public static function allowed(User $actor, Sale $sale): bool
+    public static function allowed(User $actor, Sale $sale, ?CashPlace $place = null): bool
     {
         return $actor->can('ventes.annuler')
             && ($actor->isPatron() || $actor->shop_id === $sale->shop_id)
+            && ($place !== CashPlace::Coffre || $actor->can('caisse.coffre'))
             && $sale->status === SaleStatus::Payee;
     }
 
-    public function handle(User $actor, Sale $sale, string $reason): Sale
+    public function handle(User $actor, Sale $sale, string $reason, CashPlace $place = CashPlace::Tiroir): Sale
     {
-        if (! self::allowed($actor, $sale)) {
+        if (! self::allowed($actor, $sale, $place)) {
             throw new AuthorizationException;
         }
 
@@ -38,22 +50,19 @@ class CancelSale
             throw new StockRuleViolation(['reason' => 'Le motif ne doit pas dépasser 255 caractères.']);
         }
 
-        return DB::transaction(function () use ($actor, $sale, $reason) {
+        return DB::transaction(function () use ($actor, $sale, $reason, $place) {
             $this->lockShop($sale->shop_id);
             $sale = $this->lockSale($sale);
 
             if ($sale->status !== SaleStatus::Payee) {
                 throw new StockRuleViolation(['sale' => 'Cette vente ne peut plus être annulée.']);
             }
+            $this->ensureNoAfterSaleBlocks($sale);
 
             $this->putBack($actor, $sale, $reason);
 
-            $parts = Payment::withoutGlobalScopes()->where('sale_id', $sale->id)
-                ->where('kind', PaymentKind::Encaissement)->orderBy('id')->get()
-                ->map(fn (Payment $p) => [
-                    'method' => $p->method, 'network' => $p->network, 'reference' => $p->reference, 'amount' => $p->amount,
-                ])->all();
-            $this->writePayments($actor, $sale, $parts, PaymentKind::Remboursement);
+            $parts = $this->netRefunds($sale);
+            $this->writePayments($actor, $sale, $parts, PaymentKind::Remboursement, $place);
 
             $sale->status = SaleStatus::Annulee;
             $sale->cancelled_by = $actor->id;
@@ -68,5 +77,52 @@ class CancelSale
 
             return $sale;
         });
+    }
+
+    /** Un SAV en cours ou un échange (un remplaçant que la vente ne saurait reprendre) interdisent l'annulation. */
+    private function ensureNoAfterSaleBlocks(Sale $sale): void
+    {
+        $afterSales = AfterSale::withoutGlobalScope('shop')->where('sale_id', $sale->id)->get();
+
+        if ($afterSales->contains(fn (AfterSale $a) => $a->status->isActive())) {
+            throw new StockRuleViolation(['sale' => 'Cette vente a un SAV en cours : traitez-le d\'abord.']);
+        }
+        if ($afterSales->contains(fn (AfterSale $a) => $a->status === AfterSaleStatus::Termine && $a->decision === AfterSaleDecision::Echange)) {
+            throw new StockRuleViolation(['sale' => 'Un appareil de cette vente a été échangé : elle ne peut plus être annulée.']);
+        }
+    }
+
+    /**
+     * Remboursements du net : par poche (dans l'ordre de CashBucket), encaissé − remboursé sur les paiements de la
+     * vente, si > 0, sans jamais dépasser le net global restant. Référence : celle du premier encaissement de la poche.
+     *
+     * @return list<array{method: PaymentMethod, network: ?MobileNetwork, reference: ?string, amount: int}>
+     */
+    private function netRefunds(Sale $sale): array
+    {
+        $byBucket = Payment::withoutGlobalScopes()->where('sale_id', $sale->id)->orderBy('id')->get()
+            ->groupBy(fn (Payment $p) => CashBucket::of($p->method, $p->network)->value);
+
+        $remaining = $sale->netPaid();
+        $parts = [];
+        foreach (CashBucket::cases() as $bucket) {
+            $payments = $byBucket->get($bucket->value, collect());
+            $collected = $payments->where('kind', PaymentKind::Encaissement);
+            $net = (int) $collected->sum('amount') - (int) $payments->where('kind', PaymentKind::Remboursement)->sum('amount');
+            $amount = min($net, $remaining);
+            if ($amount <= 0) {
+                continue;
+            }
+
+            $parts[] = [
+                'method' => $bucket->method(),
+                'network' => $bucket->network(),
+                'reference' => $collected->first()?->reference,
+                'amount' => $amount,
+            ];
+            $remaining -= $amount;
+        }
+
+        return $parts;
     }
 }

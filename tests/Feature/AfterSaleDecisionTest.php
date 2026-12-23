@@ -208,8 +208,8 @@ class AfterSaleDecisionTest extends TestCase
         $this->assertSame([CashPlace::Tiroir, CashPlace::Tiroir], $lines->pluck('place')->all());
         $this->assertSame(260000, $this->drawer($this->a)['especes']);
         $this->assertSame(20000, $this->drawer($this->a)['wave']);
-        // Le complément n'est pas un encaissement de la vente.
-        $this->assertSame(250000, $afterSale->sale->netPaid());
+        // Le complément, payé sur le SAV, compte dans le net payé de la vente.
+        $this->assertSame(280000, $afterSale->sale->netPaid());
     }
 
     public function test_echange_moins_cher_refuse(): void

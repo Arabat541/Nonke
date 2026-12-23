@@ -5,6 +5,7 @@
     $canCollect = \App\Actions\Sales\CollectSale::allowed($user, $sale);
     $canAbandon = \App\Actions\Sales\AbandonSale::allowed($user, $sale);
     $canCancel = \App\Actions\Sales\CancelSale::allowed($user, $sale);
+    $cancelPlaces = array_values(array_filter(\App\Enums\CashPlace::cases(), fn ($place) => \App\Actions\Sales\CancelSale::allowed($user, $sale, $place)));
     $paymentErrors = collect($errors->getBag('default')->toArray())->filter(fn ($v, $k) => str_starts_with($k, 'payments'))->all();
 @endphp
 <x-layouts.app :title="$sale->displayNumber()">
@@ -15,7 +16,7 @@
 
     <x-page-header :title="$sale->displayNumber()" :back="route('ventes.index')" :subtitle="$sale->customer?->name" />
 
-    @foreach (['sale', 'reason', 'discount', 'decision', 'note', 'amount'] as $key)
+    @foreach (['sale', 'reason', 'discount', 'decision', 'note', 'amount', 'place'] as $key)
         @error($key)<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
     @endforeach
 
@@ -177,12 +178,22 @@
         @if ($canCancel)
             <section class="rounded-field border border-slate-200 bg-white p-4">
                 <h2 class="mb-3 text-base font-semibold text-slate-900">Annuler la vente</h2>
-                <form method="POST" action="{{ route('ventes.cancel', $sale) }}" class="flex flex-col gap-3 sm:flex-row sm:items-end" onsubmit="return confirm('Annuler cette vente ? Les articles reviennent en stock et les paiements sont remboursés.')">
+                <form method="POST" action="{{ route('ventes.cancel', $sale) }}" class="flex flex-col gap-3 sm:flex-row sm:items-end" onsubmit="return confirm('Annuler cette vente ? Les articles reviennent en stock et le client est remboursé.')">
                     @csrf @method('PATCH')
                     <div class="flex-1">
                         <label for="f-reason" class="field-label">Motif</label>
                         <input id="f-reason" name="reason" class="field-input" maxlength="255" autocomplete="off" required>
                     </div>
+                    @if (count($cancelPlaces) > 1)
+                        <div>
+                            <label for="f-cancel-place" class="field-label">Remboursé depuis</label>
+                            <select id="f-cancel-place" name="place" class="field-input">
+                                @foreach ($cancelPlaces as $place)
+                                    <option value="{{ $place->value }}" @selected(old('place', 'tiroir') === $place->value)>{{ $place->label() }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
                     <button class="btn-danger">Annuler la vente</button>
                 </form>
             </section>
