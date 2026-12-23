@@ -131,7 +131,7 @@ class ActivityPresenter
         $rows = [];
         foreach ($new as $key => $value) {
             $rows[] = [
-                'label' => self::FIELDS[$key] ?? $key,
+                'label' => self::FIELDS[$key] ?? TradeInForm::ruleLabel($key) ?? $key,
                 'old' => isset($old[$key]) && $old[$key] !== '' ? self::value($key, $old[$key]) : '',
                 'new' => self::value($key, $value),
             ];
@@ -350,7 +350,7 @@ class ActivityPresenter
             $value === null || $value === '' => '—',
             is_bool($value) => $value ? 'Oui' : 'Non',
             $key === 'shop_id' => Shop::find($value)?->displayName() ?? "#$value",
-            in_array($key, self::MONEY, true) => fcfa((int) $value),
+            in_array($key, self::MONEY, true) || TradeInForm::ruleLabel($key) !== null => fcfa((int) $value),
             $key === 'phone_model_id' => PhoneModel::find($value)?->label() ?? "#$value",
             $key === 'condition' => DeviceCondition::tryFrom((string) $value)?->label() ?? (string) $value,
             $key === 'status' => DeviceStatus::tryFrom((string) $value)?->label() ?? (string) $value,

@@ -27,6 +27,7 @@
                 <legend class="px-1 text-sm font-semibold text-slate-900">Vente</legend>
                 <x-number-field name="remise_plafond_pct" label="Plafond de remise" :value="$s['remise_plafond_pct']" unit="%" max="100"
                                 hint="Au-delà, la vente ou le prix de reprise attend la validation du patron ou du gérant." class="sm:max-w-xs" />
+                <a href="{{ route('reglages.deductions.edit') }}" class="btn-secondary mt-4 w-full sm:w-auto">Déductions du troc</a>
             </fieldset>
 
             <fieldset class="rounded-field border border-slate-200 bg-white p-4 sm:p-5">

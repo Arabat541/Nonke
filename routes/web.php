@@ -9,6 +9,7 @@ use App\Http\Controllers\CashOperationController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DeductionRuleController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\InventoryController;
 use App\Http\Controllers\PhoneModelController;
@@ -47,6 +48,8 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
     Route::middleware('can:parametres.gerer')->group(function () {
         Route::get('/reglages', [SettingController::class, 'edit'])->name('reglages.edit');
         Route::put('/reglages', [SettingController::class, 'update'])->name('reglages.update');
+        Route::get('/reglages/deductions', [DeductionRuleController::class, 'edit'])->name('reglages.deductions.edit');
+        Route::put('/reglages/deductions', [DeductionRuleController::class, 'update'])->name('reglages.deductions.update');
     });
 
     // Stock de la boutique consultée (tous les rôles).
