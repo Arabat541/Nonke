@@ -18,6 +18,7 @@ Donner au patron, boutique par boutique et au total, une réponse fiable à troi
 6. **État d'un appareil qui revient du fournisseur** : réparé, il est de nouveau vendable ; remplacé, on indique si le nouveau est neuf ou d'occasion ; refusé, il reste « à réparer », donc invendable jusqu'à l'étape 7 (troc), qui construira la fin de réparation.
 7. **Une erreur de saisie se corrige par une correction de compte** : patron seul, montant en plus ou en moins sur un arrivage, motif obligatoire. Pas d'annulation d'arrivage ni de réponse en V1.
 8. **Moyens de paiement** : espèces et mobile money seulement, hors caisse compris. Ni virement, ni chèque.
+9. **« Arrivage » devient « Facture fournisseur » dans l'app**, avec un onglet « Factures fournisseurs » qui liste toutes les factures de la boutique. Une facture = un seul enregistrement, qui met tous ses articles en stock d'un coup. Seuls les textes affichés changent : code, tables, routes et URL gardent `purchase` / `arrivages`. Dans ce document, « arrivage » désigne la facture fournisseur.
 
 ## Objectifs, non-objectifs, anti-objectifs
 
@@ -149,7 +150,8 @@ Transaction unique par action ; ordre : boutiques concernées par id croissant (
 5. **Nouveau retour** : IMEI (fournisseur et arrivage trouvés seuls) ou accessoire et arrivage ; brouillon dans le navigateur.
 6. **Retours** (onglet Stock) et **fiche retour** avec les réponses.
 7. **Retouches** : nouvel arrivage (recherche et création du fournisseur, bloc Règlement, garantie, total en direct, avoir utilisé) ; fiche arrivage (état, reste dû, paiements, avoirs, corrections) ; fiche appareil (fournisseur, fin de garantie, « Renvoyer au fournisseur », même après un SAV) ; historique de stock ; réglages (délai d'alerte).
-8. **Accueil** : à payer dans les 7 jours, en retard (qui voit les montants) ; retours en alerte (`fournisseurs.retourner`).
+8. **Factures fournisseurs** (onglet Stock) : liste de la boutique consultée, de la plus récente à la plus ancienne ; recherche par numéro de facture ou fournisseur, filtre par état, pagination 25, bouton « Nouvelle facture ». Visible de qui voit les fournisseurs ; total, reste dû, état et filtre par état seulement pour qui voit les montants. Sans numéro : « Sans numéro (n° 12) ».
+9. **Accueil** : à payer dans les 7 jours, en retard (qui voit les montants) ; retours en alerte (`fournisseurs.retourner`).
 
 ```
 Grossiste Adjamé                    [Appeler] [WhatsApp]
@@ -183,4 +185,4 @@ Une règle = au moins un test. Invariants vérifiés après chaque scénario : c
 
 ## Laissé au builder
 
-Noms de routes, vues, classes et colonnes secondaires ; mise en page dans le style existant ; textes ; index ; données d'essai (trois fournisseurs, un arrivage comptant, un à crédit en retard, un payé en partie depuis la caisse, un retour clos par un avoir, un retour en cours) ; mise à jour de CLAUDE.md et report dans SPEC.md des décisions 2 et 4 à 8, de la visibilité des montants et des choix du builder.
+Noms de routes, vues, classes et colonnes secondaires ; mise en page dans le style existant ; textes ; index ; données d'essai (trois fournisseurs, un arrivage comptant, un à crédit en retard, un payé en partie depuis la caisse, un retour clos par un avoir, un retour en cours) ; mise à jour de CLAUDE.md et report dans SPEC.md des décisions 2 et 4 à 9, de la visibilité des montants et des choix du builder.

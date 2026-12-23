@@ -23,6 +23,7 @@
 - Montants visibles avec `marges.voir` ou `fournisseurs.payer` ; prix ligne par ligne avec `marges.voir` seulement.
 - À un non-patron, ne jamais nommer la boutique qui a acheté un appareil.
 - Règles refusées : `StockRuleViolation` (champ => message), converties en erreurs de validation par les contrôleurs. Droits : `allowed()` statique par action, pas de policy.
+- Texte affiché : « facture fournisseur » (ou « facture »), jamais « arrivage » ; code, tables, routes et URL gardent `purchase` / `arrivages`. Les tâches 1 à 5 l'appliquent aux textes qu'elles écrivent, la tâche 6 renomme le reste.
 - Interface en français, mobile d'abord, composants existants, pagination 25, `fcfa()`.
 - Tests MySQL : `source .superpowers/env.sh && php artisan test` ; format : `php vendor/bin/pint` avant chaque commit. Commits terminés par `Co-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`.
 
@@ -210,13 +211,13 @@ foreach (self::openPurchases($shopId, $supplierId) as $purchase) {
 ### Task 6: Écrans du compte fournisseur
 
 **Files:**
-- Create: `app/Http/Controllers/SupplierPaymentController.php` ; `resources/views/suppliers/{pay,refund}.blade.php`, `resources/views/supplier-payments/show.blade.php`
-- Modify: `SupplierController`, `PurchaseController`, `resources/views/suppliers/{index,show}.blade.php`, `resources/views/purchases/show.blade.php`, `resources/views/cash/_movements.blade.php`, `routes/web.php`
-- Test: `tests/Feature/SupplierScreenTest.php`
+- Create: `resources/views/purchases/index.blade.php` ; `app/Http/Controllers/SupplierPaymentController.php` ; `resources/views/suppliers/{pay,refund}.blade.php`, `resources/views/supplier-payments/show.blade.php`
+- Modify: `SupplierController`, `PurchaseController`, `resources/views/suppliers/{index,show}.blade.php`, `resources/views/purchases/show.blade.php`, `resources/views/cash/_movements.blade.php`, `resources/views/stock/_tabs.blade.php`, `routes/web.php`, et tout texte affiché « arrivage » dans `resources/`, `app/` (messages, `StockHistory`, `ActivityPresenter`, `InventoryGuard`) avec les tests qui le vérifient
+- Test: `tests/Feature/SupplierScreenTest.php`, `tests/Feature/PurchaseIndexTest.php`
 
 **Interfaces:**
 - Consumes: actions des Tasks 2 et 4.
-- Produces: routes `fournisseurs.paiements.create|store`, `fournisseurs.avoir.create|store`, `paiements-fournisseur.show`, `paiements-fournisseur.cancel` (PATCH), `arrivages.correction` (POST).
+- Produces: routes `fournisseurs.paiements.create|store`, `fournisseurs.avoir.create|store`, `paiements-fournisseur.show`, `paiements-fournisseur.cancel` (PATCH), `arrivages.correction` (POST), `arrivages.index` (GET `/arrivages`, `seesSuppliers` ; paramètres `q`, `etat` = valeur de `PurchaseState`). `Purchase::displayNumber(): string` (« F-001 » ou « Sans numéro (n° 12) »).
 
 - [ ] **Step 1: Tests**
   - `test_liste_solde_et_retard` : solde de la boutique consultée ; total du réseau pour le patron en vue « toutes » ; tris `solde` et `retard` ; nombre de requêtes constant entre 3 et 25 fournisseurs.
@@ -226,8 +227,10 @@ foreach (self::openPurchases($shopId, $supplierId) as $purchase) {
   - `test_payer_depuis_l_ecran` : montant proposé = reste dû ; aperçu des arrivages réglés ; en vue « toutes », boutique obligatoire.
   - `test_erreur_rendue_sur_le_champ` : caisse vide → erreur `amount`, saisie conservée.
   - `test_fiche_paiement_et_annulation` : bouton Annuler au patron seul ; annulé → mention et lien.
+  - `PurchaseIndexTest` : `test_liste_de_la_boutique` (celles de B absentes, récentes d'abord, 25 par page) ; `test_recherche_par_numero_et_fournisseur` ; `test_filtre_par_etat` (une facture par état, limite aujourd'hui = « à payer ») ; `test_montants_et_etat_caches` (`stock.acheter` seul : ni total, ni reste, ni état ; `etat` ignoré) ; `test_acces` (vendeur sans droit → 403, onglet absent) ; `test_nombre_de_requetes_constant`.
+  - `test_le_mot_arrivage_a_disparu` : accueil, stock, nouvelle facture, fiche facture, historique d'un appareil → `assertDontSee('arrivage', false)` sur le texte visible (`strip_tags`).
   - `test_correction_depuis_l_arrivage` ; `test_lien_depuis_la_caisse` vers le paiement, si `seesAmounts`.
-- [ ] **Step 2: Run** `php artisan test --filter=SupplierScreenTest` — Expected: FAIL.
+- [ ] **Step 2: Run** `php artisan test --filter="SupplierScreenTest|PurchaseIndexTest"` — Expected: FAIL.
 - [ ] **Step 3: Implement.** Boutons Appeler (`tel:`) et WhatsApp (`https://wa.me/225{numéro}`). L'aperçu d'imputation se calcule dans la page à partir des arrivages ouverts envoyés dans l'ordre du serveur.
 - [ ] **Step 4: Run** toute la suite, `npm run build` ; parcourir les écrans en largeur 390 px — Expected: PASS, aucun débordement.
 - [ ] **Step 5: Commit** `Étape 6 : écrans du compte fournisseur`.
@@ -349,6 +352,6 @@ foreach (self::openPurchases($shopId, $supplierId) as $purchase) {
 - [ ] **Step 1: Test** `test_un_credit_paye_en_deux_fois_puis_un_avoir` : arrivage à crédit de 4 appareils à 100 000 et 10 accessoires à 1 500 (415 000) ; 150 000 depuis le tiroir par un gérant autorisé, 165 000 hors caisse par le patron → reste 100 000 ; vente d'un appareil 130 000 en espèces ; un appareil renvoyé, avoir entier → reste 0, avoir 0. Le même jour : tiroir = fonds + 130 000 − 150 000, comptage sans écart, vérification, clôture ; 2 appareils en stock, 1 `vendu`, 1 `rendu` ; tous les invariants.
 - [ ] **Step 2: Run** `php artisan test --filter=SupplierScenarioTest` — Expected: PASS (sinon corriger la tâche fautive).
 - [ ] **Step 3: DemoSeeder** : trois fournisseurs, un arrivage comptant, un à crédit en retard, un payé en partie depuis la caisse, un retour clos par un avoir, un retour en cours, tout par les actions. Vérifier `migrate:fresh --seed` puis `db:seed --class=DemoSeeder` sur la base jetable `nonke_reprise`.
-- [ ] **Step 4: Documents.** CLAUDE.md : section « How stage 6 implemented suppliers », ligne des données d'essai, correction des phrases de l'étape 5 devenues fausses (`PaySupplier`, `CorrectDevice`). SPEC.md : décisions 2 et 4 à 8 du design, visibilité des montants, choix du builder.
+- [ ] **Step 4: Documents.** CLAUDE.md : section « How stage 6 implemented suppliers », ligne des données d'essai, correction des phrases de l'étape 5 devenues fausses (`PaySupplier`, `CorrectDevice`). SPEC.md : décisions 2 et 4 à 9 du design, visibilité des montants, choix du builder.
 - [ ] **Step 5: Run** `php vendor/bin/pint --test`, toute la suite, `npm run build` — Expected: PASS.
 - [ ] **Step 6: Commit** `Étape 6 : scénario de fin d'étape et données d'essai`.
