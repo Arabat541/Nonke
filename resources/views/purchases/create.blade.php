@@ -14,6 +14,10 @@
             <button type="button" class="font-semibold text-primary hover:underline" @click="clearDraft()">Tout effacer</button>
         </div>
 
+        @if ($errors->has('settlement.*'))
+            <div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Rien n'a été enregistré : voyez le règlement en bas du formulaire.</div>
+        @endif
+
         @error('lines')<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
 
         {{-- En-tête de l'arrivage --}}
@@ -207,6 +211,85 @@
 
             <button type="button" class="btn-secondary w-full" @click="addAccessory()"><x-icon name="plus" /> Ajouter un accessoire</button>
         </section>
+
+        {{-- Règlement : total à comparer avec la facture papier, puis ce qui est payé maintenant. --}}
+        <fieldset class="mt-6 rounded-field border border-slate-200 bg-white p-4 sm:p-5">
+            <legend class="px-1 text-sm font-semibold text-slate-900">Règlement</legend>
+            <dl class="space-y-1 text-sm">
+                <div class="flex justify-between gap-3">
+                    <dt class="text-slate-500">Total de la facture</dt>
+                    <dd class="font-semibold text-slate-900 tabular" x-text="formatFcfa(total)"></dd>
+                </div>
+                @if ($showCredits)
+                    <div class="flex justify-between gap-3" x-show="creditUsed > 0" x-cloak>
+                        <dt class="text-slate-500">Avoir utilisé</dt>
+                        <dd class="font-medium text-slate-900 tabular" x-text="'− ' + formatFcfa(creditUsed)"></dd>
+                    </div>
+                    <div class="flex justify-between gap-3" x-show="creditUsed > 0" x-cloak>
+                        <dt class="text-slate-500">Reste à payer</dt>
+                        <dd class="font-semibold text-slate-900 tabular" x-text="formatFcfa(toPay)"></dd>
+                    </div>
+                @endif
+            </dl>
+
+            @error('settlement.mode')<p class="field-error">{{ $message }}</p>@enderror
+
+            @if ($canSettle)
+                <div class="mt-3 grid gap-2 sm:grid-cols-3">
+                    @foreach (['entier' => 'Payée en entier', 'partiel' => 'Payée en partie', 'credit' => 'À crédit'] as $mode => $label)
+                        <label class="flex min-h-12 cursor-pointer items-center justify-center rounded-field border text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-primary" :class="settlement.mode === '{{ $mode }}' ? 'border-primary bg-primary-light text-primary-dark' : 'border-slate-300 bg-white text-slate-700'">
+                            <input type="radio" class="sr-only" name="settlement[mode]" value="{{ $mode }}" x-model="settlement.mode"> {{ $label }}
+                        </label>
+                    @endforeach
+                </div>
+
+                <div class="mt-4 grid gap-4 sm:grid-cols-2" x-show="settlement.mode !== 'credit'" x-cloak>
+                    <div x-show="settlement.mode === 'partiel'" class="sm:col-span-2">
+                        <label for="f-paid" class="field-label">Montant payé</label>
+                        <div class="relative">
+                            <input id="f-paid" name="settlement[amount]" type="number" min="1" step="1" inputmode="numeric" class="field-input tabular pr-16" x-model="settlement.amount" autocomplete="off">
+                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-sm text-slate-500">FCFA</span>
+                        </div>
+                    </div>
+                    @error('settlement.amount')<p class="field-error sm:col-span-2">{{ $message }}</p>@enderror
+                    <div>
+                        <label for="f-from" class="field-label">Payé avec</label>
+                        <select id="f-from" class="field-input" x-model="settlement.from">
+                            @foreach ($payFrom as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        <input type="hidden" name="settlement[source]" :value="settlement.from === 'hors_caisse' ? 'hors_caisse' : 'caisse'">
+                        <input type="hidden" name="settlement[place]" :value="settlement.from === 'hors_caisse' ? '' : settlement.from">
+                        @error('settlement.source')<p class="field-error">{{ $message }}</p>@enderror
+                        @error('settlement.place')<p class="field-error">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label for="f-bucket" class="field-label">Moyen</label>
+                        <select id="f-bucket" name="settlement[bucket]" class="field-input" x-model="settlement.bucket">
+                            @foreach (\App\Enums\CashBucket::cases() as $bucket)
+                                <option value="{{ $bucket->value }}">{{ $bucket->label() }}</option>
+                            @endforeach
+                        </select>
+                        @error('settlement.bucket')<p class="field-error">{{ $message }}</p>@enderror
+                    </div>
+                    <div x-show="settlement.bucket !== 'especes'">
+                        <label for="f-reference" class="field-label">Référence de la transaction</label>
+                        <input id="f-reference" name="settlement[reference]" class="field-input tabular" x-model="settlement.reference" maxlength="100" autocomplete="off">
+                        @error('settlement.reference')<p class="field-error">{{ $message }}</p>@enderror
+                    </div>
+                    @if (auth()->user()->isPatron())
+                        <div x-show="settlement.from === 'hors_caisse'">
+                            <label for="f-paid-on" class="field-label">Date du paiement <span class="font-normal text-slate-500">(vide = aujourd'hui)</span></label>
+                            <input id="f-paid-on" name="settlement[paid_on]" type="date" class="field-input" x-model="settlement.paid_on" :max="today">
+                            @error('settlement.paid_on')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
+                    @endif
+                </div>
+            @else
+                <p class="mt-3 text-sm text-slate-600">Enregistrée à crédit.</p>
+            @endif
+        </fieldset>
 
         <div class="sticky bottom-16 mt-6 flex gap-3 border-t border-slate-200 bg-slate-50 py-3 lg:static lg:border-0 lg:bg-transparent">
             <button type="submit" class="btn-primary flex-1 sm:flex-none" :disabled="sending">

@@ -11,6 +11,8 @@ const emptyAccessory = () => ({ accessory_id: '', quantity: '1', unit_cost: '', 
 
 // due_edited : date limite saisie à la main, que le changement de date d'achat ne remplace plus.
 const emptyHeader = (today) => ({ supplier_id: '', invoice_number: '', purchased_on: today, due_on: '', due_edited: false, warranty_days: '', shop_id: '' });
+// from : lieu de la caisse (« tiroir », « coffre ») ou « hors_caisse ».
+const emptySettlement = () => ({ mode: 'credit', from: 'tiroir', bucket: 'especes', amount: '', reference: '', paid_on: '' });
 const emptyQuick = () => ({ open: false, kind: 'model', brand: '', name: '', category: 'telephone', terms: '', warranty: '', confirm: false, error: '', similar: false, busy: false, target: null });
 
 export function luhnOk(imei) {
@@ -29,6 +31,7 @@ export default (config) => ({
     header: emptyHeader(config.today),
     devices: [],
     accessories: [],
+    settlement: emptySettlement(),
     restored: false,
     sending: false,
     quick: emptyQuick(),
@@ -42,6 +45,8 @@ export default (config) => ({
                 supplier_id: String(old.supplier_id ?? ''), invoice_number: old.invoice_number ?? '', purchased_on: old.purchased_on || this.today,
                 due_on: old.due_on ?? '', due_edited: !!old.due_on, warranty_days: old.warranty_days ?? '', shop_id: old.shop_id ?? '',
             };
+            const { source, place, ...paid } = old.settlement ?? {};
+            this.settlement = { ...emptySettlement(), ...paid, from: (source === 'hors_caisse' ? source : place) || 'tiroir' };
             this.devices = (old.devices ?? []).map((d) => ({ ...emptyDevice(), ...d }));
             this.accessories = (old.accessories ?? []).map((a) => ({ ...emptyAccessory(), ...a }));
         } else {
@@ -50,6 +55,8 @@ export default (config) => ({
                 if (draft && (draft.devices?.length || draft.accessories?.length)) {
                     this.header = { ...this.header, ...draft.header };
                     this.devices = draft.devices;
+                    // Un brouillon d'avant le règlement n'en a pas : la facture reste à crédit.
+                    this.settlement = { ...emptySettlement(), ...draft.settlement };
                     this.accessories = draft.accessories;
                     // Un brouillon repris garde son jeton : si l'envoi précédent est arrivé au serveur sans
                     // que la réponse revienne, le renvoyer retrouve l'arrivage au lieu d'en créer un second.
@@ -63,11 +70,12 @@ export default (config) => ({
         this.$watch('header', () => this.saveDraft(), { deep: true });
         this.$watch('devices', () => this.saveDraft(), { deep: true });
         this.$watch('accessories', () => this.saveDraft(), { deep: true });
+        this.$watch('settlement', () => this.saveDraft(), { deep: true });
     },
 
     saveDraft() {
         try {
-            localStorage.setItem(this.storageKey, JSON.stringify({ header: this.header, devices: this.devices, accessories: this.accessories, idempotencyKey: this.idempotencyKey }));
+            localStorage.setItem(this.storageKey, JSON.stringify({ header: this.header, devices: this.devices, accessories: this.accessories, settlement: this.settlement, idempotencyKey: this.idempotencyKey }));
         } catch (e) { /* stockage plein ou désactivé */ }
     },
 
@@ -76,6 +84,7 @@ export default (config) => ({
         this.header = emptyHeader(this.today);
         this.devices = [emptyDevice()];
         this.accessories = [];
+        this.settlement = emptySettlement();
         this.idempotencyKey = newKey();
         this.restored = false;
     },
@@ -95,6 +104,17 @@ export default (config) => ({
         date.setUTCDate(date.getUTCDate() + this.supplierRecord.terms);
         this.header.due_on = date.toISOString().slice(0, 10);
     },
+
+    // Total saisi, avoir que la facture consommera (connu seulement de qui voit les montants) et reste à payer.
+    get total() {
+        return this.devices.reduce((sum, d) => sum + Number(d.acquisition_cost || 0), 0)
+            + this.accessories.reduce((sum, a) => sum + Number(a.quantity || 0) * Number(a.unit_cost || 0), 0);
+    },
+    get creditUsed() {
+        const shop = this.needsShop ? this.header.shop_id : this.shopId;
+        return Math.min(this.credits?.[shop]?.[this.header.supplier_id] ?? 0, this.total);
+    },
+    get toPay() { return this.total - this.creditUsed; },
 
     addDevice() {
         const last = this.devices[this.devices.length - 1];

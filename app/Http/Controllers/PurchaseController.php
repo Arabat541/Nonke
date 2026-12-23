@@ -20,6 +20,7 @@ use App\Models\Supplier;
 use App\Models\User;
 use App\Support\ShopContext;
 use App\Support\SupplierAccess;
+use App\Support\SupplierAccount;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -39,6 +40,9 @@ class PurchaseController extends Controller
                 'canPriceNew' => $user->isPatron(),
                 'canPriceUsed' => $user->can('prix.fixer_occasion'),
                 'needsShop' => $context->isAllShops(),
+                'shopId' => $context->shopId(),
+                // Avoirs disponibles par boutique puis fournisseur, pour qui voit les montants seulement.
+                'credits' => SupplierAccess::seesAmounts($user) ? (object) SupplierAccount::credits($context->shopId()) : null,
                 'suppliers' => Supplier::active()->orderBy('name')->get(['id', 'name', 'payment_terms_days', 'warranty_days'])
                     ->map(fn (Supplier $s) => ['id' => $s->id, 'label' => $s->name, 'terms' => $s->payment_terms_days, 'warranty' => $s->warranty_days])->values(),
                 'models' => PhoneModel::active()->orderBy('brand')->orderBy('name')->get()
@@ -58,6 +62,13 @@ class PurchaseController extends Controller
                 ],
             ],
             'shops' => $context->isAllShops() ? Shop::active()->orderBy('city')->get() : collect(),
+            'canSettle' => $user->can('fournisseurs.payer'),
+            'payFrom' => [
+                ...collect(CashPlace::cases())->filter(fn (CashPlace $p) => $p !== CashPlace::Coffre || $user->can('caisse.coffre'))
+                    ->mapWithKeys(fn (CashPlace $p) => [$p->value => $p->label()]),
+                ...($user->isPatron() ? [SupplierPaymentSource::HorsCaisse->value => SupplierPaymentSource::HorsCaisse->label()] : []),
+            ],
+            'showCredits' => SupplierAccess::seesAmounts($user),
         ]);
     }
 

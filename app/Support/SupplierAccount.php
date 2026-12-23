@@ -34,6 +34,21 @@ class SupplierAccount
         return -(int) self::account($shopId, $supplierId)->whereNull('purchase_id')->sum('amount');
     }
 
+    /**
+     * Avoirs disponibles, par boutique puis fournisseur, d'une boutique ou de toutes.
+     *
+     * @return array<int, array<int, int>>
+     */
+    public static function credits(?int $shopId = null): array
+    {
+        return SupplierLedgerEntry::withoutGlobalScopes()->whereNull('purchase_id')
+            ->when($shopId !== null, fn ($query) => $query->where('shop_id', $shopId))
+            ->groupBy('shop_id', 'supplier_id')->selectRaw('shop_id, supplier_id, -SUM(amount) AS credit')
+            ->havingRaw('SUM(amount) < 0')->get()
+            ->groupBy('shop_id')->map(fn ($rows) => $rows->mapWithKeys(fn ($row) => [$row->supplier_id => (int) $row->credit])->all())
+            ->all();
+    }
+
     /** Solde d'un compte, ou de toutes les boutiques : + à payer, − avoir. */
     public static function balance(int $supplierId, ?int $shopId = null): int
     {

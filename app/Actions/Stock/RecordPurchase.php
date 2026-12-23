@@ -2,11 +2,16 @@
 
 namespace App\Actions\Stock;
 
+use App\Actions\Suppliers\Concerns\WritesSupplierPayment;
+use App\Actions\Suppliers\RecordSupplierPayment;
+use App\Enums\CashBucket;
+use App\Enums\CashPlace;
 use App\Enums\DeviceCondition;
 use App\Enums\DeviceOrigin;
 use App\Enums\DeviceStatus;
 use App\Enums\MovementType;
 use App\Enums\SupplierEntryType;
+use App\Enums\SupplierPaymentSource;
 use App\Exceptions\StockRuleViolation;
 use App\Models\Device;
 use App\Models\Product;
@@ -18,19 +23,24 @@ use App\Models\User;
 use App\Support\Imei;
 use App\Support\InventoryGuard;
 use App\Support\SupplierAccount;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Enregistre une facture fournisseur : appareils par IMEI, accessoires par quantité et dette au fournisseur,
- * dans une seule transaction. Un jeton déjà utilisé renvoie la facture existante sans rien écrire.
+ * dans une seule transaction, avec son règlement éventuel (payée en entier, en partie ou à crédit). Un jeton déjà
+ * utilisé renvoie la facture existante sans rien écrire.
  */
 class RecordPurchase
 {
+    use WritesSupplierPayment;
+
     /**
      * @param  array{shop_id: int, supplier_id: int, invoice_number: ?string, purchased_on: string, idempotency_key: string,
      *     due_on?: ?string, warranty_days?: ?int,
+     *     settlement?: array{mode: 'entier'|'partiel'|'credit', source?: string, place?: ?string, bucket?: string, amount?: int, reference?: ?string, paid_on?: ?string},
      *     devices?: list<array{phone_model_id: int, imei: string, condition: string, acquisition_cost: int, sale_price?: ?int, storage?: ?string, color?: ?string}>,
      *     accessories?: list<array{accessory_id: int, quantity: int, unit_cost: int, sale_price?: ?int}>}  $data
      */
@@ -40,14 +50,15 @@ class RecordPurchase
             return $existing;
         }
 
+        $settlement = $this->settlement($actor, (int) $data['shop_id'], $data['settlement'] ?? []);
         $devices = $this->checkImeis($data['devices'] ?? []);
 
         try {
-            return DB::transaction(function () use ($actor, $data, $devices) {
+            return DB::transaction(function () use ($actor, $data, $devices, $settlement) {
                 InventoryGuard::lockAndEnsure((int) $data['shop_id']);
                 $supplier = $this->activeSupplier((int) $data['supplier_id']);
                 $purchase = Purchase::create([
-                    'shop_id' => $data['shop_id'],
+                    'shop_id' => (int) $data['shop_id'],
                     'user_id' => $actor->id,
                     'supplier' => $supplier->name,
                     'supplier_id' => $supplier->id,
@@ -70,6 +81,10 @@ class RecordPurchase
                 // Un avoir disponible chez ce fournisseur règle aussitôt cette dette (SupplierAccount::rebalance).
                 if ($purchase->total > 0) {
                     SupplierAccount::charge($purchase, SupplierEntryType::Achat, $purchase->total, $purchase, $actor);
+                }
+
+                if ($settlement) {
+                    $this->settle($actor, $supplier, $purchase, $settlement);
                 }
 
                 return $purchase;
@@ -103,6 +118,72 @@ class RecordPurchase
     {
         return Supplier::active()->whereKey($id)->sharedLock()->first()
             ?? throw new StockRuleViolation(['supplier_id' => 'Ce fournisseur est archivé ou introuvable.']);
+    }
+
+    /**
+     * Le règlement demandé, droits vérifiés avant toute écriture ; null à crédit.
+     *
+     * @param  array<string, mixed>  $settlement
+     * @return ?array{mode: string, source: SupplierPaymentSource, place: ?CashPlace, bucket: CashBucket, amount: mixed, reference: ?string, paid_on: ?string}
+     */
+    private function settlement(User $actor, int $shopId, array $settlement): ?array
+    {
+        $mode = $settlement['mode'] ?? 'credit';
+        if ($mode === 'credit') {
+            return null;
+        }
+        if (! in_array($mode, ['entier', 'partiel'], true)) {
+            throw new StockRuleViolation(['settlement.mode' => 'Choisissez comment la facture est réglée.']);
+        }
+
+        $source = SupplierPaymentSource::from($settlement['source'] ?? 'caisse');
+        $place = $source === SupplierPaymentSource::Caisse ? CashPlace::tryFrom($settlement['place'] ?? '') : null;
+        if (! RecordSupplierPayment::allowed($actor, $shopId, $source, $place)) {
+            throw new AuthorizationException;
+        }
+
+        return [
+            'mode' => $mode,
+            'source' => $source,
+            'place' => $place,
+            'bucket' => CashBucket::from($settlement['bucket'] ?? 'especes'),
+            'amount' => $settlement['amount'] ?? null,
+            'reference' => $settlement['reference'] ?? null,
+            'paid_on' => $settlement['paid_on'] ?? null,
+        ];
+    }
+
+    /**
+     * Paie cette facture seule, après sa ligne `achat` : un avoir disponible l'a déjà réduite, on paie au plus ce qui
+     * reste. Sans clé de paiement : le jeton de la facture protège du double envoi. Un refus annule toute la facture.
+     */
+    private function settle(User $actor, Supplier $supplier, Purchase $purchase, array $settlement): void
+    {
+        $due = $purchase->remaining();
+
+        try {
+            if ($settlement['mode'] === 'entier') {
+                if ($due === 0) {
+                    return;
+                }
+                $amount = $due;
+            } else {
+                $amount = $this->positiveAmount($settlement['amount']);
+                if ($due === 0) {
+                    throw new StockRuleViolation(['amount' => 'Rien à payer sur cette facture, avoir déduit : choisissez « Payée en entier » ou « À crédit ».']);
+                }
+            }
+
+            $this->writePayment(
+                $actor, $supplier, $purchase->shop_id, $settlement['source'], $settlement['place'], $settlement['bucket'], $amount,
+                $this->referenceFor($settlement['bucket'], $settlement['reference']),
+                $this->paymentDate($settlement['source'], $settlement['paid_on']),
+                null, $purchase, null,
+            );
+        } catch (StockRuleViolation $e) {
+            // Les champs du paiement sont ceux du bloc « Règlement » du formulaire.
+            throw new StockRuleViolation(collect($e->errors)->mapWithKeys(fn (string $message, string $field) => ["settlement.$field" => $message])->all());
+        }
     }
 
     /** Date limite de paiement : saisie, ou date de l'achat + délai habituel du fournisseur. */
