@@ -21,12 +21,12 @@ class RolesAndPermissionsTest extends TestCase
         $this->seed(RolesAndPermissionsSeeder::class);
     }
 
-    public function test_le_seeder_cree_les_3_roles_et_les_19_droits(): void
+    public function test_le_seeder_cree_les_3_roles_et_les_22_droits(): void
     {
         $this->seed(RolesAndPermissionsSeeder::class); // deuxième passage : aucun doublon
 
         $this->assertSame(['gerant', 'patron', 'vendeur'], Role::orderBy('name')->pluck('name')->all());
-        $this->assertSame(19, Permission::count());
+        $this->assertSame(22, Permission::count());
     }
 
     public function test_un_vendeur_recoit_les_droits_par_defaut_du_vendeur(): void

@@ -22,6 +22,9 @@ return [
         'depenses.approuver' => 'Approuver une dépense récurrente prévue par le patron',
         'caisse.compter_cloturer' => 'Compter la caisse et clôturer la journée',
         'caisse.verifier' => 'Vérifier le comptage de la caisse',
+        'caisse.coffre' => "Sortir de l'argent du coffre",
+        'caisse.collecter' => 'Collecter le coffre',
+        'caisse.ajuster' => 'Corriger la caisse (ajustement)',
         'rapports.voir' => 'Voir les rapports',
         'sav.valider' => 'Valider un SAV (retour sous garantie)',
         'transferts.valider' => 'Valider les transferts de stock (envoi et réception)',
@@ -33,16 +36,17 @@ return [
     'groups' => [
         'Vente' => ['ventes.vendre', 'remises.accorder', 'remises.valider', 'credits.creer', 'ventes.annuler'],
         'Prix et marges' => ['marges.voir', 'prix.fixer_occasion', 'prix.fixer_neuf', 'reparations.saisir_cout'],
-        'Caisse' => ['caisse.sortie', 'depenses.approuver', 'caisse.compter_cloturer', 'caisse.verifier'],
+        'Caisse' => ['caisse.sortie', 'depenses.approuver', 'caisse.compter_cloturer', 'caisse.verifier', 'caisse.coffre', 'caisse.collecter', 'caisse.ajuster'],
         'Stock et SAV' => ['stock.acheter', 'sav.valider', 'transferts.valider', 'inventaires.faire'],
         'Pilotage' => ['rapports.voir', 'parametres.gerer'],
     ],
 
     /*
     | Droits réservés au patron : jamais cochables pour un gérant ou un vendeur
-    | (SPEC : « pour un appareil neuf, le patron seul enregistre le prix »).
+    | (SPEC : « pour un appareil neuf, le patron seul enregistre le prix » ; collecte du coffre et
+    | ajustement de caisse : décision du patron, étape 5).
     */
-    'patron_only' => ['prix.fixer_neuf'],
+    'patron_only' => ['prix.fixer_neuf', 'caisse.collecter', 'caisse.ajuster'],
 
     'roles' => [
         'patron' => 'Patron',
@@ -54,7 +58,7 @@ return [
         'patron' => '*',
         'gerant' => [
             'ventes.vendre', 'remises.accorder', 'remises.valider', 'prix.fixer_occasion',
-            'credits.creer', 'depenses.approuver', 'caisse.verifier', 'sav.valider',
+            'credits.creer', 'depenses.approuver', 'caisse.verifier', 'caisse.coffre', 'sav.valider',
             'transferts.valider', 'inventaires.faire',
         ],
         'vendeur' => [

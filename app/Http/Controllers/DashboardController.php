@@ -2,12 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Cash\ApproveRecurringExpense;
+use App\Enums\AfterSaleStatus;
+use App\Enums\CashClosingStatus;
 use App\Enums\DeviceCondition;
 use App\Enums\DeviceStatus;
 use App\Enums\SaleStatus;
 use App\Enums\TransferStatus;
+use App\Models\AfterSale;
+use App\Models\CashClosing;
 use App\Models\Device;
 use App\Models\Product;
+use App\Models\RecurringExpense;
 use App\Models\Sale;
 use App\Models\Shop;
 use App\Models\StockTransfer;
@@ -43,9 +49,18 @@ class DashboardController extends Controller
                 'toValidate' => $user->can('remises.valider') ? Sale::where('status', SaleStatus::EnAttente)->count() : 0,
                 'toCollect' => Sale::where('status', SaleStatus::AEncaisser)->count(),
                 'refused' => Sale::where('status', SaleStatus::Refusee)->count(),
+                'afterSalesToDecide' => $user->can('sav.valider') ? AfterSale::where('status', AfterSaleStatus::Ouvert)->count() : 0,
                 'todayCount' => Sale::where('status', SaleStatus::Payee)->whereBetween('paid_at', $today)->count(),
                 'todayTotal' => (int) Sale::where('status', SaleStatus::Payee)->whereBetween('paid_at', $today)->sum('total'),
             ] : null,
+            // Clôtures de caisse en attente : à vérifier (jamais son propre comptage), vérifiées à clôturer.
+            'cash' => [
+                'toVerify' => $user->can('caisse.verifier')
+                    ? CashClosing::where('status', CashClosingStatus::Comptee)->where('counted_by', '!=', $user->id)->count() : 0,
+                'toClose' => $user->can('caisse.compter_cloturer')
+                    ? CashClosing::where('status', CashClosingStatus::Verifiee)->count() : 0,
+                'expenses' => RecurringExpense::due()->get()->filter(fn ($e) => ApproveRecurringExpense::allowed($user, $e))->count(),
+            ],
             'transfers' => $user->can('transferts.valider') ? [
                 'toReceive' => StockTransfer::where('status', TransferStatus::EnTransit)
                     ->when($context->shopId(), fn ($q, $id) => $q->where('to_shop_id', $id))->count(),

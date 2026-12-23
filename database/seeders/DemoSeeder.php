@@ -2,6 +2,16 @@
 
 namespace Database\Seeders;
 
+use App\Actions\AfterSales\ExchangeDevice;
+use App\Actions\AfterSales\FinishRepair;
+use App\Actions\AfterSales\OpenAfterSale;
+use App\Actions\AfterSales\RefundAfterSale;
+use App\Actions\AfterSales\StartRepair;
+use App\Actions\Cash\ApproveRecurringExpense;
+use App\Actions\Cash\CloseCash;
+use App\Actions\Cash\CountCash;
+use App\Actions\Cash\PaySupplier;
+use App\Actions\Cash\ReviewCashCount;
 use App\Actions\CreateUser;
 use App\Actions\Sales\CancelSale;
 use App\Actions\Sales\RecordSale;
@@ -13,22 +23,30 @@ use App\Actions\Stock\RecordPurchase;
 use App\Actions\Stock\ReviewInventory;
 use App\Actions\Stock\SendTransfer;
 use App\Actions\Stock\ValidateInventory;
+use App\Enums\CashBucket;
+use App\Enums\CashPlace;
 use App\Enums\DeviceStatus;
+use App\Enums\ExpenseRhythm;
 use App\Models\Accessory;
 use App\Models\Customer;
 use App\Models\Device;
 use App\Models\PhoneModel;
 use App\Models\Product;
+use App\Models\RecurringExpense;
 use App\Models\Shop;
 use App\Models\User;
+use App\Support\Cash;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
  * Données d'essai locales (jamais en production) : 2 boutiques, un patron,
- * un gérant et un vendeur par boutique, un catalogue et un arrivage par boutique, un transfert reçu, un transfert en alerte, un inventaire validé, des clients et des ventes (payées dans chaque boutique, une en attente de validation, une annulée). Mot de passe de tous les comptes : « password ».
+ * un gérant et un vendeur par boutique, un catalogue et un arrivage par boutique, un transfert reçu, un transfert en alerte, un inventaire validé, des clients et des ventes (payées dans chaque boutique, une en attente de validation, une annulée) ;
+ * dans la première boutique : une caisse clôturée avant-hier, une caisse comptée à vérifier, deux dépenses récurrentes
+ * (une approuvée, une à approuver par le patron), un arrivage partiellement payé et un SAV par décision. Mot de passe de tous les comptes : « password ».
  *
  *   php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder
  */
@@ -39,6 +57,9 @@ class DemoSeeder extends Seeder
         if (app()->isProduction()) {
             throw new RuntimeException('DemoSeeder est réservé aux essais locaux.');
         }
+
+        // Tout se passe avant-hier à partir de 9 h, puis hier (voir seedCashAndAfterSales) : aucune date dans le futur.
+        Carbon::setTestNow(now()->subDays(2)->setTime(9, 0));
 
         $patron = $createUser->handle(['name' => 'Patron Essai', 'phone' => '0101010101', 'password' => 'password', 'role' => 'patron']);
 
@@ -68,6 +89,8 @@ class DemoSeeder extends Seeder
         }
 
         $this->seedStock($patron, $recordPurchase, $shopIds);
+        $this->seedCashAndAfterSales($patron, $recordPurchase, $shopIds[0]);
+        Carbon::setTestNow();
     }
 
     /**
@@ -196,6 +219,96 @@ class DemoSeeder extends Seeder
                 app(CancelSale::class)->handle(Auth::user(), $cancelled, 'Client revenu sur sa décision');
             }
         }
+    }
+
+    /**
+     * Étape 5, dans la première boutique, toujours par les actions. Avant-hier : un arrivage (enregistré par le patron),
+     * trois téléphones vendus avec 90 jours de garantie, puis la caisse comptée, vérifiée et clôturée (le coffre est
+     * alimenté). Hier : l'arrivage payé en partie depuis le coffre, une dépense récurrente approuvée par le
+     * gérant (l'autre reste à approuver par le patron), un SAV par décision (remboursement, échange avec complément,
+     * réparation), puis la caisse comptée par le vendeur, à vérifier par le gérant.
+     */
+    private function seedCashAndAfterSales(User $patron, RecordPurchase $recordPurchase, int $shopId): void
+    {
+        $gerant = User::where('phone', '0202020201')->firstOrFail();
+        $vendeur = User::where('phone', '0202020202')->firstOrFail();
+        $customer = Customer::where('phone', '0505050502')->firstOrFail();
+        $models = PhoneModel::pluck('id', 'name');
+
+        $this->actAs($patron);
+        $lines = [];
+        foreach ([['Galaxy A15', 'neuf', 95000, 120000], ['Spark 20', 'neuf', 55000, 72000], ['Hot 40i', 'neuf', 65000, 85000],
+            ['Hot 40i', 'neuf', 65000, 85000], ['iPhone 11', 'occasion', 120000, 160000]] as $n => [$model, $condition, $cost, $price]) {
+            $lines[] = ['phone_model_id' => $models[$model], 'imei' => (string) (352099100000000 + $n), 'condition' => $condition,
+                'acquisition_cost' => $cost, 'sale_price' => $price, 'storage' => '128 Go', 'color' => 'Bleu'];
+        }
+        $purchase = $recordPurchase->handle($patron, [
+            'shop_id' => $shopId, 'supplier' => 'Ets Koné Téléphonie', 'invoice_number' => 'KT-2041',
+            'purchased_on' => now()->toDateString(), 'idempotency_key' => (string) Str::uuid(),
+            'devices' => $lines, 'accessories' => [],
+        ]);
+        // Réparé, échangé, remboursé, remplaçant (le 5e reste en stock).
+        [$repaired, $exchanged, $refunded, $replacement] = array_map(
+            fn (array $line) => Device::withoutGlobalScopes()->where('imei', $line['imei'])->firstOrFail(),
+            array_slice($lines, 0, 4),
+        );
+
+        $this->actAs($vendeur);
+        $sell = fn (array $devices, array $payments) => app(RecordSale::class)->handle($vendeur, [
+            'shop_id' => $shopId, 'idempotency_key' => (string) Str::uuid(), 'customer_id' => $customer->id,
+            'warranty_days' => 90, 'discount' => 0, 'imeis' => array_map(fn (Device $d) => $d->imei, $devices),
+            'accessories' => [], 'payments' => $payments,
+        ]);
+        $sell([$repaired, $exchanged], [['method' => 'especes', 'amount' => 192000]]);
+        $sell([$refunded], [['method' => 'mobile_money', 'network' => 'wave', 'reference' => 'DEMO-W1', 'amount' => 85000]]);
+
+        Carbon::setTestNow(now()->setTime(19, 0));
+        $this->closeCash($vendeur, $gerant, $shopId);
+
+        Carbon::setTestNow(now()->addDay()->setTime(9, 0));
+        $this->actAs($gerant);
+        app(PaySupplier::class)->handle($gerant, $purchase, CashPlace::Coffre, CashBucket::Especes, 150000, null, (string) Str::uuid());
+
+        $electricity = RecurringExpense::create(['shop_id' => $shopId, 'label' => 'Électricité', 'planned_amount' => 15000,
+            'rhythm' => ExpenseRhythm::Mensuel, 'next_due_on' => now()->subDay()->toDateString(), 'approvable_by_manager' => true]);
+        RecurringExpense::create(['shop_id' => $shopId, 'label' => 'Loyer', 'planned_amount' => 100000,
+            'rhythm' => ExpenseRhythm::Mensuel, 'next_due_on' => now()->toDateString(), 'approvable_by_manager' => false]);
+        app(ApproveRecurringExpense::class)->handle($gerant, $electricity, CashPlace::Coffre, CashBucket::Especes, 15000, null, $electricity->next_due_on->toDateString());
+
+        $open = function (Device $device, string $reason) use ($vendeur, $gerant) {
+            $this->actAs($vendeur);
+            $afterSale = app(OpenAfterSale::class)->handle($vendeur, $device->fresh(), $reason, (string) Str::uuid());
+            $this->actAs($gerant);
+
+            return $afterSale;
+        };
+
+        // Remboursement par Wave depuis le coffre (le client avait payé par Wave).
+        app(RefundAfterSale::class)->handle($gerant, $open($refunded, 'Ne s\'allume plus'), CashPlace::Coffre, CashBucket::Wave, 'DEMO-RMB1');
+
+        // Échange contre un modèle plus cher : complément de 13 000 F encaissé en espèces dans le tiroir.
+        app(ExchangeDevice::class)->handle($gerant, $open($exchanged, 'Micro défectueux'), $replacement->imei,
+            [['method' => 'especes', 'amount' => 13000]], (string) Str::uuid());
+
+        // Réparation payée depuis le tiroir.
+        $repair = app(StartRepair::class)->handle($gerant, $open($repaired, 'Connecteur de charge'), 'Connecteur à changer');
+        app(FinishRepair::class)->handle($gerant, $repair, 10000, CashPlace::Tiroir, CashBucket::Especes, null);
+
+        // Caisse de la journée comptée par le vendeur (3 000 F en espèces), à vérifier par le gérant.
+        Carbon::setTestNow(now()->setTime(18, 0));
+        $this->actAs($vendeur);
+        app(CountCash::class)->handle($vendeur, $shopId, ['especes' => 3000]);
+    }
+
+    /** Comptage = calculé par le vendeur, vérification par le gérant, clôture par le vendeur. */
+    private function closeCash(User $vendeur, User $gerant, int $shopId): void
+    {
+        $this->actAs($vendeur);
+        $closing = app(CountCash::class)->handle($vendeur, $shopId, Cash::balances($shopId, CashPlace::Tiroir));
+        $this->actAs($gerant);
+        $closing = app(ReviewCashCount::class)->handle($gerant, $closing, true);
+        $this->actAs($vendeur);
+        app(CloseCash::class)->handle($vendeur, $closing);
     }
 
     /** Se connecte au nom de l'utilisateur et remet à zéro le contexte de boutique mis en cache. */

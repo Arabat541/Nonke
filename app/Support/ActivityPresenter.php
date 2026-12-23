@@ -2,8 +2,12 @@
 
 namespace App\Support;
 
+use App\Enums\AfterSaleStatus;
+use App\Enums\CashBucket;
+use App\Enums\CashPlace;
 use App\Enums\DeviceCondition;
 use App\Enums\DeviceStatus;
+use App\Enums\ExpenseRhythm;
 use App\Models\PhoneModel;
 use App\Models\Shop;
 
@@ -26,6 +30,8 @@ class ActivityPresenter
         'inventaire' => 'Inventaires',
         'vente' => 'Ventes',
         'client' => 'Clients',
+        'caisse' => 'Caisse',
+        'sav' => 'SAV',
     ];
 
     private const FIELDS = [
@@ -102,6 +108,14 @@ class ActivityPresenter
             return self::saleRows($properties);
         }
 
+        if ($logName === 'caisse') {
+            return self::cashRows($properties);
+        }
+
+        if ($logName === 'sav') {
+            return self::afterSaleRows($properties);
+        }
+
         $rows = [];
         foreach ($new as $key => $value) {
             $rows[] = [
@@ -165,6 +179,105 @@ class ActivityPresenter
         $add('Motif', $properties['reason'] ?? null);
         $add('Note', $properties['note'] ?? null);
         $add('Remboursé', isset($properties['refunded']) ? fcfa((int) $properties['refunded']) : null);
+
+        return $rows;
+    }
+
+    /**
+     * Caisse : lieu, moyen, montant, montants par poche (calculé, compté, collecté, écarts), motif, note.
+     *
+     * @return list<array{label: string, old: string, new: string}>
+     */
+    private static function cashRows(array $properties): array
+    {
+        $rows = [];
+        $add = function (string $label, ?string $value) use (&$rows): void {
+            if ($value !== null && $value !== '') {
+                $rows[] = ['label' => $label, 'old' => '', 'new' => $value];
+            }
+        };
+        $pockets = fn (?array $amounts, bool $skipZero = false) => collect($amounts ?? [])
+            ->reject(fn ($amount) => $skipZero && (int) $amount === 0)
+            ->map(fn ($amount, string $key) => (CashBucket::tryFrom($key)?->label() ?? $key).' '.fcfa((int) $amount))
+            ->implode(', ');
+
+        $add('Recomptage', ! empty($properties['recount']) ? 'Oui' : null);
+        $add('Lieu', isset($properties['place']) ? (CashPlace::tryFrom($properties['place'])?->label() ?? $properties['place']) : null);
+        $add('Moyen', isset($properties['bucket']) ? (CashBucket::tryFrom($properties['bucket'])?->label() ?? $properties['bucket']) : null);
+        $add('Montant', isset($properties['amount']) ? fcfa((int) $properties['amount']) : null);
+        $add('Calculé', $pockets($properties['expected'] ?? null));
+        $add('Compté', $pockets($properties['counted'] ?? null));
+        $add('Collecté', $pockets($properties['collected'] ?? null));
+        $add('Écarts', $pockets($properties['differences'] ?? null, true));
+        $add('Échéance', isset($properties['due_on']) ? date('d/m/Y', strtotime($properties['due_on'])) : null);
+        $add('Motif', $properties['reason'] ?? null);
+        $add('Note', $properties['note'] ?? null);
+
+        // Création ou modification d'une dépense récurrente : valeurs avant/après.
+        $labels = ['label' => 'Libellé', 'planned_amount' => 'Montant prévu', 'rhythm' => 'Rythme', 'next_due_on' => 'Prochaine échéance',
+            'approvable_by_manager' => 'Approuvable par le gérant', 'active' => 'Active'];
+        foreach ($properties['attributes'] ?? [] as $key => $value) {
+            if (! isset($labels[$key])) {
+                continue;
+            }
+            $format = fn ($v) => match (true) {
+                $v === null || $v === '' => '',
+                is_bool($v) => $v ? 'Oui' : 'Non',
+                $key === 'planned_amount' => fcfa((int) $v),
+                $key === 'rhythm' => ExpenseRhythm::tryFrom((string) $v)?->label() ?? (string) $v,
+                $key === 'next_due_on' => date('d/m/Y', strtotime((string) $v)),
+                default => (string) $v,
+            };
+            $rows[] = ['label' => $labels[$key], 'old' => $format($properties['old'][$key] ?? null), 'new' => $format($value)];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * SAV : numéro, motif, statuts avant/après, appareil rendu, remplaçant, montants, lieu et moyen.
+     * Le prix de revient du remplaçant n'apparaît qu'à qui peut voir les marges.
+     *
+     * @return list<array{label: string, old: string, new: string}>
+     */
+    private static function afterSaleRows(array $properties): array
+    {
+        $rows = [];
+        $add = function (string $label, ?string $value, string $old = '') use (&$rows): void {
+            if ($value !== null && $value !== '') {
+                $rows[] = ['label' => $label, 'old' => $old, 'new' => $value];
+            }
+        };
+        $money = fn ($amount) => $amount === null ? null : fcfa((int) $amount);
+        $status = fn ($value) => AfterSaleStatus::tryFrom((string) $value)?->label() ?? (string) $value;
+
+        $add('SAV', $properties['number'] ?? null);
+        $add('Vente', $properties['sale_number'] ?? null);
+        $add('IMEI', $properties['imei'] ?? null);
+        $add('Motif', $properties['reason'] ?? null);
+        if (isset($properties['status_after'])) {
+            $add('Statut', $status($properties['status_after']), isset($properties['status_before']) ? $status($properties['status_before']) : '');
+        }
+        $add('Note', $properties['note'] ?? null);
+        $add('Coût de la réparation', $money($properties['repair_cost'] ?? null));
+
+        if ($returned = $properties['returned'] ?? null) {
+            $add('Appareil rendu', 'IMEI '.$returned['imei']);
+            $add("Statut de l'appareil rendu", self::value('status', $returned['status_after'] ?? null), self::value('status', $returned['status_before'] ?? null));
+            $add("État de l'appareil rendu", self::value('condition', $returned['condition_after'] ?? null), self::value('condition', $returned['condition_before'] ?? null));
+            $add("Prix de l'appareil rendu", self::value('sale_price', $returned['sale_price_after'] ?? null), self::value('sale_price', $returned['sale_price_before'] ?? null));
+        }
+        if ($replacement = $properties['replacement'] ?? null) {
+            $add('Remplaçant', 'IMEI '.$replacement['imei'].' · '.fcfa((int) $replacement['price']));
+            if (auth()->user()?->can('marges.voir')) {
+                $add('Coût du remplaçant', $money($replacement['cost'] ?? null));
+            }
+        }
+
+        $add('Complément', $money($properties['complement'] ?? null));
+        $add('Montant remboursé', $money($properties['amount'] ?? null));
+        $add('Lieu', isset($properties['place']) ? (CashPlace::tryFrom($properties['place'])?->label() ?? $properties['place']) : null);
+        $add('Moyen', isset($properties['bucket']) ? (CashBucket::tryFrom($properties['bucket'])?->label() ?? $properties['bucket']) : null);
 
         return $rows;
     }

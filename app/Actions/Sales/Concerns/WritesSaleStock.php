@@ -2,12 +2,12 @@
 
 namespace App\Actions\Sales\Concerns;
 
+use App\Enums\CashPlace;
 use App\Enums\DeviceStatus;
 use App\Enums\MobileNetwork;
 use App\Enums\MovementType;
 use App\Enums\PaymentKind;
 use App\Enums\PaymentMethod;
-use App\Exceptions\StockRuleViolation;
 use App\Models\Device;
 use App\Models\Payment;
 use App\Models\Product;
@@ -16,6 +16,8 @@ use App\Models\SaleItem;
 use App\Models\Shop;
 use App\Models\StockMovement;
 use App\Models\User;
+use App\Support\Cash;
+use App\Support\PaymentParts;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -44,10 +46,10 @@ trait WritesSaleStock
         $this->saleMovement($actor, $sale, $item, MovementType::Vente, -$item->quantity, $reason);
     }
 
-    /** Remet en stock toutes les lignes (abandon, annulation). */
+    /** Remet en stock les lignes (abandon, annulation), sauf celles déjà rendues en SAV (revenues par le SAV). */
     protected function putBack(User $actor, Sale $sale, string $reason): void
     {
-        foreach ($sale->items()->get() as $item) {
+        foreach ($sale->items()->whereNull('returned_at')->get() as $item) {
             if ($item->isDevice()) {
                 $device = Device::withoutGlobalScope('shop')->lockForUpdate()->findOrFail($item->item_id);
                 $device->status = $item->previous_status ?? DeviceStatus::EnStock;
@@ -79,61 +81,25 @@ trait WritesSaleStock
     }
 
     /**
-     * Normalise les parts de paiement et vérifie que leur somme est exactement le total.
-     * Un total à 0 s'accepte sans part.
+     * Parts de paiement normalisées, somme exactement égale au total (voir PaymentParts::check).
      *
      * @param  list<array<string, mixed>>  $parts
      * @return list<array{method: PaymentMethod, network: ?MobileNetwork, reference: ?string, amount: int}>
      */
     protected function checkPayments(int $total, array $parts): array
     {
-        $clean = [];
-        $sum = 0;
-
-        foreach (array_values($parts) as $i => $part) {
-            $method = PaymentMethod::tryFrom((string) ($part['method'] ?? ''));
-            if (! $method) {
-                throw new StockRuleViolation(["payments.$i.method" => 'Choisissez espèces ou mobile money.']);
-            }
-
-            $amount = $part['amount'] ?? null;
-            if (! is_numeric($amount) || (int) $amount != $amount || (int) $amount <= 0) {
-                throw new StockRuleViolation(["payments.$i.amount" => 'Le montant doit être un nombre entier de FCFA supérieur à 0.']);
-            }
-
-            $network = null;
-            $reference = null;
-            if ($method === PaymentMethod::MobileMoney) {
-                $network = MobileNetwork::tryFrom((string) ($part['network'] ?? ''));
-                if (! $network) {
-                    throw new StockRuleViolation(["payments.$i.network" => 'Choisissez le réseau du paiement mobile.']);
-                }
-                $reference = trim((string) ($part['reference'] ?? ''));
-                if ($reference === '') {
-                    throw new StockRuleViolation(["payments.$i.reference" => 'La référence de la transaction est obligatoire.']);
-                }
-            }
-
-            $clean[] = ['method' => $method, 'network' => $network, 'reference' => $reference, 'amount' => (int) $amount];
-            $sum += (int) $amount;
-        }
-
-        if ($sum !== $total) {
-            $message = $total === 0
-                ? 'Aucun paiement à saisir : le total est de 0 FCFA.'
-                : 'Les paiements ('.number_format($sum, 0, ',', ' ').' FCFA) doivent faire exactement le total ('.number_format($total, 0, ',', ' ').' FCFA).';
-
-            throw new StockRuleViolation(['payments' => $message]);
-        }
-
-        return $clean;
+        return PaymentParts::check($total, $parts);
     }
 
-    /** @param  list<array{method: PaymentMethod, network: ?MobileNetwork, reference: ?string, amount: int}>  $parts */
-    protected function writePayments(User $actor, Sale $sale, array $parts, PaymentKind $kind): void
+    /**
+     * Chaque paiement écrit aussi sa ligne de caisse (même transaction, sous le verrou de la boutique).
+     *
+     * @param  list<array{method: PaymentMethod, network: ?MobileNetwork, reference: ?string, amount: int}>  $parts
+     */
+    protected function writePayments(User $actor, Sale $sale, array $parts, PaymentKind $kind, CashPlace $place = CashPlace::Tiroir): void
     {
         foreach ($parts as $part) {
-            Payment::create([
+            $payment = Payment::create([
                 'shop_id' => $sale->shop_id,
                 'sale_id' => $sale->id,
                 'kind' => $kind,
@@ -143,6 +109,7 @@ trait WritesSaleStock
                 'amount' => $part['amount'],
                 'user_id' => $actor->id,
             ]);
+            Cash::recordPayment($payment, $place);
         }
     }
 

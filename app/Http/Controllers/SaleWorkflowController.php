@@ -7,12 +7,14 @@ use App\Actions\Sales\CancelSale;
 use App\Actions\Sales\ChangeDiscount;
 use App\Actions\Sales\CollectSale;
 use App\Actions\Sales\ReviewDiscount;
+use App\Enums\CashPlace;
 use App\Enums\SaleStatus;
 use App\Exceptions\StockRuleViolation;
 use App\Http\Requests\PaymentPartsRequest;
 use App\Models\Sale;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 /** Suites d'une vente : validation de la remise, changement de remise, encaissement, abandon, annulation. */
@@ -67,9 +69,17 @@ class SaleWorkflowController extends Controller
     public function cancel(Request $request, Sale $sale, CancelSale $action): RedirectResponse
     {
         abort_unless(CancelSale::allowed($request->user(), $sale), 403);
-        $data = $request->validate(['reason' => ['nullable', 'string', 'max:255']], [], ['reason' => 'motif']);
+        $data = $request->validate([
+            'reason' => ['nullable', 'string', 'max:255'],
+            'place' => ['nullable', Rule::enum(CashPlace::class)],
+        ], [], ['reason' => 'motif', 'place' => 'lieu']);
 
-        $sale = $this->run(fn () => $action->handle($request->user(), $sale, (string) ($data['reason'] ?? '')));
+        $place = CashPlace::tryFrom($data['place'] ?? '') ?? CashPlace::Tiroir;
+        if (! CancelSale::allowed($request->user(), $sale, $place)) {
+            throw ValidationException::withMessages(['place' => "Vous n'avez pas le droit de sortir de l'argent du coffre."]);
+        }
+
+        $sale = $this->run(fn () => $action->handle($request->user(), $sale, (string) ($data['reason'] ?? ''), $place));
 
         return $this->done($sale, 'Vente annulée : les articles sont de retour en stock.');
     }

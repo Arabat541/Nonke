@@ -24,6 +24,31 @@
                     </a>
                 @endif
             @endforeach
+            @if ($sales['afterSalesToDecide'] > 0)
+                <a href="{{ route('sav.index', ['statut' => 'ouvert']) }}" class="rounded-field border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900 hover:bg-amber-100">
+                    <p class="flex flex-wrap items-baseline gap-x-2"><span class="text-sm">SAV à décider</span> <span class="text-2xl font-semibold tabular">{{ $sales['afterSalesToDecide'] }}</span></p>
+                </a>
+            @endif
+        </section>
+    @endif
+
+    @if ($cash['toVerify'] > 0 || $cash['toClose'] > 0 || $cash['expenses'] > 0)
+        <section class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Caisse">
+            @foreach ([
+                ['count' => $cash['toVerify'], 'label' => 'Caisse à vérifier', 'tone' => 'amber'],
+                ['count' => $cash['toClose'], 'label' => 'Caisse vérifiée à clôturer', 'tone' => 'blue'],
+                ['count' => $cash['expenses'], 'label' => 'Dépenses à approuver', 'tone' => 'amber'],
+            ] as $card)
+                @if ($card['count'] > 0)
+                    <a href="{{ route('caisse.index') }}" @class([
+                        'rounded-field border px-4 py-3',
+                        'border-blue-200 bg-blue-50 text-blue-900 hover:bg-blue-100' => $card['tone'] === 'blue',
+                        'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100' => $card['tone'] === 'amber',
+                    ])>
+                        <p class="flex flex-wrap items-baseline gap-x-2"><span class="text-sm">{{ $card['label'] }}</span> <span class="text-2xl font-semibold tabular">{{ $card['count'] }}</span></p>
+                    </a>
+                @endif
+            @endforeach
         </section>
     @endif
 

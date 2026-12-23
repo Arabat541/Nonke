@@ -2,7 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Cash\PaySupplier;
 use App\Actions\Stock\RecordPurchase;
+use App\Enums\CashBucket;
+use App\Enums\CashPlace;
 use App\Exceptions\StockRuleViolation;
 use App\Http\Requests\PurchaseRequest;
 use App\Models\Accessory;
@@ -15,6 +18,7 @@ use App\Support\ShopContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -68,14 +72,52 @@ class PurchaseController extends Controller
 
     public function show(Request $request, Purchase $purchase): View
     {
+        $user = $request->user();
         $movements = $purchase->movements()->with('item')->orderBy('id')->get();
+        $canPay = PaySupplier::allowed($user, $purchase);
 
         return view('purchases.show', [
             'purchase' => $purchase->load('user', 'shop'),
             'devices' => $movements->filter(fn ($m) => $m->item instanceof Device),
             'products' => $movements->filter(fn ($m) => $m->item instanceof Product),
-            'showCosts' => $request->user()->can('marges.voir'),
-            'total' => $movements->sum(fn ($m) => $m->quantity * $m->unit_cost),
+            'showCosts' => $user->can('marges.voir'),
+            // Le total et les paiements : pour qui a saisi les coûts ou voit les marges.
+            'showMoney' => $canPay || $user->can('marges.voir'),
+            'total' => $purchase->total,
+            'paid' => $purchase->paid(),
+            'remaining' => $purchase->remaining(),
+            'payments' => $purchase->cashMovements()->withoutGlobalScopes()->where('type', 'fournisseur')->with('user')->orderBy('id')->get(),
+            'canPay' => $canPay,
+            'places' => array_values(array_filter(CashPlace::cases(), fn (CashPlace $p) => PaySupplier::allowed($user, $purchase, $p))),
+            'buckets' => CashBucket::cases(),
+            'paymentKey' => (string) (old('idempotency_key') ?: Str::uuid()),
         ]);
+    }
+
+    public function pay(Request $request, Purchase $purchase, PaySupplier $action): RedirectResponse
+    {
+        $user = $request->user();
+        abort_unless(PaySupplier::allowed($user, $purchase), 403);
+
+        $data = $request->validate([
+            'place' => ['required', Rule::enum(CashPlace::class)],
+            'bucket' => ['required', Rule::enum(CashBucket::class)],
+            'amount' => ['required', 'integer', 'min:1'],
+            'reference' => ['nullable', 'string', 'max:100'],
+            'idempotency_key' => ['required', 'uuid'],
+        ], [], ['place' => 'lieu', 'bucket' => 'moyen', 'amount' => 'montant', 'reference' => 'référence']);
+
+        $place = CashPlace::from($data['place']);
+        if (! PaySupplier::allowed($user, $purchase, $place)) {
+            throw ValidationException::withMessages(['place' => "Vous n'avez pas le droit de sortir de l'argent du coffre."]);
+        }
+
+        try {
+            $action->handle($user, $purchase, $place, CashBucket::from($data['bucket']), $data['amount'], $data['reference'] ?? null, $data['idempotency_key']);
+        } catch (StockRuleViolation $e) {
+            throw ValidationException::withMessages($e->errors);
+        }
+
+        return redirect()->route('arrivages.show', $purchase)->with('status', 'Paiement enregistré.');
     }
 }

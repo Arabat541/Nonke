@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\ShopRequest;
+use App\Models\RecurringExpense;
 use App\Models\Shop;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\View\View;
@@ -32,7 +33,10 @@ class ShopController extends Controller
 
     public function edit(Shop $shop): View
     {
-        return view('shops.edit', ['shop' => $shop]);
+        return view('shops.edit', [
+            'shop' => $shop,
+            'expenses' => RecurringExpense::withoutGlobalScopes()->where('shop_id', $shop->id)->orderByDesc('active')->orderBy('next_due_on')->get(),
+        ]);
     }
 
     public function update(ShopRequest $request, Shop $shop): RedirectResponse

@@ -18,6 +18,9 @@
         @case('tag')
             <path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9Z"/><circle cx="7.5" cy="7.5" r="1.5"/>
             @break
+        @case('wrench')
+            <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/>
+            @break
         @case('menu')
             <path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>
             @break
@@ -41,6 +44,9 @@
             @break
         @case('receipt')
             <path d="M6 3h12v18l-3-2-3 2-3-2-3 2Z"/><path d="M9.5 8h5M9.5 12h5"/>
+            @break
+        @case('cash')
+            <rect x="2.5" y="6" width="19" height="12" rx="1.5"/><circle cx="12" cy="12" r="2.5"/><path d="M6 9.5v5M18 9.5v5"/>
             @break
         @case('chevron-right')
             <path d="m9 6 6 6-6 6"/>

@@ -5,6 +5,7 @@
     $canCollect = \App\Actions\Sales\CollectSale::allowed($user, $sale);
     $canAbandon = \App\Actions\Sales\AbandonSale::allowed($user, $sale);
     $canCancel = \App\Actions\Sales\CancelSale::allowed($user, $sale);
+    $cancelPlaces = array_values(array_filter(\App\Enums\CashPlace::cases(), fn ($place) => \App\Actions\Sales\CancelSale::allowed($user, $sale, $place)));
     $paymentErrors = collect($errors->getBag('default')->toArray())->filter(fn ($v, $k) => str_starts_with($k, 'payments'))->all();
 @endphp
 <x-layouts.app :title="$sale->displayNumber()">
@@ -15,7 +16,7 @@
 
     <x-page-header :title="$sale->displayNumber()" :back="route('ventes.index')" :subtitle="$sale->customer?->name" />
 
-    @foreach (['sale', 'reason', 'discount', 'decision', 'note'] as $key)
+    @foreach (['sale', 'reason', 'discount', 'decision', 'note', 'amount', 'place'] as $key)
         @error($key)<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
     @endforeach
 
@@ -63,15 +64,39 @@
                         <p class="mt-0.5 text-xs text-slate-500 tabular">
                             {{ $item->quantity }} × {{ fcfa($item->unit_price) }}@if ($item->discount_share > 0) · remise {{ fcfa($item->discount_share) }}@endif
                         </p>
+                        @if ($item->returned_at)
+                            <p class="mt-0.5 text-xs text-slate-500">{{ $item->afterSale?->decision?->label() ?? 'Rendu' }} en SAV le {{ $item->returned_at->format('d/m/Y') }}</p>
+                        @endif
                         @if ($canSeeCosts)
                             <p class="mt-0.5 text-xs text-slate-500 tabular">Prix de revient {{ fcfa($item->unit_cost * $item->quantity) }} · Bénéfice {{ fcfa($item->margin()) }}</p>
                         @endif
                     </div>
                     <p class="text-sm font-medium tabular text-slate-900">{{ fcfa($item->line_total) }}</p>
                 </div>
+                @if ($item->isDevice() && isset($openableDevices[$item->item_id]))
+                    <a href="{{ route('sav.create', ['imei' => $openableDevices[$item->item_id]]) }}" class="btn-secondary mt-2 w-full sm:w-auto"><x-icon name="wrench" class="size-4" /> Ouvrir un SAV</a>
+                @endif
             </li>
         @endforeach
     </ul>
+
+    @if ($afterSales->isNotEmpty())
+        <h2 class="mb-3 text-base font-semibold text-slate-900">SAV</h2>
+        <ul class="mb-6 divide-y divide-slate-100 rounded-field border border-slate-200 bg-white text-sm">
+            @foreach ($afterSales as $afterSale)
+                <li>
+                    <a href="{{ route('sav.show', $afterSale) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
+                        <div class="min-w-0 flex-1">
+                            <p class="font-medium text-slate-900">{{ $afterSale->number }}</p>
+                            <p class="mt-0.5 truncate text-xs text-slate-500 tabular">IMEI {{ $afterSale->device->imei }} · {{ $afterSale->opened_at->format('d/m/Y') }}</p>
+                        </div>
+                        <x-after-sales.status :after-sale="$afterSale" />
+                        <x-icon name="chevron-right" class="size-4 text-slate-400" />
+                    </a>
+                </li>
+            @endforeach
+        </ul>
+    @endif
 
     @if ($sale->payments->isNotEmpty())
         <h2 class="mb-3 text-base font-semibold text-slate-900">Paiements</h2>
@@ -153,12 +178,22 @@
         @if ($canCancel)
             <section class="rounded-field border border-slate-200 bg-white p-4">
                 <h2 class="mb-3 text-base font-semibold text-slate-900">Annuler la vente</h2>
-                <form method="POST" action="{{ route('ventes.cancel', $sale) }}" class="flex flex-col gap-3 sm:flex-row sm:items-end" onsubmit="return confirm('Annuler cette vente ? Les articles reviennent en stock et les paiements sont remboursés.')">
+                <form method="POST" action="{{ route('ventes.cancel', $sale) }}" class="flex flex-col gap-3 sm:flex-row sm:items-end" onsubmit="return confirm('Annuler cette vente ? Les articles reviennent en stock et le client est remboursé.')">
                     @csrf @method('PATCH')
                     <div class="flex-1">
                         <label for="f-reason" class="field-label">Motif</label>
                         <input id="f-reason" name="reason" class="field-input" maxlength="255" autocomplete="off" required>
                     </div>
+                    @if (count($cancelPlaces) > 1)
+                        <div>
+                            <label for="f-cancel-place" class="field-label">Remboursé depuis</label>
+                            <select id="f-cancel-place" name="place" class="field-input">
+                                @foreach ($cancelPlaces as $place)
+                                    <option value="{{ $place->value }}" @selected(old('place', 'tiroir') === $place->value)>{{ $place->label() }}</option>
+                                @endforeach
+                            </select>
+                        </div>
+                    @endif
                     <button class="btn-danger">Annuler la vente</button>
                 </form>
             </section>

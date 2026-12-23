@@ -76,6 +76,11 @@ class Sale extends Model
         return $this->hasMany(Payment::class);
     }
 
+    public function afterSales(): HasMany
+    {
+        return $this->hasMany(AfterSale::class);
+    }
+
     /** Remise maximale sans validation : pourcentage réglé par le patron, appliqué au sous-total. */
     public function discountCap(): int
     {
@@ -88,11 +93,18 @@ class Sale extends Model
         return (int) floor($subtotal * (int) app(Settings::class)->get('remise_plafond_pct') / 100);
     }
 
-    /** Encaissements moins remboursements. */
+    /**
+     * Encaissements moins remboursements, compléments d'échange compris : ils sont payés sur les SAV de la vente
+     * (sale_id vide), et le remboursement d'un remplaçant les rend avec la ligne d'origine.
+     */
     public function netPaid(): int
     {
-        return (int) $this->payments()->where('kind', PaymentKind::Encaissement)->sum('amount')
-            - (int) $this->payments()->where('kind', PaymentKind::Remboursement)->sum('amount');
+        $payments = Payment::withoutGlobalScopes()->where(fn ($query) => $query
+            ->where('sale_id', $this->id)
+            ->orWhereIn('after_sale_id', AfterSale::withoutGlobalScopes()->select('id')->where('sale_id', $this->id)));
+
+        return (int) (clone $payments)->where('kind', PaymentKind::Encaissement)->sum('amount')
+            - (int) $payments->where('kind', PaymentKind::Remboursement)->sum('amount');
     }
 
     public function displayNumber(): string

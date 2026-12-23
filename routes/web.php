@@ -2,7 +2,10 @@
 
 use App\Http\Controllers\AccessoryController;
 use App\Http\Controllers\ActivityLogController;
+use App\Http\Controllers\AfterSaleController;
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\CashController;
+use App\Http\Controllers\CashOperationController;
 use App\Http\Controllers\CatalogController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
@@ -12,6 +15,7 @@ use App\Http\Controllers\PhoneModelController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\PurchaseController;
 use App\Http\Controllers\ReceiptController;
+use App\Http\Controllers\RecurringExpenseController;
 use App\Http\Controllers\SaleController;
 use App\Http\Controllers\SaleWorkflowController;
 use App\Http\Controllers\SettingController;
@@ -57,6 +61,7 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
     Route::middleware('can:stock.acheter')->group(function () {
         Route::get('/arrivages/nouveau', [PurchaseController::class, 'create'])->name('arrivages.create');
         Route::post('/arrivages', [PurchaseController::class, 'store'])->name('arrivages.store');
+        Route::post('/arrivages/{purchase}/paiements', [PurchaseController::class, 'pay'])->name('arrivages.pay');
         Route::get('/stock/prix-suggere', SuggestedPriceController::class)->name('prix-suggere');
     });
     Route::get('/arrivages/{purchase}', [PurchaseController::class, 'show'])->name('arrivages.show');
@@ -106,6 +111,41 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::patch('/ventes/{sale}/annulation', [SaleWorkflowController::class, 'cancel'])->name('ventes.cancel');
     });
 
+    // SAV : lecture et ouverture avec ventes.vendre ; décisions contrôlées par allowed() (sav.valider).
+    Route::middleware('can:ventes.vendre')->group(function () {
+        Route::get('/sav', [AfterSaleController::class, 'index'])->name('sav.index');
+        Route::get('/sav/nouveau', [AfterSaleController::class, 'create'])->name('sav.create');
+        Route::post('/sav', [AfterSaleController::class, 'store'])->name('sav.store');
+        Route::get('/sav/{afterSale}', [AfterSaleController::class, 'show'])->name('sav.show');
+        Route::get('/sav/{afterSale}/ticket', [AfterSaleController::class, 'ticket'])->name('sav.ticket');
+        Route::get('/sav/{afterSale}/pdf', [AfterSaleController::class, 'pdf'])->name('sav.pdf');
+        Route::post('/sav/{afterSale}/reparation', [AfterSaleController::class, 'startRepair'])->name('sav.repair.start');
+        Route::post('/sav/{afterSale}/fin-reparation', [AfterSaleController::class, 'finishRepair'])->name('sav.repair.finish');
+        Route::post('/sav/{afterSale}/echange', [AfterSaleController::class, 'exchange'])->name('sav.exchange');
+        Route::post('/sav/{afterSale}/remboursement', [AfterSaleController::class, 'refund'])->name('sav.refund');
+        Route::post('/sav/{afterSale}/refus', [AfterSaleController::class, 'refuse'])->name('sav.refuse');
+    });
+
+    // Caisse de la boutique consultée : droits contrôlés par le contrôleur (l'un des droits de caisse, puis allowed()).
+    Route::get('/caisse', [CashController::class, 'index'])->name('caisse.index');
+    Route::get('/caisse/comptage', [CashController::class, 'countForm'])->name('caisse.count');
+    Route::post('/caisse/comptage', [CashController::class, 'count'])->name('caisse.count.store');
+    Route::get('/caisse/clotures/{closing}', [CashController::class, 'show'])->name('caisse.closings.show');
+    Route::get('/caisse/clotures/{closing}/verification', [CashController::class, 'reviewForm'])->name('caisse.review');
+    Route::post('/caisse/clotures/{closing}/verification', [CashController::class, 'review'])->name('caisse.review.store');
+    Route::post('/caisse/clotures/{closing}/cloture', [CashController::class, 'close'])->name('caisse.close');
+    Route::get('/caisse/depense', [CashOperationController::class, 'expenseForm'])->name('caisse.expense');
+    Route::post('/caisse/depense', [CashOperationController::class, 'expense'])->name('caisse.expense.store');
+    Route::get('/caisse/coffre-vers-tiroir', [CashOperationController::class, 'safeMoveForm'])->name('caisse.safe-move');
+    Route::post('/caisse/coffre-vers-tiroir', [CashOperationController::class, 'safeMove'])->name('caisse.safe-move.store');
+    Route::get('/caisse/collecte', [CashOperationController::class, 'collectForm'])->name('caisse.collect');
+    Route::post('/caisse/collecte', [CashOperationController::class, 'collect'])->name('caisse.collect.store');
+    Route::get('/caisse/ajustement', [CashOperationController::class, 'adjustForm'])->name('caisse.adjust');
+    Route::post('/caisse/ajustement', [CashOperationController::class, 'adjust'])->name('caisse.adjust.store');
+    Route::get('/depenses/{expense}/approbation', [RecurringExpenseController::class, 'approveForm'])->name('depenses.approve');
+    Route::post('/depenses/{expense}/approbation', [RecurringExpenseController::class, 'approve'])->name('depenses.approve.store');
+    Route::post('/depenses/{expense}/saut', [RecurringExpenseController::class, 'skip'])->name('depenses.skip');
+
     // Transferts de stock entre boutiques.
     Route::middleware('can:transferts.valider')->group(function () {
         Route::get('/transferts', [StockTransferController::class, 'index'])->name('transferts.index');
@@ -141,6 +181,11 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
             ->except(['show', 'destroy']);
         Route::patch('/boutiques/{shop}/archiver', [ShopController::class, 'archive'])->name('boutiques.archive');
         Route::patch('/boutiques/{shop}/reactiver', [ShopController::class, 'restore'])->name('boutiques.restore');
+
+        Route::get('/boutiques/{shop}/depenses/creer', [RecurringExpenseController::class, 'create'])->name('boutiques.depenses.create');
+        Route::post('/boutiques/{shop}/depenses', [RecurringExpenseController::class, 'store'])->name('boutiques.depenses.store');
+        Route::get('/boutiques/{shop}/depenses/{expense}/modifier', [RecurringExpenseController::class, 'edit'])->name('boutiques.depenses.edit');
+        Route::put('/boutiques/{shop}/depenses/{expense}', [RecurringExpenseController::class, 'update'])->name('boutiques.depenses.update');
 
         Route::resource('utilisateurs', UserController::class)
             ->parameters(['utilisateurs' => 'user'])
