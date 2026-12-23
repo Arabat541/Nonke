@@ -22,17 +22,21 @@ use App\Actions\Stock\RecordPurchase;
 use App\Actions\Stock\ReviewInventory;
 use App\Actions\Stock\SendTransfer;
 use App\Actions\Stock\ValidateInventory;
+use App\Actions\Suppliers\AnswerSupplierReturnLine;
 use App\Actions\Suppliers\RecordSupplierPayment;
+use App\Actions\Suppliers\SendSupplierReturn;
 use App\Enums\CashBucket;
 use App\Enums\CashPlace;
 use App\Enums\DeviceStatus;
 use App\Enums\ExpenseRhythm;
 use App\Enums\SupplierPaymentSource;
+use App\Enums\SupplierReturnOutcome;
 use App\Models\Accessory;
 use App\Models\Customer;
 use App\Models\Device;
 use App\Models\PhoneModel;
 use App\Models\Product;
+use App\Models\Purchase;
 use App\Models\RecurringExpense;
 use App\Models\Shop;
 use App\Models\Supplier;
@@ -48,7 +52,8 @@ use RuntimeException;
  * Données d'essai locales (jamais en production) : 2 boutiques, un patron,
  * un gérant et un vendeur par boutique, un catalogue et un arrivage par boutique, un transfert reçu, un transfert en alerte, un inventaire validé, des clients et des ventes (payées dans chaque boutique, une en attente de validation, une annulée) ;
  * dans la première boutique : une caisse clôturée avant-hier, une caisse comptée à vérifier, deux dépenses récurrentes
- * (une approuvée, une à approuver par le patron), un arrivage partiellement payé et un SAV par décision. Mot de passe de tous les comptes : « password ».
+ * (une approuvée, une à approuver par le patron), un arrivage partiellement payé, un SAV par décision,
+ * trois fournisseurs avec une facture payée comptant, une en retard, un retour clos par un avoir et un retour en cours. Mot de passe de tous les comptes : « password ».
  *
  *   php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder
  */
@@ -91,6 +96,7 @@ class DemoSeeder extends Seeder
         }
 
         $this->seedStock($patron, $recordPurchase, $shopIds);
+        $this->seedSuppliers($patron, $recordPurchase, $shopIds[0]);
         $this->seedCashAndAfterSales($patron, $recordPurchase, $shopIds[0]);
         Carbon::setTestNow();
     }
@@ -222,6 +228,53 @@ class DemoSeeder extends Seeder
                 app(CancelSale::class)->handle(Auth::user(), $cancelled, 'Client revenu sur sa décision');
             }
         }
+    }
+
+    /**
+     * Étape 6, dans la première boutique, par les actions : une facture payée comptant hors caisse chez un troisième
+     * fournisseur ; une facture à crédit vieille de 45 jours, donc en retard, réduite par l'avoir d'un appareil renvoyé ; un retour
+     * en cours (un appareil et trois chargeurs). La facture payée en partie depuis la caisse vient de seedCashAndAfterSales.
+     */
+    private function seedSuppliers(User $patron, RecordPurchase $recordPurchase, int $shopId): void
+    {
+        $grossiste = Supplier::where('name', 'Grossiste Adjamé')->firstOrFail();
+        $models = PhoneModel::pluck('id', 'name');
+        $purchase = fn (array $data) => $recordPurchase->handle($patron, $data + [
+            'shop_id' => $shopId, 'purchased_on' => now()->toDateString(), 'idempotency_key' => (string) Str::uuid(),
+            'devices' => [], 'accessories' => [],
+        ]);
+
+        $this->actAs($patron);
+        $purchase([
+            'supplier_id' => Supplier::create(['name' => 'Fournisseur Essai Accessoires', 'payment_terms_days' => 0, 'warranty_days' => 0])->id,
+            'invoice_number' => 'EA-01',
+            'accessories' => [['accessory_id' => Accessory::where('name', 'Coque silicone A15')->value('id'), 'quantity' => 20, 'unit_cost' => 500, 'sale_price' => 1500]],
+            'settlement' => ['mode' => 'entier', 'source' => 'hors_caisse', 'bucket' => 'especes'],
+        ]);
+
+        // Délai de 30 jours : la date limite est déjà passée.
+        $devices = [];
+        foreach ([['Galaxy A05', 60000, 80000], ['Hot 40i', 65000, 85000], ['Spark 20', 55000, 72000]] as $n => [$model, $cost, $price]) {
+            $devices[] = ['phone_model_id' => $models[$model], 'imei' => (string) (352099200000000 + $n), 'condition' => 'occasion',
+                'acquisition_cost' => $cost, 'sale_price' => $price, 'storage' => '128 Go', 'color' => 'Vert'];
+        }
+        $purchase(['supplier_id' => $grossiste->id, 'invoice_number' => 'F-087', 'purchased_on' => now()->subDays(45)->toDateString(), 'devices' => $devices]);
+
+        $gerant = User::where('phone', '0202020201')->firstOrFail();
+        $this->actAs($gerant);
+        $send = fn (string $reason, string $imei, array $accessories = []) => app(SendSupplierReturn::class)->handle($gerant, [
+            'shop_id' => $shopId, 'supplier_id' => $grossiste->id, 'reason' => $reason,
+            'idempotency_key' => (string) Str::uuid(), 'imeis' => [$imei], 'accessories' => $accessories,
+        ]);
+
+        $closed = $send('Écran défectueux', $devices[0]['imei']);
+        app(AnswerSupplierReturnLine::class)->handle($gerant, $closed->lines()->sole(), SupplierReturnOutcome::Avoir, ['idempotency_key' => (string) Str::uuid()]);
+
+        $send('Ne chargent plus', $devices[1]['imei'], [[
+            'purchase_id' => Purchase::where('invoice_number', 'F-100')->value('id'),
+            'product_id' => Product::whereRelation('accessory', 'name', 'Chargeur rapide 25 W USB-C')->value('id'),
+            'quantity' => 3,
+        ]]);
     }
 
     /**

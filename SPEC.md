@@ -204,6 +204,8 @@ Le fournisseur est commun à tout le réseau, mais chaque dette, chaque paiement
 
 Décision du 23 déc. 2026 : le paiement d’un arrivage depuis la caisse (tiroir ou coffre), construit à l’étape 5 avec le total figé de l’arrivage, est conservé. L’étape 6 le transforme en « paiement fournisseur, source caisse » inscrit au grand livre fournisseur et y reprend les paiements déjà enregistrés.
 
+Autres décisions du 23 déc. 2026, reportées dans les règles ci-dessous : l’avoir revient à la boutique qui a acheté, un retour envoyé par erreur s’annule, un accessoire accepte une réponse partielle, l’état d’un appareil qui revient du fournisseur, la correction de compte et son plancher, les moyens de paiement, le nom « facture fournisseur ». Dans l’application, « arrivage » s’affiche « facture fournisseur » : une facture est un seul enregistrement, qui met tous ses articles en stock d’un coup. Dans ce document, « arrivage » désigne la facture fournisseur. Les points marqués *(choix du builder)* ont été fixés dans le design de l’étape 6, sans décision explicite du patron.
+
 **Fiche fournisseur**
 
 - Commune à toutes les boutiques, jamais supprimée, seulement archivée. Contenu : nom (unique), contact, téléphone et second numéro (facultatifs), ville et adresse, délai de paiement habituel en jours (0 = comptant), garantie habituelle en jours (0 = sans garantie), note libre.
@@ -215,14 +217,17 @@ Décision du 23 déc. 2026 : le paiement d’un arrivage depuis la caisse (tiroi
 - Le fournisseur se choisit dans la liste : il est obligatoire, le texte libre disparaît.
 - Le total de l’arrivage est figé à l’enregistrement : somme des prix d’achat des appareils, plus quantité × prix unitaire des accessoires.
 - Règlement à l’arrivage : payé en entier, payé en partie (montant saisi) ou à crédit. Le montant payé ne dépasse pas le total.
-- Date limite de paiement : date de l’arrivage + délai habituel du fournisseur, modifiable, obligatoire dès qu’il reste quelque chose à payer. Garantie de l’arrivage : garantie habituelle du fournisseur, modifiable ; fin de garantie d’un appareil = date de l’arrivage + garantie.
+- Date limite de paiement : date de l’arrivage + délai habituel du fournisseur, modifiable, jamais avant la date de l’arrivage. Elle est toujours enregistrée, même payé comptant, car une correction peut rouvrir un reste dû *(choix du builder)*. Garantie de l’arrivage : garantie habituelle du fournisseur, modifiable ; fin de garantie d’un appareil = date de l’arrivage + garantie.
 - Reste dû d’un arrivage = total − paiements imputés − avoirs imputés ± corrections. Son état se calcule à la lecture : payé, payé en partie, à payer, en retard (date limite dépassée et reste dû > 0). Aucune pénalité ni intérêt fournisseur.
 - Solde d’un fournisseur pour une boutique = somme des restes dus de ses arrivages − avoirs disponibles. Le patron voit aussi le total du réseau.
-- Quand le patron corrige le prix d’achat d’un appareil, la différence corrige le total de son arrivage, avec la trace au journal ; un reste dû négatif devient un avoir disponible.
+- Quand le patron corrige le prix d’achat d’un appareil, la différence corrige le reste dû de son arrivage, dans le compte de la boutique qui l’a acheté, avec la trace au journal ; le total facturé reste figé, et un reste dû négatif devient un avoir disponible.
+- Une erreur de saisie se rattrape par une correction de compte : patron seul, montant en plus ou en moins sur un arrivage, motif obligatoire. Elle ne touche ni la caisse, ni le stock, ni le total facturé. Pas d’annulation d’arrivage ni de réponse du fournisseur en V1.
+- Plancher des corrections : une correction ne fait jamais descendre la valeur d’un arrivage (total + corrections) sous 0 ; la ramener à 0 exactement est permis. La même règle vaut pour un prix d’achat corrigé. Une correction en plus n’a pas de plafond.
+- Si une correction ou des frais de réparation rouvrent un arrivage soldé, sa date limite devient la date du jour + le délai habituel du fournisseur, pour qu’il ne naisse pas « en retard » *(choix du builder)*.
 
 **Paiements fournisseur**
 
-- Un paiement porte : fournisseur, boutique, montant > 0, date, moyen (espèces ou mobile money avec réseau et référence), source et note facultative.
+- Un paiement porte : fournisseur, boutique, montant > 0, date, moyen (espèces ou mobile money avec réseau et référence, hors caisse compris ; ni virement, ni chèque), source et note facultative.
 - Source « caisse de la boutique » : le paiement crée une sortie de caisse du même montant et du même moyen, avec le motif « Paiement fournisseur {nom} ». Il est refusé si le solde de la caisse dans ce moyen est insuffisant.
 - Source « hors caisse » : argent payé par le patron lui-même. Aucun mouvement de caisse ; la date peut être antérieure. Réservé au patron.
 - Imputation : le paiement règle les arrivages de ce fournisseur dans cette boutique, de la date limite la plus ancienne à la plus récente, sauf si l’auteur choisit un arrivage précis. Un paiement supérieur au solde dû est refusé (pas d’avance au fournisseur en V1).
@@ -231,11 +236,12 @@ Décision du 23 déc. 2026 : le paiement d’un arrivage depuis la caisse (tiroi
 **Retours fournisseur**
 
 1. Ouverture : la boutique choisit les articles à renvoyer, avec un motif obligatoire. Un appareil se choisit par IMEI : il est dans la boutique, en stock, prêt à vendre ou à réparer, et son dernier achat vient de ce fournisseur. Un accessoire se choisit par arrivage : quantité ≤ quantité achetée sur cet arrivage − déjà rendue, et ≤ stock.
-2. Envoi : l’appareil passe au statut « chez le fournisseur » (ni vendable, ni transférable). L’accessoire sort du stock. L’app avertit sans bloquer si la garantie fournisseur est dépassée.
-3. Réponse du fournisseur, ligne par ligne : *avoir* (montant proposé = prix d’achat de la ligne, modifiable à la baisse ; l’appareil passe « rendu au fournisseur ») ; *remplacement* (nouvel IMEI du même modèle et du même état, entré au même prix d’achat et au prix de vente de l’appareil rendu ; aucun argent ne bouge) ; *réparé* (l’appareil revient à son statut d’avant ; des frais facturés s’ajoutent à son coût de réparation et au solde dû) ; *refusé* (l’appareil revient « à réparer »).
+2. Envoi : l’appareil passe au statut « chez le fournisseur » (ni vendable, ni transférable). L’accessoire sort du stock. L’app avertit sans bloquer si la garantie fournisseur est dépassée. Un retour envoyé par erreur s’annule tant qu’aucune ligne n’a de réponse : tout revient à l’état d’avant.
+3. Réponse du fournisseur, ligne par ligne : *avoir* (montant proposé = prix d’achat de la ligne, modifiable à la baisse ; l’appareil passe « rendu au fournisseur ») ; *remplacement* (nouvel IMEI du même modèle, neuf ou d’occasion selon la saisie, entré au même prix d’achat ; il reprend le prix de vente de l’appareil rendu si l’état est le même, sinon il attend son prix ; aucun argent ne bouge) ; *réparé* (l’appareil est de nouveau vendable : « prêt à vendre » s’il était « à réparer », sinon son statut d’avant ; des frais facturés s’ajoutent à son coût de réparation et au solde dû) ; *refusé* (l’appareil revient « à réparer », donc invendable jusqu’à l’étape 7, qui construira la fin de réparation). Un accessoire accepte une réponse partielle : sur 5 chargeurs renvoyés, 3 en avoir et 2 refusés. Un accessoire refusé est remis en stock ou jeté *(choix du builder)*. « Réparé » ne concerne que les appareils.
 4. Le retour se clôt quand chaque ligne a sa réponse. Un retour encore chez le fournisseur après un délai réglable par le patron (14 jours au départ) apparaît en alerte.
 
-- Un avoir s’impute d’abord sur le reste dû le plus ancien de ce fournisseur dans la boutique ; sinon il reste « avoir disponible ». Le fournisseur peut aussi le rembourser : entrée de caisse « Remboursement fournisseur » ou hors caisse, selon la même règle de source.
+- Un avoir revient à la boutique qui a acheté l’article, même si une autre boutique le renvoie après un transfert ; la même règle vaut pour les frais de réparation facturés et pour le remboursement d’un avoir. Le retour et les mouvements de stock restent dans la boutique qui renvoie.
+- Un avoir s’impute d’abord sur le reste dû le plus ancien de ce fournisseur dans cette boutique ; sinon il reste « avoir disponible », et le prochain arrivage le consomme avant tout paiement *(choix du builder)*. Le fournisseur peut aussi le rembourser : entrée de caisse « Remboursement fournisseur » ou hors caisse, selon la même règle de source.
 - Un accessoire rendu sort au coût moyen de sa ligne ; l’avoir vaut le prix unitaire de l’arrivage.
 - Pendant un inventaire ouvert, l’envoi et les réponses qui bougent le stock sont refusés, comme un arrivage. Un appareil repris en troc n’a pas de fournisseur et ne se renvoie jamais.
 - Un appareil rendu par un client en SAV et encore sous garantie fournisseur le signale sur sa fiche, avec « Renvoyer au fournisseur ». Rien n’est automatique.
@@ -309,7 +315,7 @@ Trois rôles existent au départ : patron, gérant et vendeur. Le gérant est d�
 | Renvoyer un article au fournisseur et noter sa réponse | Oui | Oui | Non |
 | Modifier les paramètres, les déductions et les utilisateurs | Oui | Non | Non |
 
-Droits fournisseurs : tout total, solde, avoir ou paiement fournisseur reste caché sans le droit de voir les prix d’achat et les marges. Un utilisateur qui peut enregistrer un arrivage crée un fournisseur manquant depuis l’arrivage. Payer depuis la caisse avec le droit dédié ne demande pas le droit général de sortie de caisse. Sont réservés au patron : paiement et remboursement d’avoir hors caisse, annulation d’un paiement, archivage d’un fournisseur, retour d’un appareil acheté par une autre boutique.
+Droits fournisseurs : les montants (total, reste dû, solde, paiements, avoirs) se voient avec le droit de voir les prix d’achat et les marges, ou avec le droit de payer un fournisseur, pour sa boutique seulement, car on ne paie pas une dette sans la voir. Les prix ligne par ligne demandent toujours le droit de voir les prix d’achat et les marges. Un gérant sans ce droit note un avoir sans voir le prix d’achat : il choisit le montant entier, sans qu’aucun montant s’affiche, ou saisit celui que le fournisseur accorde *(choix du builder)*. Pour un appareil transféré, un gérant ne voit pas quelle boutique reçoit l’avoir. À confirmer : le nom du fournisseur lui est aussi masqué sur la fiche d’un appareil acheté par une autre boutique. Un utilisateur qui peut enregistrer un arrivage crée un fournisseur manquant depuis l’arrivage. Payer depuis la caisse avec le droit dédié ne demande pas le droit général de sortie de caisse. Sont réservés au patron : paiement et remboursement d’avoir hors caisse, annulation d’un paiement, correction de compte, archivage d’un fournisseur, retour d’un appareil acheté par une autre boutique.
 
 **Écrans**
 
@@ -324,7 +330,7 @@ L’interface est pensée d’abord pour le téléphone, puis adaptée à l’or
 - Clients : liste, fiche, historique d’achats et de dettes, indicateur de retard dans une autre boutique.
 - Crédits et retards : échéanciers, retards triés, message WhatsApp préparé.
 - Caisse : mouvements du jour, sorties, dépenses récurrentes à approuver, clôture en trois temps (comptage, vérification, puis clôture).
-- Fournisseurs : liste (recherche, solde et retard avec le droit de voir les marges), fiche fournisseur (coordonnées, bouton Appeler et lien WhatsApp, arrivages et reste dû, paiements, avoirs, retours), payer un fournisseur, nouveau retour fournisseur, fiche retour avec la réponse ligne par ligne. Nouvel arrivage avec choix du fournisseur et bloc « Règlement » ; fiche arrivage avec reste dû et état ; fiche appareil avec fournisseur et fin de garantie fournisseur. Accueil : fournisseurs à payer cette semaine, paiements en retard, retours en alerte.
+- Fournisseurs : liste (recherche, solde et retard avec le droit de voir les montants), fiche fournisseur (coordonnées, bouton Appeler et lien WhatsApp, arrivages et reste dû, paiements, avoirs, retours), payer un fournisseur, nouveau retour fournisseur, fiche retour avec la réponse ligne par ligne. Onglet « Factures fournisseurs » du stock, qui liste toutes les factures de la boutique. Nouvel arrivage avec choix du fournisseur et bloc « Règlement » ; fiche arrivage avec reste dû et état ; fiche appareil avec fournisseur et fin de garantie fournisseur. Accueil : fournisseurs à payer cette semaine, paiements en retard, retours en alerte.
 - Rapports.
 - Paramètres : plafond de remise, acompte minimum, durée maximale d’un crédit, barème des pénalités de retard, délai d’alerte des transferts, déductions du formulaire d’état, utilisateurs et droits.
 - Journal d’activité.
