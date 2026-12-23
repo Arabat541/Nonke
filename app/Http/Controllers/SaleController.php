@@ -135,6 +135,7 @@ class SaleController extends Controller
     {
         $tab = array_key_exists((string) $request->query('onglet'), self::TABS) ? $request->query('onglet') : 'jour';
         $filters = $request->validate([
+            'type' => ['nullable', 'in:vente,troc'],
             'statut' => ['nullable', 'string', 'in:'.implode(',', array_column(SaleStatus::cases(), 'value'))],
             'du' => ['nullable', 'date'],
             'au' => ['nullable', 'date'],
@@ -145,7 +146,8 @@ class SaleController extends Controller
         }
 
         $sales = Sale::query()
-            ->with(['customer', 'seller', 'shop'])->withCount('items')
+            ->with(['customer', 'seller', 'shop', 'tradeIn'])->withCount('items')
+            ->when($filters['type'] ?? null, fn ($q, $type) => $type === 'troc' ? $q->has('tradeIn') : $q->doesntHave('tradeIn'))
             ->when($tab === 'jour', fn ($q) => $q->where('status', SaleStatus::Payee)->whereBetween('paid_at', [now()->startOfDay(), now()->endOfDay()]))
             ->when($tab === 'attente', fn ($q) => $q->whereIn('status', [SaleStatus::EnAttente, SaleStatus::Refusee, SaleStatus::AEncaisser]))
             ->when($tab === 'toutes' && ! empty($filters['statut']), fn ($q) => $q->where('status', $filters['statut']))
@@ -162,11 +164,11 @@ class SaleController extends Controller
 
     public function show(Request $request, Sale $sale): View
     {
-        $sale->load(['customer', 'seller', 'discountAuthor', 'validator', 'items.afterSale', 'payments.user']);
+        $sale->load(['customer', 'seller', 'discountAuthor', 'validator', 'items.afterSale', 'payments.user', 'tradeIn.checks', 'tradeIn.declaredTo']);
 
         $deviceIds = $sale->items->where('item_type', 'device')->pluck('item_id');
         $visibleDevices = Device::whereIn('id', $deviceIds)->pluck('id')->all();
-        $afterSales = $sale->afterSales()->with('device')->latest('id')->get();
+        $afterSales = $sale->afterSales()->with(['device', 'sale.tradeIn'])->latest('id')->get();
 
         return view('sales.show', [
             'sale' => $sale,
@@ -174,6 +176,9 @@ class SaleController extends Controller
             'openableDevices' => $this->openableDevices($request, $sale, $afterSales),
             'canSeeCosts' => $request->user()->can('marges.voir'),
             'visibleDevices' => $visibleDevices,
+            // Ancien téléphone encore en boutique : condition pour annuler un troc payé et rendre l'argent.
+            'returnable' => $sale->tradeIn?->returnableDevice(),
+            'tradedVisible' => $sale->tradeIn?->device_id !== null && Device::whereKey($sale->tradeIn->device_id)->exists(),
             'history' => Activity::where('subject_type', $sale->getMorphClass())->where('subject_id', $sale->id)
                 ->with('causer')->oldest('id')->get(),
         ]);
@@ -181,14 +186,15 @@ class SaleController extends Controller
 
     /**
      * Appareils de la vente pour lesquels proposer « Ouvrir un SAV » : vente payée et sous garantie, ligne non
-     * rendue, appareil encore vendu, sans SAV en cours. L'action refait tous les contrôles.
+     * rendue, appareil encore vendu, sans SAV en cours. Sans garantie, seulement pour un troc qu'on ne peut plus annuler. L'action refait tous les contrôles.
      *
      * @return array<int, string> id de l'appareil => IMEI
      */
     private function openableDevices(Request $request, Sale $sale, $afterSales): array
     {
         $warrantyEnd = $sale->warrantyEndsAt();
-        if ($sale->status !== SaleStatus::Payee || $warrantyEnd === null || now()->startOfDay()->gt($warrantyEnd->copy()->startOfDay())
+        $covered = $warrantyEnd !== null && ! now()->startOfDay()->gt($warrantyEnd->copy()->startOfDay());
+        if ($sale->status !== SaleStatus::Payee || (! $covered && ! OpenAfterSale::warrantyWaived($request->user(), $sale))
             || ! OpenAfterSale::allowed($request->user(), $sale)) {
             return [];
         }

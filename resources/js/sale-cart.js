@@ -2,14 +2,14 @@
 // Panier, client, remise, paiements et jeton d'idempotence sont gardés dans le navigateur (par boutique)
 // jusqu'au succès de la vente (la page suivante efface le brouillon).
 
-const newKey = () => (window.crypto?.randomUUID ? window.crypto.randomUUID()
+export const newKey = () => (window.crypto?.randomUUID ? window.crypto.randomUUID()
     : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 0x3 | 0x8)).toString(16); }));
 
-const toInt = (value) => { const n = parseInt(value, 10); return Number.isFinite(n) ? n : 0; };
+export const toInt = (value) => { const n = parseInt(value, 10); return Number.isFinite(n) ? n : 0; };
 const emptyPart = (amount = '') => ({ method: 'especes', network: '', reference: '', amount });
 
 // Parts de paiement partagées par l'écran de vente et l'encaissement d'une vente validée.
-const paymentBlock = () => ({
+export const paymentBlock = () => ({
     payments: [],
     get paid() { return this.payments.reduce((sum, p) => sum + toInt(p.amount), 0); },
     get remaining() { return this.total - this.paid; },
@@ -23,36 +23,78 @@ const paymentBlock = () => ({
     },
 });
 
-const withPayments = (component) => Object.defineProperties(component, Object.getOwnPropertyDescriptors(paymentBlock()));
-
-export const formatFcfa = (value) => `${Number(value).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} FCFA`;
-
-// Encaissement d'une vente déjà validée (fiche vente).
-export const collectForm = (config) => withPayments({
-    ...config,
-    errors: config.errors ?? {},
-    sending: false,
-    init() { this.syncPayments(); },
-    err(key) { return this.errors[key]?.[0] ?? null; },
-    formatFcfa,
-});
-
-export default (config) => withPayments({
-    ...config,
-    items: [],
+// Client choisi ou créé sur place, partagé par la vente et le troc.
+export const customerBlock = () => ({
     customer: null,
-    warranty: '0',
-    discount: '0',
-    query: '',
-    results: [],
-    searchNote: '',
-    searchTimer: null,
     customerQuery: '',
     customerResults: [],
     customerTimer: null,
     creating: false,
     newCustomer: { name: '', phone: '', address: '' },
     newCustomerErrors: {},
+
+    // Client : recherche par nom ou numéro, création sur place.
+    onCustomerQuery() {
+        clearTimeout(this.customerTimer);
+        if (this.customerQuery.trim().length < 2) { this.customerResults = []; return; }
+        this.customerTimer = setTimeout(async () => {
+            try {
+                const response = await fetch(`${this.customerSearchUrl}?${new URLSearchParams({ q: this.customerQuery.trim() })}`, { headers: { Accept: 'application/json' } });
+                this.customerResults = response.ok ? await response.json() : [];
+            } catch (e) { this.customerResults = []; }
+        }, 300);
+    },
+
+    pickCustomer(c) {
+        this.customer = { id: c.id, name: c.name, phone: c.phone_formatted };
+        this.customerQuery = '';
+        this.customerResults = [];
+        this.creating = false;
+    },
+
+    async createCustomer() {
+        this.newCustomerErrors = {};
+        try {
+            const response = await fetch(this.customerStoreUrl, {
+                method: 'POST',
+                headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': this.csrf, 'X-Requested-With': 'XMLHttpRequest' },
+                body: JSON.stringify(this.newCustomer),
+            });
+            const data = await response.json();
+            if (response.status === 422) { this.newCustomerErrors = data.errors ?? {}; return; }
+            if (!response.ok) { this.newCustomerErrors = { name: ['Création impossible pour le moment.'] }; return; }
+            this.pickCustomer({ id: data.id, name: data.name, phone_formatted: data.phone_formatted });
+            this.newCustomer = { name: '', phone: '', address: '' };
+        } catch (e) {
+            this.newCustomerErrors = { name: ['Création impossible hors connexion.'] };
+        }
+    },
+});
+
+// Ajoute des blocs à un composant en gardant leurs accesseurs (get).
+export const withBlocks = (component, ...blocks) => blocks.reduce((c, block) => Object.defineProperties(c, Object.getOwnPropertyDescriptors(block)), component);
+
+export const formatFcfa = (value) => `${Number(value).toLocaleString('fr-FR').replace(/[\u202f\u00a0]/g, ' ')} FCFA`;
+
+// Encaissement d'une vente déjà validée (fiche vente).
+export const collectForm = (config) => withBlocks({
+    ...config,
+    errors: config.errors ?? {},
+    sending: false,
+    init() { this.syncPayments(); },
+    err(key) { return this.errors[key]?.[0] ?? null; },
+    formatFcfa,
+}, paymentBlock());
+
+export default (config) => withBlocks({
+    ...config,
+    items: [],
+    warranty: '0',
+    discount: '0',
+    query: '',
+    results: [],
+    searchNote: '',
+    searchTimer: null,
     restored: false,
     sending: false,
 
@@ -162,42 +204,5 @@ export default (config) => withPayments({
 
     remove(item) { this.items = this.items.filter((i) => i.key !== item.key); },
 
-    // Client : recherche par nom ou numéro, création sur place.
-    onCustomerQuery() {
-        clearTimeout(this.customerTimer);
-        if (this.customerQuery.trim().length < 2) { this.customerResults = []; return; }
-        this.customerTimer = setTimeout(async () => {
-            try {
-                const response = await fetch(`${this.customerSearchUrl}?${new URLSearchParams({ q: this.customerQuery.trim() })}`, { headers: { Accept: 'application/json' } });
-                this.customerResults = response.ok ? await response.json() : [];
-            } catch (e) { this.customerResults = []; }
-        }, 300);
-    },
-
-    pickCustomer(c) {
-        this.customer = { id: c.id, name: c.name, phone: c.phone_formatted };
-        this.customerQuery = '';
-        this.customerResults = [];
-        this.creating = false;
-    },
-
-    async createCustomer() {
-        this.newCustomerErrors = {};
-        try {
-            const response = await fetch(this.customerStoreUrl, {
-                method: 'POST',
-                headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-CSRF-TOKEN': this.csrf, 'X-Requested-With': 'XMLHttpRequest' },
-                body: JSON.stringify(this.newCustomer),
-            });
-            const data = await response.json();
-            if (response.status === 422) { this.newCustomerErrors = data.errors ?? {}; return; }
-            if (!response.ok) { this.newCustomerErrors = { name: ['Création impossible pour le moment.'] }; return; }
-            this.pickCustomer({ id: data.id, name: data.name, phone_formatted: data.phone_formatted });
-            this.newCustomer = { name: '', phone: '', address: '' };
-        } catch (e) {
-            this.newCustomerErrors = { name: ['Création impossible hors connexion.'] };
-        }
-    },
-
     formatFcfa,
-});
+}, paymentBlock(), customerBlock());

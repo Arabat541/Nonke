@@ -97,6 +97,9 @@ class CatalogTest extends TestCase
 
     public function test_un_vendeur_sans_droit_ne_cree_rien(): void
     {
+        // Qui vend peut ajouter le modèle d'un téléphone repris en troc (TradeInScreenTest) ; sans ce droit, rien.
+        $this->vendeur->revokePermissionTo('ventes.vendre');
+        $this->gerant->revokePermissionTo('ventes.vendre');
         $this->actingAs($this->vendeur)->post('/catalogue/modeles', $this->model())->assertForbidden();
         $this->actingAs($this->gerant)->post('/catalogue/modeles', $this->model())->assertForbidden();
         $this->actingAs($this->gerant)->get('/catalogue')->assertForbidden();

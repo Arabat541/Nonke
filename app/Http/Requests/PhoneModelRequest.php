@@ -12,9 +12,9 @@ class PhoneModelRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        // Création : patron, ou toute personne qui enregistre un arrivage. Modification : patron seul.
+        // Création : patron, qui enregistre une facture fournisseur, ou qui vend (téléphone repris en troc). Modification : patron seul.
         return $this->isMethod('post')
-            ? $this->user()->can('stock.acheter')
+            ? $this->user()->canAny(['stock.acheter', 'ventes.vendre'])
             : $this->user()->isPatron();
     }
 

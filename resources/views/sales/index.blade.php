@@ -1,5 +1,5 @@
 <x-layouts.app title="Ventes">
-    <x-page-header title="Ventes" subtitle="Ventes au comptant de la boutique.">
+    <x-page-header title="Ventes" subtitle="Ventes au comptant et trocs de la boutique.">
         <x-slot:actions>
             <a href="{{ route('ventes.create') }}" class="btn-primary px-3 sm:px-5" aria-label="Nouvelle vente"><x-icon name="plus" /><span class="hidden sm:inline">Nouvelle vente</span></a>
         </x-slot:actions>
@@ -13,8 +13,16 @@
     </nav>
 
     @if ($tab === 'toutes')
-        <form method="GET" action="{{ route('ventes.index') }}" class="mb-4 grid gap-3 rounded-field border border-slate-200 bg-white p-4 sm:grid-cols-4 sm:items-end">
+        <form method="GET" action="{{ route('ventes.index') }}" class="mb-4 grid gap-3 rounded-field border border-slate-200 bg-white p-4 sm:grid-cols-5 sm:items-end">
             <input type="hidden" name="onglet" value="toutes">
+            <div>
+                <label for="f-type" class="field-label">Type</label>
+                <select id="f-type" name="type" class="field-input">
+                    @foreach (['' => 'Tous', 'vente' => 'Ventes', 'troc' => 'Trocs'] as $value => $label)
+                        <option value="{{ $value }}" @selected(($filters['type'] ?? '') === $value)>{{ $label }}</option>
+                    @endforeach
+                </select>
+            </div>
             <div>
                 <label for="f-statut" class="field-label">Statut</label>
                 <select id="f-statut" name="statut" class="field-input">
@@ -45,7 +53,7 @@
                     <a href="{{ route('ventes.show', $sale) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                         <div class="min-w-0 flex-1">
                             <p class="truncate text-sm font-medium text-slate-900">
-                                {{ $sale->displayNumber() }} <span class="font-normal text-slate-500">· {{ $sale->items_count }} ligne{{ $sale->items_count > 1 ? 's' : '' }}</span>
+                                {{ $sale->displayNumber() }}@if ($sale->tradeIn) <x-sales.trade-badge />@endif <span class="font-normal text-slate-500">· {{ $sale->items_count }} ligne{{ $sale->items_count > 1 ? 's' : '' }}</span>
                             </p>
                             <p class="mt-0.5 truncate text-xs text-slate-500">
                                 {{ $sale->customer?->name ?? 'Sans client' }} · {{ $sale->seller?->name }} · {{ ($sale->paid_at ?? $sale->created_at)->format('d/m/Y H:i') }}@if ($showShop) · {{ $sale->shop->displayName() }}@endif

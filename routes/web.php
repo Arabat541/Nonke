@@ -28,6 +28,7 @@ use App\Http\Controllers\SuggestedPriceController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SupplierPaymentController;
 use App\Http\Controllers\SupplierReturnController;
+use App\Http\Controllers\TradeInController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserPermissionController;
 use App\Http\Middleware\EnsureAccountIsUsable;
@@ -139,17 +140,20 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         });
     });
 
-    // Ventes au comptant.
+    // Ventes au comptant et trocs.
     Route::middleware('can:ventes.vendre')->group(function () {
         Route::get('/ventes', [SaleController::class, 'index'])->name('ventes.index');
         Route::get('/ventes/nouvelle', [SaleController::class, 'create'])->name('ventes.create');
         Route::get('/ventes/articles', [SaleController::class, 'lookup'])->name('ventes.lookup');
         Route::post('/ventes', [SaleController::class, 'store'])->name('ventes.store');
+        Route::get('/trocs/nouveau', [TradeInController::class, 'create'])->name('trocs.create');
+        Route::post('/trocs', [TradeInController::class, 'store'])->name('trocs.store');
         Route::get('/ventes/{sale}', [SaleController::class, 'show'])->name('ventes.show');
         Route::get('/ventes/{sale}/ticket', [ReceiptController::class, 'ticket'])->name('ventes.ticket');
         Route::get('/ventes/{sale}/pdf', [ReceiptController::class, 'pdf'])->name('ventes.pdf');
         Route::post('/ventes/{sale}/validation', [SaleWorkflowController::class, 'review'])->name('ventes.review');
         Route::patch('/ventes/{sale}/remise', [SaleWorkflowController::class, 'discount'])->name('ventes.discount');
+        Route::patch('/ventes/{sale}/reprise', [SaleWorkflowController::class, 'tradePrice'])->name('ventes.trade-price');
         Route::post('/ventes/{sale}/encaissement', [SaleWorkflowController::class, 'collect'])->name('ventes.collect');
         Route::patch('/ventes/{sale}/abandon', [SaleWorkflowController::class, 'abandon'])->name('ventes.abandon');
         Route::patch('/ventes/{sale}/annulation', [SaleWorkflowController::class, 'cancel'])->name('ventes.cancel');
