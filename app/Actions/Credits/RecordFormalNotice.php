@@ -30,7 +30,7 @@ class RecordFormalNotice
             $this->lockShop($plan->shop_id);
             $plan = $this->lockPlan($plan);
             if (! $plan->isInDefault()) {
-                throw new StockRuleViolation(['credit' => "Ce crédit n'est pas en défaut : au moins ".CreditPlan::DEFAULT_INSTALLMENTS." échéances impayées et {$plan->default_days} jours de retard."]);
+                throw new StockRuleViolation(['credit' => "Ce crédit n'est pas en défaut : au moins ".CreditPlan::DEFAULT_INSTALLMENTS." échéances impayées, ou la dernière date du contrat passée, et {$plan->default_days} jours de retard."]);
             }
             if ($plan->noticeEndsOn() === null) {
                 $plan->formal_notice_at = now();

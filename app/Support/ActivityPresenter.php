@@ -49,7 +49,7 @@ class ActivityPresenter
         'penalite_valeur' => 'Valeur de la pénalité', 'penalite_rythme' => 'Rythme de la pénalité',
         'penalite_grace_jours' => 'Délai de grâce (jours)', 'penalite_plafond' => 'Plafond de la pénalité (FCFA)',
         'credit_retractation_jours' => 'Délai de rétractation (jours)', 'credit_defaut_jours' => 'Défaut après (jours de retard)',
-        'credit_mise_en_demeure_jours' => 'Délai de mise en demeure (jours)', 'credit_restitution_jours' => 'Délai de restitution (jours)',
+        'credit_mise_en_demeure_jours' => 'Délai de mise en demeure (jours)',
         'credit_conservation_ans' => 'Conservation des données (ans)', 'credit_contact_donnees' => 'Contact données personnelles',
         'credit_artci_numero' => 'Numéro ARTCI', 'rccm' => 'Numéro RCCM', 'tax_number' => 'Compte contribuable',
         'mobile_money_phone' => 'Numéro mobile money',

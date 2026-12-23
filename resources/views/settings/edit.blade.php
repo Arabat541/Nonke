@@ -39,9 +39,8 @@
                     <x-number-field name="credit_retractation_jours" label="Délai de rétractation" :value="$s['credit_retractation_jours']" unit="jours" min="3" max="7"
                                     hint="Après la remise du téléphone. Aucun paiement autre que l'acompte pendant ce délai." />
                     <x-number-field name="credit_defaut_jours" label="En défaut après" :value="$s['credit_defaut_jours']" unit="jours" min="1" max="90"
-                                    hint="Et au moins 3 échéances impayées de suite." />
+                                    hint="Avec 3 échéances impayées de suite, ou la dernière date du contrat passée." />
                     <x-number-field name="credit_mise_en_demeure_jours" label="Mise en demeure : délai pour payer" :value="$s['credit_mise_en_demeure_jours']" unit="jours" min="1" max="90" />
-                    <x-number-field name="credit_restitution_jours" label="Délai pour rapporter le téléphone" :value="$s['credit_restitution_jours']" unit="jours" min="1" max="90" />
                 </div>
                 <h2 class="mt-5 mb-3 text-sm font-semibold text-slate-900">Données personnelles, imprimées au contrat</h2>
                 <div class="grid gap-4 sm:grid-cols-2">

@@ -169,9 +169,12 @@
         @if ($plan->isInDefault())
             <section class="rounded-field border border-red-200 bg-red-50 p-4 text-sm text-red-800">
                 <h2 class="text-base font-semibold">Client en défaut</h2>
-                <p class="mt-1 tabular">{{ $overdue->count() }} échéances impayées, la plus ancienne depuis {{ $plan->daysLate() }} jours.</p>
+                <p class="mt-1 tabular">{{ $overdue->count() }} {{ $overdue->count() > 1 ? 'échéances impayées, la plus ancienne' : 'échéance impayée' }} depuis {{ $plan->daysLate() }} jours.</p>
                 @if ($end = $plan->noticeEndsOn())
                     <p class="mt-1 font-medium">Mise en demeure envoyée le {{ $plan->formal_notice_at->format('d/m/Y') }}. {{ $end->isBefore(today()) ? 'Délai terminé depuis le' : 'Le client a jusqu\'au' }} {{ $end->format('d/m/Y') }}{{ $end->isBefore(today()) ? '' : ' pour payer' }}.</p>
+                    @if ($end->isBefore(today()))
+                        <p class="mt-1">La boutique peut exiger tout le solde restant dû : cherchez d'abord un accord avec le client, sinon saisissez le juge. Elle ne reprend pas le téléphone.</p>
+                    @endif
                 @endif
                 @if (RecordFormalNotice::allowed($user, $plan))
                     <form method="POST" action="{{ route('credits.notice', $plan) }}" target="_blank" class="mt-3" onsubmit="setTimeout(() => location.reload(), 1500)">

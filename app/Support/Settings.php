@@ -28,7 +28,6 @@ class Settings
         'credit_retractation_jours' => 3,
         'credit_defaut_jours' => 15,
         'credit_mise_en_demeure_jours' => 7,
-        'credit_restitution_jours' => 7,
         'credit_conservation_ans' => 5,
         'credit_contact_donnees' => null,
         'credit_artci_numero' => null,

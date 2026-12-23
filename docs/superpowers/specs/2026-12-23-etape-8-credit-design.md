@@ -13,13 +13,13 @@ Remettre un téléphone contre un acompte et un contrat signé, puis savoir chaq
 1. **En deux temps.** Le vendeur prépare le crédit : téléphone réservé, contrat imprimé. Après la signature, il joint la photo du contrat, encaisse l'acompte et remet le téléphone.
 2. **Pas de frais de crédit** : prix à crédit = prix comptant.
 3. **Rétractation : 3 jours** après la remise immédiate. Pendant ce délai, aucun paiement autre que l'acompte. La première échéance tombe après.
-4. **Défaut** : au moins 3 échéances consécutives impayées **et** 15 jours de retard.
-5. **Mise en demeure** : 7 jours pour payer, puis 7 jours pour rapporter le téléphone.
+4. **Défaut** : 15 jours de retard **et** au moins 3 échéances consécutives impayées, ou la dernière date du contrat passée (ajout du 23 déc. 2026, après la fusion de l'étape).
+5. **Mise en demeure** : 7 jours pour payer, puis la boutique peut exiger tout le solde.
 6. **Personne de référence** : simple contact, pas une caution.
 7. **Plafond des pénalités** : vide, comme dans la SPEC.
 8. **Perte, vol, casse** : le client reste redevable.
 9. **Données personnelles** : conservées 5 ans, à confirmer par le juriste.
-10. **La reprise du téléphone d'un client en défaut** vient juste après cette étape, dans une PR à part, avant la mise en service.
+10. **Pas de reprise du téléphone d'un client en défaut** (décision du 23 déc. 2026, qui remplace la reprise prévue d'abord) : il l'a déjà payé en partie et utilisé. La boutique recouvre la somme due par voie légale.
 
 ## À confirmer en validant ce document
 
@@ -32,7 +32,7 @@ Remettre un téléphone contre un acompte et un contrat signé, puis savoir chaq
 ## Objectifs, non-objectifs, anti-objectifs
 
 - **Objectifs** : préparation, contrat PDF, signature avec photo, acompte, échéancier, paiements, pénalités, contrôle des retards dans toutes les boutiques, accord du patron, relance WhatsApp, rétractation, signalement du défaut, attestation de fin de paiement, un test par règle.
-- **Non-objectifs** : reprise du téléphone (PR suivante) ; frais de crédit et TAEG calculé ; troc à crédit (jamais) ; accessoires seuls à crédit ; blocage à distance ; envoi automatique de messages ; rapport des dettes (étape 9) ; suppression automatique des données après 5 ans.
+- **Non-objectifs** : reprise du téléphone (jamais) ; frais de crédit et TAEG calculé ; troc à crédit (jamais) ; accessoires seuls à crédit ; blocage à distance ; envoi automatique de messages ; rapport des dettes (étape 9) ; suppression automatique des données après 5 ans.
 - **Anti-objectifs** : un téléphone remis sans contrat signé ni acompte ; un contrat signé qui change ; une pénalité calculée sur le solde total ; un paiement sans sa ligne de caisse ; le détail d'une dette ou une pièce d'identité visible dans une autre boutique ; un montant communiqué à la personne de référence.
 
 ## Approches considérées
@@ -117,7 +117,7 @@ Exemple, contrat du 23 déc. 2026, solde 90 000 F :
 
 - Liste des retards triée par nombre de jours, avec « WhatsApp » : message prérempli (boutique, échéances dues, pénalité, total, date).
 - « Contacter la référence » ouvre un message qui demande seulement au client de rappeler la boutique : ni montant, ni mot « dette ».
-- En défaut : 3 échéances consécutives impayées et la plus ancienne en retard d'au moins 15 jours. Un crédit de moins de 3 échéances n'est donc jamais « en défaut », seulement en retard. C'est l'effet de la règle de la loi citée dans le modèle.
+- En défaut : la plus ancienne échéance impayée en retard d'au moins 15 jours, et 3 échéances consécutives impayées ou la dernière date du contrat passée. Un crédit d'une ou deux échéances peut ainsi recevoir une mise en demeure.
 - « Mise en demeure envoyée » (`credits.gerer`) ouvre le message prérempli et enregistre la date ; la fiche affiche la fin du délai. Un crédit régularisé efface l'alerte et garde la trace.
 
 ### Rétractation et annulation
@@ -152,7 +152,7 @@ Exemple, contrat du 23 déc. 2026, solde 90 000 F :
 - `credit_payments` (`BelongsToShop`, ajout seulement) : `number`, `amount`, `principal`, `penalty`, `balance_after`, `cancels_id`, `reason`, `user_id`, `idempotency_key`.
 - `credit_allocations` (ajout seulement) : `credit_payment_id`, `installment_id`, `principal`, `penalty`. Elles donnent la date de chaque part, nécessaire aux pénalités.
 - `payments.credit_payment_id`, avec `sale_id` rempli : `Sale::netPaid()` et l'annulation restent justes.
-- `shops` : `rccm`, `tax_number`, `mobile_money_phone`. Réglages : jours de rétractation (3 à 7), jours de défaut, délais de mise en demeure et de restitution, années de conservation, contact données, numéro ARTCI.
+- `shops` : `rccm`, `tax_number`, `mobile_money_phone`. Réglages : jours de rétractation (3 à 7), jours de défaut, délai de mise en demeure, années de conservation, contact données, numéro ARTCI.
 - Photos sur le disque privé, `boutiques/{id}/…`, réduites par le navigateur avant l'envoi, servies par une route qui contrôle boutique et droit. Chaque consultation d'une pièce d'identité est inscrite au journal.
 
 ## Droits
@@ -201,7 +201,7 @@ Une règle = au moins un test. En particulier : acompte au franc près ; échéa
 ## Limites connues
 
 - Le contrat doit être relu par un juriste avant la mise en service.
-- Jusqu'à la PR « reprise », un téléphone rapporté par un client en défaut ne peut pas être enregistré, alors que l'article 10 du contrat le prévoit. Elle doit être livrée avant la mise en service.
+- Les démarches de recouvrement hors de l'app (accord amiable, juge) ne sont pas enregistrées ; seuls la mise en demeure et les paiements le sont.
 
 ## Laissé au builder
 
