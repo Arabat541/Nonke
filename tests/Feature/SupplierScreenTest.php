@@ -475,7 +475,7 @@ class SupplierScreenTest extends TestCase
     {
         $this->actAs($this->patron);
 
-        $html = $this->get('/arrivages/nouveau')->assertOk()->assertSee('"payFrom":["tiroir","coffre","hors_caisse"]', false)->getContent();
+        $html = $this->get('/arrivages/nouveau')->assertOk()->assertSee('"payFrom":["tiroir","coffre","banque","hors_caisse"]', false)->getContent();
 
         $this->assertMatchesRegularExpression('/<input id="f-paid"[^>]*:disabled=/', $html);
         $this->assertMatchesRegularExpression('/<input id="f-paid-on"[^>]*:disabled=/', $html);

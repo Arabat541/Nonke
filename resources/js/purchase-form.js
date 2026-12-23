@@ -11,8 +11,10 @@ const emptyAccessory = () => ({ accessory_id: '', quantity: '1', unit_cost: '', 
 
 // due_edited : date limite saisie à la main, que le changement de date d'achat ne remplace plus.
 const emptyHeader = (today) => ({ supplier_id: '', invoice_number: '', purchased_on: today, due_on: '', due_edited: false, warranty_days: '', shop_id: '' });
-// from : lieu de la caisse (« tiroir », « coffre ») ou « hors_caisse ».
+// from : lieu de la caisse (« tiroir », « coffre ») « banque » ou « hors_caisse ».
 const emptySettlement = () => ({ mode: 'credit', from: 'tiroir', bucket: 'especes', amount: '', reference: '', paid_on: '' });
+// Argent qui ne passe pas par la caisse de la boutique (patron seul).
+const OUTSIDE = ['banque', 'hors_caisse'];
 const emptyQuick = () => ({ open: false, kind: 'model', brand: '', name: '', category: 'telephone', terms: '', warranty: '', confirm: false, error: '', similar: false, busy: false, target: null });
 
 export function luhnOk(imei) {
@@ -46,7 +48,7 @@ export default (config) => ({
                 due_on: old.due_on ?? '', due_edited: !!old.due_on, warranty_days: old.warranty_days ?? '', shop_id: old.shop_id ?? '',
             };
             const { source, place, ...paid } = old.settlement ?? {};
-            this.settlement = { ...emptySettlement(), ...paid, from: (source === 'hors_caisse' ? source : place) || 'tiroir' };
+            this.settlement = { ...emptySettlement(), ...paid, from: (OUTSIDE.includes(source) ? source : place) || 'tiroir' };
             this.devices = (old.devices ?? []).map((d) => ({ ...emptyDevice(), ...d }));
             this.accessories = (old.accessories ?? []).map((a) => ({ ...emptyAccessory(), ...a }));
         } else {
@@ -116,6 +118,7 @@ export default (config) => ({
         const shop = this.needsShop ? this.header.shop_id : this.shopId;
         return Math.min(this.credits?.[shop]?.[this.header.supplier_id] ?? 0, this.total);
     },
+    get outside() { return OUTSIDE.includes(this.settlement.from); },
     get toPay() { return this.total - this.creditUsed; },
 
     addDevice() {

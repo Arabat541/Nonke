@@ -50,6 +50,9 @@ class PurchaseRequest extends FormRequest
                 $settlement['amount'] = $clean($settlement['amount'] ?? null);
             }
             unset($settlement[$settlement['source'] === 'caisse' ? 'paid_on' : 'place']);
+            if ($settlement['source'] === 'banque') {
+                unset($settlement['bucket']);
+            }
         }
 
         $this->merge([
@@ -150,8 +153,8 @@ class PurchaseRequest extends FormRequest
         $user = $this->user();
         if (! $user->can('fournisseurs.payer')) {
             $validator->errors()->add('settlement.mode', "Vous n'avez pas le droit de payer un fournisseur : enregistrez la facture à crédit.");
-        } elseif ($this->input('settlement.source') === 'hors_caisse' && ! $user->isPatron()) {
-            $validator->errors()->add('settlement.source', 'Seul le patron paie hors caisse.');
+        } elseif (in_array($this->input('settlement.source'), ['banque', 'hors_caisse'], true) && ! $user->isPatron()) {
+            $validator->errors()->add('settlement.source', 'Seul le patron paie par la banque ou hors caisse.');
         } elseif ($this->input('settlement.place') === 'coffre' && ! $user->can('caisse.coffre')) {
             $validator->errors()->add('settlement.place', "Vous n'avez pas le droit de sortir de l'argent du coffre.");
         }

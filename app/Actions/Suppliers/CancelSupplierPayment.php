@@ -27,7 +27,7 @@ class CancelSupplierPayment
         return $actor->isPatron() && self::cancellable($payment);
     }
 
-    /** $place : tiroir ou coffre, celui d'origine par défaut ; sans objet pour un paiement hors caisse. */
+    /** $place : tiroir ou coffre, celui d'origine par défaut ; sans objet pour un paiement par banque ou hors caisse. */
     public function handle(User $actor, SupplierPayment $payment, ?string $reason, ?CashPlace $place = null): SupplierPayment
     {
         if (! $actor->isPatron()) {
@@ -67,7 +67,7 @@ class CancelSupplierPayment
 
             $this->logSupplier($actor, $cancellation, $refund ? 'Avoir remboursé annulé' : 'Paiement annulé', [
                 'supplier' => $supplier->name, 'source' => $payment->source->value, 'place' => $place?->value,
-                'bucket' => $payment->bucket->value, 'amount' => $payment->amount, 'reference' => $payment->reference,
+                'bucket' => $payment->bucket?->value, 'amount' => $payment->amount, 'reference' => $payment->reference,
                 'paid_on' => $payment->paid_on->toDateString(), 'reason' => $reason,
                 'balance_before' => $before, 'balance_after' => SupplierAccount::balance($supplier->id, $payment->shop_id),
             ]);

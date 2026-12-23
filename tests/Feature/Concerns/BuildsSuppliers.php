@@ -61,7 +61,7 @@ trait BuildsSuppliers
 
     /**
      * Les invariants de tous les comptes : reste dû ≥ 0 ; jamais un reste dû et un avoir disponible ensemble ;
-     * paiement caisse = une ligne de caisse de même montant signé, hors caisse = aucune.
+     * paiement caisse = une ligne de caisse de même montant signé, banque ou hors caisse = aucune.
      */
     protected function assertAccountsHold(): void
     {
@@ -87,7 +87,7 @@ trait BuildsSuppliers
             $this->assertSame($signed, $entries->where('document_type', 'supplier_payment')->where('document_id', $payment->id)->sum('amount'), "Paiement {$payment->id} : grand livre");
 
             $lines = CashMovement::withoutGlobalScopes()->where('source_type', 'supplier_payment')->where('source_id', $payment->id)->get();
-            if ($payment->source === SupplierPaymentSource::HorsCaisse) {
+            if ($payment->source !== SupplierPaymentSource::Caisse) {
                 $this->assertCount(0, $lines, "Paiement {$payment->id} hors caisse : aucune ligne de caisse attendue");
 
                 continue;

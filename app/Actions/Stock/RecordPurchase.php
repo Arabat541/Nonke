@@ -116,7 +116,7 @@ class RecordPurchase
      * Le règlement demandé, droits vérifiés avant toute écriture ; null à crédit.
      *
      * @param  array<string, mixed>  $settlement
-     * @return ?array{mode: string, source: SupplierPaymentSource, place: ?CashPlace, bucket: CashBucket, amount: mixed, reference: ?string, paid_on: ?string}
+     * @return ?array{mode: string, source: SupplierPaymentSource, place: ?CashPlace, bucket: ?CashBucket, amount: mixed, reference: ?string, paid_on: ?string}
      */
     private function settlement(User $actor, int $shopId, array $settlement): ?array
     {
@@ -138,7 +138,7 @@ class RecordPurchase
             'mode' => $mode,
             'source' => $source,
             'place' => $place,
-            'bucket' => CashBucket::from($settlement['bucket'] ?? 'especes'),
+            'bucket' => $source === SupplierPaymentSource::Banque ? null : CashBucket::from($settlement['bucket'] ?? 'especes'),
             'amount' => $settlement['amount'] ?? null,
             'reference' => $settlement['reference'] ?? null,
             'paid_on' => $settlement['paid_on'] ?? null,
@@ -166,9 +166,9 @@ class RecordPurchase
                 }
             }
 
+            [$bucket, $reference] = $this->paymentMeans($settlement['source'], $settlement['bucket'], $settlement['reference']);
             $this->writePayment(
-                $actor, $supplier, $purchase->shop_id, $settlement['source'], $settlement['place'], $settlement['bucket'], $amount,
-                $this->referenceFor($settlement['bucket'], $settlement['reference']),
+                $actor, $supplier, $purchase->shop_id, $settlement['source'], $settlement['place'], $bucket, $amount, $reference,
                 $this->paymentDate($settlement['source'], $settlement['paid_on']),
                 null, $purchase, null,
             );
