@@ -8,12 +8,16 @@ use App\Actions\AfterSales\RefundAfterSale;
 use App\Actions\AfterSales\StartRepair;
 use App\Actions\Sales\AbandonSale;
 use App\Actions\Sales\CancelSale;
+use App\Actions\Stock\RecordPurchase;
+use App\Actions\Suppliers\AnswerSupplierReturnLine;
+use App\Actions\Suppliers\SendSupplierReturn;
 use App\Enums\CashBucket;
 use App\Enums\CashPlace;
 use App\Enums\DeviceStatus;
 use App\Enums\MovementType;
 use App\Enums\PaymentKind;
 use App\Enums\SaleStatus;
+use App\Enums\SupplierReturnOutcome;
 use App\Exceptions\StockRuleViolation;
 use App\Models\Activity;
 use App\Models\AfterSale;
@@ -22,6 +26,7 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\StockMovement;
+use App\Models\Supplier;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
@@ -379,5 +384,88 @@ class CancelSaleTest extends TestCase
 
         $this->assertSame(280000, $second->refund_amount);
         $this->assertSame(0, $sale->fresh()->netPaid());
+    }
+
+    /** Achète de nouveau l'appareil déjà vendu : sa ligne est rouverte sur cette facture. */
+    private function buyAgain(Supplier $supplier): void
+    {
+        $this->actAs($this->patron);
+        app(RecordPurchase::class)->handle($this->patron, [
+            'shop_id' => $this->a->id, 'supplier_id' => $supplier->id, 'invoice_number' => null,
+            'purchased_on' => now()->toDateString(), 'idempotency_key' => (string) Str::uuid(),
+            'devices' => [[
+                'phone_model_id' => $this->phone->phone_model_id, 'imei' => $this->phone->imei,
+                'condition' => 'occasion', 'acquisition_cost' => 100000, 'sale_price' => 250000,
+            ]],
+        ]);
+    }
+
+    /** L'annulation est refusée en nommant l'IMEI, sans aucune écriture (accessoire et caisse compris). */
+    private function assertCannotCancel(Sale $sale): void
+    {
+        $state = fn () => [
+            $this->phone->fresh()->only('status', 'shop_id'), $this->cable->fresh()->quantity, $sale->fresh()->status,
+            StockMovement::withoutGlobalScopes()->count(), Payment::withoutGlobalScopes()->count(), $this->drawer($this->a),
+        ];
+        $before = $state();
+        $this->actAs($this->patron);
+
+        try {
+            app(CancelSale::class)->handle($this->patron, $sale, 'Erreur');
+            $this->fail('Vente annulée alors que son appareil a changé de main.');
+        } catch (StockRuleViolation $e) {
+            $this->assertSame(['sale'], array_keys($e->errors));
+            $this->assertStringContainsString($this->phone->imei, $e->errors['sale']);
+            $this->assertStringNotContainsString($this->b->city, $e->errors['sale']);
+        }
+        $this->assertEquals($before, $state());
+    }
+
+    public function test_refusee_si_l_appareil_a_ete_rachete_puis_rendu_au_fournisseur(): void
+    {
+        $sale = $this->paid();
+        $supplier = Supplier::factory()->create();
+        $this->buyAgain($supplier);
+        $this->assertCannotCancel($sale); // de nouveau en stock
+
+        $return = app(SendSupplierReturn::class)->handle($this->patron, [
+            'shop_id' => $this->a->id, 'supplier_id' => $supplier->id, 'reason' => 'Écran défectueux',
+            'idempotency_key' => (string) Str::uuid(), 'imeis' => [$this->phone->imei],
+        ]);
+        $this->assertCannotCancel($sale);
+
+        app(AnswerSupplierReturnLine::class)->handle($this->patron, $return->lines()->sole(), SupplierReturnOutcome::Avoir, ['idempotency_key' => (string) Str::uuid()]);
+        $this->assertSame(DeviceStatus::Rendu, $this->phone->fresh()->status);
+        $this->assertCannotCancel($sale);
+    }
+
+    public function test_refusee_si_l_appareil_a_ete_revendu(): void
+    {
+        $first = $this->paid();
+        $this->buyAgain(Supplier::factory()->create());
+        $second = $this->sell(['imeis' => [$this->phone->imei], 'payments' => [['method' => 'especes', 'amount' => 250000]]]);
+        $this->assertSame(DeviceStatus::Vendu, $this->phone->fresh()->status);
+
+        $this->assertCannotCancel($first);
+
+        // La vente en cours de l'appareil, elle, s'annule normalement.
+        app(CancelSale::class)->handle($this->patron, $second, 'Erreur');
+        $this->assertSame(DeviceStatus::EnStock, $this->phone->fresh()->status);
+        $this->assertCannotCancel($first);
+    }
+
+    /** Donné en échange dans un SAV : « vendu » lui aussi, mais sans nouvelle ligne de vente. */
+    public function test_refusee_si_l_appareil_a_ete_donne_en_echange(): void
+    {
+        $first = $this->paid();
+        $this->buyAgain(Supplier::factory()->create());
+        $other = $this->deviceIn($this->a);
+        $sale = $this->sell(['imeis' => [$other->imei], 'warranty_days' => 30, 'payments' => [['method' => 'especes', 'amount' => 250000]]]);
+        $this->actAs($this->patron);
+        $afterSale = app(OpenAfterSale::class)->handle($this->patron, $other->fresh(), 'Panne', (string) Str::uuid());
+        app(ExchangeDevice::class)->handle($this->patron, $afterSale, $this->phone->imei, [], (string) Str::uuid());
+        $this->assertSame(DeviceStatus::Vendu, $this->phone->fresh()->status);
+
+        $this->assertCannotCancel($first);
     }
 }

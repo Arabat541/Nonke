@@ -8,6 +8,7 @@ use App\Enums\MobileNetwork;
 use App\Enums\MovementType;
 use App\Enums\PaymentKind;
 use App\Enums\PaymentMethod;
+use App\Exceptions\StockRuleViolation;
 use App\Models\Device;
 use App\Models\Payment;
 use App\Models\Product;
@@ -18,6 +19,7 @@ use App\Models\StockMovement;
 use App\Models\User;
 use App\Support\Cash;
 use App\Support\PaymentParts;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -49,7 +51,10 @@ trait WritesSaleStock
     /** Remet en stock les lignes (abandon, annulation), sauf celles déjà rendues en SAV (revenues par le SAV). */
     protected function putBack(User $actor, Sale $sale, string $reason): void
     {
-        foreach ($sale->items()->whereNull('returned_at')->get() as $item) {
+        $items = $sale->items()->whereNull('returned_at')->get();
+        $this->ensureDevicesStillHeld($sale, $items);
+
+        foreach ($items as $item) {
             if ($item->isDevice()) {
                 $device = Device::withoutGlobalScope('shop')->lockForUpdate()->findOrFail($item->item_id);
                 $device->status = $item->previous_status ?? DeviceStatus::EnStock;
@@ -61,6 +66,29 @@ trait WritesSaleStock
             }
 
             $this->saleMovement($actor, $sale, $item, MovementType::Annulation, $item->quantity, $reason);
+        }
+    }
+
+    /**
+     * Un appareil vendu peut être racheté : sa ligne sert alors à un nouveau cycle (en stock, rendu au fournisseur, revendu,
+     * dans une autre boutique…) et la vente n'a plus à la reprendre. Il est encore à elle s'il a le statut qu'elle lui a donné
+     * et si son dernier mouvement est cette vente : « vendu » seul ne dit pas par quelle vente ou quel échange.
+     *
+     * @param  Collection<int, SaleItem>  $items
+     */
+    private function ensureDevicesStillHeld(Sale $sale, Collection $items): void
+    {
+        $held = $sale->status->isOpen() ? DeviceStatus::Reserve : DeviceStatus::Vendu;
+
+        foreach ($items->filter->isDevice() as $item) {
+            $device = Device::withoutGlobalScope('shop')->lockForUpdate()->findOrFail($item->item_id);
+            $last = StockMovement::withoutGlobalScope('shop')->where('item_type', $item->item_type)->where('item_id', $item->item_id)
+                ->latest('id')->first();
+
+            if ($device->status !== $held || $last?->type !== MovementType::Vente
+                || $last->document_type !== $sale->getMorphClass() || $last->document_id !== $sale->id) {
+                throw new StockRuleViolation(['sale' => "L'appareil IMEI {$device->imei} a changé de situation depuis cette vente (racheté, revendu ou rendu) : elle ne peut plus être annulée."]);
+            }
         }
     }
 
