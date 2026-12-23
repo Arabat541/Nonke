@@ -443,4 +443,41 @@ class SupplierCorrectionTest extends TestCase
         $this->assertSame([100000, 0], [$purchase->remaining(), $this->credit()]);
         $this->assertAccountsHold();
     }
+
+    public function test_correction_ne_descend_pas_sous_zero(): void
+    {
+        $message = 'La correction dépasse le montant de la facture.';
+        $purchase = $this->purchaseOf($this->grossiste, 100000);
+        $this->assertRefused('amount', fn () => $this->correct($purchase, -200000), $message);
+        $this->assertRefused('amount', fn () => $this->correct($purchase, -100001), $message);
+
+        $this->correct($purchase, -100000);
+        $this->assertSame([0, -100000, 0], [$purchase->remaining(), $purchase->corrections(), $this->credit()]);
+        $this->assertRefused('amount', fn () => $this->correct($purchase, -1), $message);
+
+        // Même plancher par le prix d'achat : rien ne change, ni la fiche, ni le compte.
+        $device = $this->deviceOf($purchase);
+        $this->assertRefused('acquisition_cost', fn () => $this->correctCost($device, 90000, ['color' => 'Noir']), $message);
+        $this->assertSame([100000, $device->color], [$device->fresh()->acquisition_cost, $device->fresh()->color]);
+
+        // Le plancher est la valeur de la facture, pas son reste dû : payée, elle peut encore baisser.
+        $paid = $this->purchaseOf($this->grossiste, 100000);
+        $this->payOutside($paid, 100000);
+        $this->correct($paid, -20000);
+        $this->assertSame([0, 20000], [$paid->remaining(), $this->credit()]);
+        $this->assertRefused('amount', fn () => $this->correct($paid, -80001), $message);
+        $this->assertAccountsHold();
+    }
+
+    public function test_prix_corrige_sous_le_plancher_rendu_sur_le_champ(): void
+    {
+        $purchase = $this->purchaseOf($this->grossiste, 100000);
+        $this->correct($purchase, -100000);
+        $device = $this->deviceOf($purchase);
+
+        $this->put(route('appareils.update', $device), [
+            'phone_model_id' => $device->phone_model_id, 'imei' => $device->imei, 'condition' => $device->condition->value, 'acquisition_cost' => 90000,
+        ])->assertSessionHasErrors(['acquisition_cost' => 'La correction dépasse le montant de la facture.']);
+        $this->assertSame(100000, $device->fresh()->acquisition_cost);
+    }
 }

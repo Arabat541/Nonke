@@ -88,7 +88,7 @@ class CorrectDevice
 
             $difference = in_array('acquisition_cost', $dirty, true) ? $new['acquisition_cost'] - $old['acquisition_cost'] : 0;
             if ($difference !== 0 && $purchase?->supplier_id !== null) {
-                $this->writeCorrection($actor, $purchase, $difference, "Prix d'achat corrigé, IMEI {$device->imei}");
+                $this->writeCorrection($actor, $purchase, $difference, "Prix d'achat corrigé, IMEI {$device->imei}", field: 'acquisition_cost');
             }
         });
     }
