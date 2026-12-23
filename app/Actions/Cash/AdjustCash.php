@@ -7,7 +7,6 @@ use App\Actions\Cash\Concerns\LocksShop;
 use App\Enums\CashBucket;
 use App\Enums\CashMovementType;
 use App\Enums\CashPlace;
-use App\Exceptions\StockRuleViolation;
 use App\Models\CashMovement;
 use App\Models\User;
 use App\Support\Cash;
@@ -30,10 +29,7 @@ class AdjustCash
             throw new AuthorizationException;
         }
 
-        if (! is_numeric($signedAmount) || (int) $signedAmount != $signedAmount || (int) $signedAmount === 0) {
-            throw new StockRuleViolation(['amount' => 'Le montant doit être un nombre entier de FCFA, différent de 0.']);
-        }
-        $signedAmount = (int) $signedAmount;
+        $signedAmount = $this->signedAmount($signedAmount);
         $reason = $this->requiredReason($reason);
 
         return $this->onceInShopTransaction($shopId, $idempotencyKey, $this->movementWithKey(...), function () use ($actor, $shopId, $place, $bucket, $signedAmount, $reason, $idempotencyKey) {

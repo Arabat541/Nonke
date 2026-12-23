@@ -17,7 +17,10 @@ use App\Models\RecurringExpense;
 use App\Models\Sale;
 use App\Models\Shop;
 use App\Models\StockTransfer;
+use App\Models\SupplierReturn;
 use App\Support\ShopContext;
+use App\Support\SupplierAccess;
+use App\Support\SupplierAccount;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
@@ -31,6 +34,9 @@ class DashboardController extends Controller
             ? Shop::active()->withCount(['users as staff_count' => fn ($q) => $q->where('is_active', true)])->orderBy('city')->get()
             : collect();
 
+        // Un compte par fournisseur : dettes seules, les avoirs restent à part.
+        $accounts = SupplierAccess::seesAmounts($user) ? SupplierAccount::totalsBy('supplier_id', $context->shopId())->get() : collect();
+
         $today = [now()->startOfDay(), now()->endOfDay()];
 
         return view('dashboard', [
@@ -39,7 +45,7 @@ class DashboardController extends Controller
             'shops' => $shops,
             // Compteurs de la boutique consultée (ou de toutes pour le patron en vue « toutes »).
             'stock' => [
-                'devices' => Device::whereNotIn('status', [DeviceStatus::Vendu, DeviceStatus::Perdu])->count(),
+                'devices' => Device::whereNotIn('status', [DeviceStatus::Vendu, DeviceStatus::Perdu, DeviceStatus::RetourFournisseur, DeviceStatus::Rendu])->count(),
                 'below' => Product::where('alert_threshold', '>', 0)->whereColumn('quantity', '<=', 'alert_threshold')->count(),
                 'newWithoutPrice' => $user->isPatron()
                     ? Device::where('condition', DeviceCondition::Neuf)->whereNull('sale_price')->whereIn('status', DeviceStatus::sellable())->count()
@@ -60,6 +66,12 @@ class DashboardController extends Controller
                 'toClose' => $user->can('caisse.compter_cloturer')
                     ? CashClosing::where('status', CashClosingStatus::Verifiee)->count() : 0,
                 'expenses' => RecurringExpense::due()->get()->filter(fn ($e) => ApproveRecurringExpense::allowed($user, $e))->count(),
+            ],
+            'suppliers' => [
+                'soon' => (int) $accounts->sum('soon'),
+                'late' => (int) $accounts->sum('late'),
+                'lateCount' => $accounts->where('late', '>', 0)->count(),
+                'returnsAlert' => $user->can('fournisseurs.retourner') ? SupplierReturn::alert()->count() : 0,
             ],
             'transfers' => $user->can('transferts.valider') ? [
                 'toReceive' => StockTransfer::where('status', TransferStatus::EnTransit)

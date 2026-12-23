@@ -16,7 +16,7 @@ class PhoneModelController extends Controller
     }
 
     /**
-     * Le formulaire classique (patron) redirige ; la création rapide depuis un arrivage répond en JSON.
+     * Le formulaire classique (patron) redirige ; la création rapide depuis une facture répond en JSON.
      */
     public function store(PhoneModelRequest $request): RedirectResponse|JsonResponse
     {
@@ -45,7 +45,7 @@ class PhoneModelController extends Controller
     {
         $phoneModel->update(['is_active' => false]);
 
-        return back()->with('status', "Modèle {$phoneModel->label()} archivé : il n'est plus proposé dans les arrivages.");
+        return back()->with('status', "Modèle {$phoneModel->label()} archivé : il n'est plus proposé dans les factures fournisseurs.");
     }
 
     public function restore(PhoneModel $phoneModel): RedirectResponse

@@ -8,8 +8,10 @@ use App\Enums\CashPlace;
 use App\Enums\DeviceCondition;
 use App\Enums\DeviceStatus;
 use App\Enums\ExpenseRhythm;
+use App\Enums\SupplierPaymentSource;
 use App\Models\PhoneModel;
 use App\Models\Shop;
+use Illuminate\Support\Carbon;
 
 /**
  * Rend lisibles les lignes du journal : libellés français des champs et des valeurs.
@@ -32,6 +34,7 @@ class ActivityPresenter
         'client' => 'Clients',
         'caisse' => 'Caisse',
         'sav' => 'SAV',
+        'fournisseur' => 'Fournisseurs',
     ];
 
     private const FIELDS = [
@@ -44,16 +47,19 @@ class ActivityPresenter
         'credit_duree_max_mois' => 'Durée maximale du crédit (mois)', 'penalite_type' => 'Type de pénalité',
         'penalite_valeur' => 'Valeur de la pénalité', 'penalite_rythme' => 'Rythme de la pénalité',
         'penalite_grace_jours' => 'Délai de grâce (jours)', 'penalite_plafond' => 'Plafond de la pénalité (FCFA)',
-        'transfert_alerte_heures' => 'Alerte des transferts (heures)',
+        'transfert_alerte_heures' => 'Alerte des transferts (heures)', 'retour_fournisseur_alerte_jours' => 'Alerte des retours fournisseur (jours)',
         'sale_price' => 'Prix de vente', 'alert_threshold' => "Seuil d'alerte", 'imei' => 'IMEI',
         'phone_model_id' => 'Modèle', 'condition' => 'État', 'storage' => 'Capacité', 'color' => 'Couleur',
         'acquisition_cost' => "Prix d'achat", 'status' => 'Statut', 'archived_at' => 'Archivé le',
+        'contact_name' => 'Personne à contacter', 'phone2' => 'Second téléphone', 'note' => 'Note',
+        'payment_terms_days' => 'Délai de paiement (jours)', 'warranty_days' => 'Garantie (jours)',
     ];
 
     /** Résultats d'inventaire : singulier, pluriel. */
     private const GAPS = [
         'perdu' => ['perdu', 'perdus'], 'retrouve' => ['retrouvé', 'retrouvés'],
         'ajuste' => ['ajusté', 'ajustés'], 'inconnu' => ['IMEI inconnu', 'IMEI inconnus'],
+        'sorti' => ['sorti sans effet', 'sortis sans effet'], 'non_verifie' => ['non vérifié', 'non vérifiés'],
     ];
 
     private const MONEY = ['sale_price', 'acquisition_cost', 'average_cost'];
@@ -77,10 +83,11 @@ class ActivityPresenter
 
     /**
      * Lignes « champ : avant → après ». Pour les droits, liste des droits ajoutés et retirés.
+     * $shopId : boutique de l'entrée ; le compte fournisseur d'une autre boutique est alors nommé.
      *
      * @return list<array{label: string, old: string, new: string}>
      */
-    public static function changes(?string $logName, array $properties): array
+    public static function changes(?string $logName, array $properties, ?int $shopId = null): array
     {
         $old = $properties['old'] ?? [];
         $new = $properties['attributes'] ?? [];
@@ -114,6 +121,11 @@ class ActivityPresenter
 
         if ($logName === 'sav') {
             return self::afterSaleRows($properties);
+        }
+
+        // Paiements et retours ; une fiche créée ou modifiée suit la règle générale, avec les champs avant et après.
+        if ($logName === 'fournisseur' && ! isset($properties['attributes'])) {
+            return self::supplierRows($properties, $shopId);
         }
 
         $rows = [];
@@ -282,6 +294,56 @@ class ActivityPresenter
         return $rows;
     }
 
+    /**
+     * Compte et retours fournisseur : document, articles et leur stock avant et après, paiement, motif, solde du compte.
+     * La réponse du fournisseur (`outcome`) est déjà dans la phrase du journal.
+     *
+     * @return list<array{label: string, old: string, new: string}>
+     */
+    private static function supplierRows(array $properties, ?int $shopId): array
+    {
+        $rows = [];
+        $add = function (string $label, ?string $value, string $old = '') use (&$rows): void {
+            if ($value !== null && $value !== '') {
+                $rows[] = ['label' => $label, 'old' => $old, 'new' => $value];
+            }
+        };
+
+        $add('Fournisseur', $properties['supplier'] ?? null);
+        $add('Retour', $properties['number'] ?? null);
+        $add('Facture', $properties['invoice_number'] ?? null);
+        // Avant → après seulement si la valeur change : un avoir ou une pièce jetée ne touche pas au stock.
+        $change = fn (string $label, string $before, string $after) => $add($label, $after, $before === $after ? '' : $before);
+        foreach ($properties['devices'] ?? [] as $device) {
+            $change('IMEI '.$device['imei'], self::value('status', $device['status_before']), self::value('status', $device['status_after']));
+        }
+        foreach ($properties['accessories'] ?? [] as $line) {
+            $change("{$line['accessory']} × {$line['quantity']}", $line['stock_before'].' en stock', $line['stock_after'].' en stock');
+        }
+        $add('Pièces jetées', ! empty($properties['scrapped']) ? 'Oui' : null);
+        if ($replacement = $properties['replacement'] ?? null) {
+            $add('Remplaçant', 'IMEI '.$replacement['imei'].' · '.self::value('condition', $replacement['condition']));
+        }
+        if (isset($properties['repair_cost_before'], $properties['repair_cost_after'])) {
+            $change('Coût de réparation', fcfa((int) $properties['repair_cost_before']), fcfa((int) $properties['repair_cost_after']));
+        }
+        $add('Source', isset($properties['source']) ? SupplierPaymentSource::tryFrom($properties['source'])?->label() : null);
+        $add('Lieu', isset($properties['place']) ? CashPlace::tryFrom($properties['place'])?->label() : null);
+        $add('Moyen', isset($properties['bucket']) ? CashBucket::tryFrom($properties['bucket'])?->label() : null);
+        $add('Référence', $properties['reference'] ?? null);
+        $add('Montant', isset($properties['amount']) ? fcfa((int) $properties['amount']) : null);
+        $add('Date du paiement', isset($properties['paid_on']) ? date('d/m/Y', strtotime($properties['paid_on'])) : null);
+        $add('Motif', $properties['reason'] ?? null);
+        $add('Note', $properties['note'] ?? null);
+        if (isset($properties['balance_before'], $properties['balance_after'])) {
+            // Les entrées d'avant cette clé n'ont pas la boutique du compte.
+            $account = $properties['account_shop_id'] ?? $shopId;
+            $add('Solde du compte'.($account !== $shopId ? ' de '.self::value('shop_id', $account) : ''), fcfa((int) $properties['balance_after']), fcfa((int) $properties['balance_before']));
+        }
+
+        return $rows;
+    }
+
     private static function value(string $key, mixed $value): string
     {
         return match (true) {
@@ -292,7 +354,8 @@ class ActivityPresenter
             $key === 'phone_model_id' => PhoneModel::find($value)?->label() ?? "#$value",
             $key === 'condition' => DeviceCondition::tryFrom((string) $value)?->label() ?? (string) $value,
             $key === 'status' => DeviceStatus::tryFrom((string) $value)?->label() ?? (string) $value,
-            in_array($key, ['phone', 'phone_1', 'phone_2'], true) => Phone::format((string) $value),
+            in_array($key, ['phone', 'phone2', 'phone_1', 'phone_2'], true) => Phone::format((string) $value),
+            $key === 'archived_at' => Carbon::parse($value)->timezone(config('app.timezone'))->format('d/m/Y H:i'),
             is_array($value) => implode(', ', $value),
             default => (string) $value,
         };

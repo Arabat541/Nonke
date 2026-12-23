@@ -23,6 +23,16 @@ trait ChecksCashEntry
         return (int) $amount;
     }
 
+    /** Montant en plus ou en moins, jamais 0. */
+    protected function signedAmount(mixed $amount): int
+    {
+        if (! is_numeric($amount) || (int) $amount != $amount || (int) $amount === 0) {
+            throw new StockRuleViolation(['amount' => 'Le montant doit être un nombre entier de FCFA, différent de 0.']);
+        }
+
+        return (int) $amount;
+    }
+
     /** Espèces : pas de référence. Mobile money : référence de la transaction obligatoire. */
     protected function referenceFor(CashBucket $bucket, ?string $reference): ?string
     {

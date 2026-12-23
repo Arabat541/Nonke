@@ -17,6 +17,8 @@ enum MovementType: string
     case Ajustement = 'ajustement';
     case Perte = 'perte';
     case Sav = 'sav';
+    case RetourFournisseur = 'retour_fournisseur';
+    case RemplacementFournisseur = 'remplacement_fournisseur';
 
     public function label(): string
     {
@@ -31,6 +33,8 @@ enum MovementType: string
             self::Ajustement => 'Ajustement',
             self::Perte => 'Perte',
             self::Sav => 'SAV',
+            self::RetourFournisseur => 'Retour fournisseur',
+            self::RemplacementFournisseur => 'Remplacement fournisseur',
         };
     }
 }

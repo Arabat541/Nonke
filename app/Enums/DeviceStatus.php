@@ -11,6 +11,8 @@ enum DeviceStatus: string
     case Vendu = 'vendu';
     case Reserve = 'reserve';
     case Perdu = 'perdu';
+    case RetourFournisseur = 'retour_fournisseur';
+    case Rendu = 'rendu';
 
     public function label(): string
     {
@@ -22,6 +24,8 @@ enum DeviceStatus: string
             self::Vendu => 'Vendu',
             self::Reserve => 'Réservé',
             self::Perdu => 'Perdu',
+            self::RetourFournisseur => 'Chez le fournisseur',
+            self::Rendu => 'Rendu au fournisseur',
         };
     }
 
@@ -29,5 +33,15 @@ enum DeviceStatus: string
     public static function sellable(): array
     {
         return [self::EnStock, self::PretAVendre];
+    }
+
+    /**
+     * Sorti pour de bon : un nouvel achat du même IMEI rouvre la fiche.
+     *
+     * @return list<self>
+     */
+    public static function reopenable(): array
+    {
+        return [self::Vendu, self::Rendu];
     }
 }

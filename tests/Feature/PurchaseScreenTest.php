@@ -7,6 +7,7 @@ use App\Models\Device;
 use App\Models\PhoneModel;
 use App\Models\Purchase;
 use App\Models\Shop;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Support\ShopContext;
 use Database\Seeders\RolesAndPermissionsSeeder;
@@ -32,6 +33,8 @@ class PurchaseScreenTest extends TestCase
 
     private Accessory $chargeur;
 
+    private Supplier $grossiste;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -44,12 +47,13 @@ class PurchaseScreenTest extends TestCase
         $this->vendeur = User::factory()->vendeur($this->shopA)->create();
         $this->a15 = PhoneModel::factory()->create(['brand' => 'Samsung', 'name' => 'Galaxy A15']);
         $this->chargeur = Accessory::factory()->create(['name' => 'Chargeur 25 W']);
+        $this->grossiste = Supplier::factory()->create(['name' => 'Grossiste Adjamé']);
     }
 
     private function payload(array $overrides = []): array
     {
         return [
-            'supplier' => 'Grossiste Adjamé',
+            'supplier_id' => $this->grossiste->id,
             'invoice_number' => 'F-001',
             'purchased_on' => now()->toDateString(),
             'idempotency_key' => (string) Str::uuid(),
@@ -71,12 +75,12 @@ class PurchaseScreenTest extends TestCase
 
     public function test_le_gerant_avec_droit_enregistre_un_arrivage(): void
     {
-        $this->actingAs($this->gerant)->get('/arrivages/nouveau')->assertOk()->assertSee('Nouvel arrivage');
+        $this->actingAs($this->gerant)->get('/arrivages/nouveau')->assertOk()->assertSee('Nouvelle facture');
 
         $response = $this->post('/arrivages', $this->payload(['shop_id' => $this->shopB->id]));
 
         $purchase = Purchase::firstOrFail();
-        $response->assertRedirect(route('arrivages.show', $purchase))->assertSessionHas('status', 'Arrivage enregistré.');
+        $response->assertRedirect(route('arrivages.show', $purchase))->assertSessionHas('status', 'Facture enregistrée.');
         $this->assertSame($this->shopA->id, $purchase->shop_id);
         $device = Device::firstOrFail();
         $this->assertSame('128 Go', $device->storage);

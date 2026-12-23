@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\Stock\CorrectDevice;
 use App\Actions\Stock\MarkDeviceFound;
 use App\Actions\Stock\SetDevicePrice;
+use App\Actions\Suppliers\SendSupplierReturn;
 use App\Enums\AfterSaleStatus;
 use App\Enums\DeviceCondition;
 use App\Enums\DeviceStatus;
@@ -13,6 +14,7 @@ use App\Models\AfterSale;
 use App\Models\Device;
 use App\Models\PhoneModel;
 use App\Support\StockHistory;
+use App\Support\SupplierAccess;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -30,6 +32,9 @@ class DeviceController extends Controller
             ? AfterSale::where('device_id', $device->id)->whereIn('status', [AfterSaleStatus::Ouvert, AfterSaleStatus::EnReparation])->latest('id')->first()
             : null;
 
+        // Lue sans le filtre de boutique : la fiche en montre la garantie, et le fournisseur au patron ou à la boutique qui a acheté.
+        $purchase = SupplierAccess::seesSuppliers($user) ? $device->purchase()->withoutGlobalScope('shop')->whereNotNull('supplier_id')->with('supplierRecord')->first() : null;
+
         return view('stock.device', [
             'device' => $device->load('phoneModel', 'shop'),
             'history' => StockHistory::forDevice($device, $user),
@@ -39,6 +44,10 @@ class DeviceController extends Controller
             'showCosts' => $user->can('marges.voir'),
             'canPrice' => SetDevicePrice::allowed($user, $device),
             'canCorrect' => CorrectDevice::allowed($user, $device),
+            'purchase' => $purchase,
+            'showSupplier' => $purchase !== null && ($user->isPatron() || $purchase->shop_id === $device->shop_id),
+            'canReturn' => $purchase !== null && ! $purchase->supplierRecord->isArchived() && SendSupplierReturn::allowed($user, $device->shop_id)
+                && SendSupplierReturn::refusal($user, $device->shop_id, $device, $purchase) === null,
             'canMarkFound' => MarkDeviceFound::allowed($user, $device),
         ]);
     }

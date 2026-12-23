@@ -14,6 +14,7 @@ use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\Shop;
 use App\Models\StockMovement;
+use App\Models\Supplier;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -38,6 +39,8 @@ class RecordPurchaseTest extends TestCase
 
     private Accessory $chargeur;
 
+    private Supplier $grossiste;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -51,6 +54,7 @@ class RecordPurchaseTest extends TestCase
         $this->gerantB->givePermissionTo('stock.acheter');
         $this->a15 = PhoneModel::factory()->create(['brand' => 'Samsung', 'name' => 'Galaxy A15']);
         $this->chargeur = Accessory::factory()->create(['name' => 'Chargeur 25 W']);
+        $this->grossiste = Supplier::factory()->create(['name' => 'Grossiste Adjamé']);
     }
 
     private function record(User $actor, array $devices = [], array $accessories = [], array $overrides = []): Purchase
@@ -59,7 +63,7 @@ class RecordPurchaseTest extends TestCase
 
         return app(RecordPurchase::class)->handle($actor, [
             'shop_id' => $actor->shop_id ?? $this->shopA->id,
-            'supplier' => 'Grossiste Adjamé',
+            'supplier_id' => $this->grossiste->id,
             'invoice_number' => 'F-001',
             'purchased_on' => '2026-12-19',
             'idempotency_key' => (string) Str::uuid(),

@@ -37,7 +37,7 @@ class NavigationStockTest extends TestCase
     {
         $labels = array_column(Navigation::for(User::factory()->patron()->create()), 'label');
 
-        $this->assertSame(['Accueil', 'Vendre', 'Ventes', 'Stock', 'Clients', 'Caisse', 'SAV', 'Transferts', 'Inventaires', 'Catalogue', 'Boutiques', 'Comptes', 'Journal', 'Réglages'], $labels);
+        $this->assertSame(['Accueil', 'Vendre', 'Ventes', 'Stock', 'Clients', 'Caisse', 'SAV', 'Transferts', 'Inventaires', 'Fournisseurs', 'Catalogue', 'Boutiques', 'Comptes', 'Journal', 'Réglages'], $labels);
     }
 
     public function test_la_barre_du_bas_a_au_plus_cinq_entrees(): void
@@ -69,10 +69,10 @@ class NavigationStockTest extends TestCase
         $this->actingAs($gerant)->get('/')
             ->assertSeeText('2 appareils en stock')
             ->assertSeeText('1 accessoire sous le seuil')
-            ->assertDontSee('Nouvel arrivage');
+            ->assertDontSee('Nouvelle facture');
 
         $gerant->givePermissionTo('stock.acheter');
-        $this->actingAs($gerant->fresh())->get('/')->assertSee('Nouvel arrivage');
+        $this->actingAs($gerant->fresh())->get('/')->assertSee('Nouvelle facture');
     }
 
     public function test_le_seeder_de_demo_remplit_le_stock(): void

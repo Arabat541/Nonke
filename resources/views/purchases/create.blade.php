@@ -1,5 +1,5 @@
-<x-layouts.app title="Nouvel arrivage">
-    <x-page-header title="Nouvel arrivage" :back="route('stock.devices')" subtitle="Téléphones et accessoires reçus d'un fournisseur." />
+<x-layouts.app title="Nouvelle facture fournisseur">
+    <x-page-header title="Nouvelle facture fournisseur" :back="route('arrivages.index')" subtitle="Téléphones et accessoires reçus d'un fournisseur." />
 
     <script type="application/json" id="purchase-config">{!! json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
 
@@ -14,9 +14,13 @@
             <button type="button" class="font-semibold text-primary hover:underline" @click="clearDraft()">Tout effacer</button>
         </div>
 
+        @if ($errors->has('settlement.*'))
+            <div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">Rien n'a été enregistré : voyez le règlement en bas du formulaire.</div>
+        @endif
+
         @error('lines')<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
 
-        {{-- En-tête de l'arrivage --}}
+        {{-- En-tête de la facture --}}
         <fieldset class="rounded-field border border-slate-200 bg-white p-4 sm:p-5">
             <legend class="px-1 text-sm font-semibold text-slate-900">Fournisseur</legend>
             <div class="grid gap-4 sm:grid-cols-2">
@@ -34,8 +38,16 @@
                 @endif
                 <div class="sm:col-span-2">
                     <label for="f-supplier" class="field-label">Fournisseur</label>
-                    <input id="f-supplier" name="supplier" class="field-input" x-model="header.supplier" maxlength="120" required autocomplete="off">
-                    @error('supplier')<p class="field-error">{{ $message }}</p>@enderror
+                    <div class="flex gap-2">
+                        <select id="f-supplier" name="supplier_id" class="field-input" x-model="header.supplier_id" @change="proposeTerms()" required>
+                            <option value="">Choisir…</option>
+                            <template x-for="s in suppliers" :key="s.id">
+                                <option :value="String(s.id)" x-text="s.label" :selected="String(s.id) === String(header.supplier_id)"></option>
+                            </template>
+                        </select>
+                        <button type="button" class="btn-secondary shrink-0" @click="openQuick('supplier', null)" aria-label="Nouveau fournisseur"><x-icon name="plus" /><span class="hidden sm:inline">Nouveau</span></button>
+                    </div>
+                    @error('supplier_id')<p class="field-error">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="f-invoice" class="field-label">N° de facture <span class="font-normal text-slate-500">(facultatif)</span></label>
@@ -44,8 +56,18 @@
                 </div>
                 <div>
                     <label for="f-date" class="field-label">Date de l'achat</label>
-                    <input id="f-date" name="purchased_on" type="date" class="field-input" x-model="header.purchased_on" :max="today" required>
+                    <input id="f-date" name="purchased_on" type="date" class="field-input" x-model="header.purchased_on" @change="proposeDueOn()" :max="today" required>
                     @error('purchased_on')<p class="field-error">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label for="f-due" class="field-label">À payer avant le</label>
+                    <input id="f-due" name="due_on" type="date" class="field-input" x-model="header.due_on" @input="header.due_edited = true" :min="header.purchased_on">
+                    @error('due_on')<p class="field-error">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label for="f-warranty" class="field-label">Garantie du fournisseur <span class="font-normal text-slate-500">(jours, 0 = sans)</span></label>
+                    <input id="f-warranty" name="warranty_days" type="number" min="0" max="730" step="1" inputmode="numeric" class="field-input tabular" x-model="header.warranty_days">
+                    @error('warranty_days')<p class="field-error">{{ $message }}</p>@enderror
                 </div>
             </div>
         </fieldset>
@@ -190,17 +212,96 @@
             <button type="button" class="btn-secondary w-full" @click="addAccessory()"><x-icon name="plus" /> Ajouter un accessoire</button>
         </section>
 
+        {{-- Règlement : total à comparer avec la facture papier, puis ce qui est payé maintenant. --}}
+        <fieldset class="mt-6 rounded-field border border-slate-200 bg-white p-4 sm:p-5">
+            <legend class="px-1 text-sm font-semibold text-slate-900">Règlement</legend>
+            <dl class="space-y-1 text-sm">
+                <div class="flex justify-between gap-3">
+                    <dt class="text-slate-500">Total de la facture</dt>
+                    <dd class="font-semibold text-slate-900 tabular" x-text="formatFcfa(total)"></dd>
+                </div>
+                @if ($showCredits)
+                    <div class="flex justify-between gap-3" x-show="creditUsed > 0" x-cloak>
+                        <dt class="text-slate-500">Avoir utilisé</dt>
+                        <dd class="font-medium text-slate-900 tabular" x-text="'− ' + formatFcfa(creditUsed)"></dd>
+                    </div>
+                    <div class="flex justify-between gap-3" x-show="creditUsed > 0" x-cloak>
+                        <dt class="text-slate-500">Reste à payer</dt>
+                        <dd class="font-semibold text-slate-900 tabular" x-text="formatFcfa(toPay)"></dd>
+                    </div>
+                @endif
+            </dl>
+
+            @error('settlement.mode')<p class="field-error">{{ $message }}</p>@enderror
+
+            @if ($canSettle)
+                <div class="mt-3 grid gap-2 sm:grid-cols-3">
+                    @foreach (['entier' => 'Payée en entier', 'partiel' => 'Payée en partie', 'credit' => 'À crédit'] as $mode => $label)
+                        <label class="flex min-h-12 cursor-pointer items-center justify-center rounded-field border text-sm font-medium has-focus-visible:outline-2 has-focus-visible:outline-primary" :class="settlement.mode === '{{ $mode }}' ? 'border-primary bg-primary-light text-primary-dark' : 'border-slate-300 bg-white text-slate-700'">
+                            <input type="radio" class="sr-only" name="settlement[mode]" value="{{ $mode }}" x-model="settlement.mode"> {{ $label }}
+                        </label>
+                    @endforeach
+                </div>
+
+                <div class="mt-4 grid gap-4 sm:grid-cols-2" x-show="settlement.mode !== 'credit'" x-cloak>
+                    <div x-show="settlement.mode === 'partiel'" class="sm:col-span-2">
+                        <label for="f-paid" class="field-label">Montant payé</label>
+                        <div class="relative">
+                            <input id="f-paid" name="settlement[amount]" type="number" min="1" step="1" inputmode="numeric" class="field-input tabular pr-16" x-model="settlement.amount" autocomplete="off" :disabled="settlement.mode !== 'partiel'">
+                            <span class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-sm text-slate-500">FCFA</span>
+                        </div>
+                    </div>
+                    @error('settlement.amount')<p class="field-error sm:col-span-2">{{ $message }}</p>@enderror
+                    <div>
+                        <label for="f-from" class="field-label">Payé avec</label>
+                        <select id="f-from" class="field-input" x-model="settlement.from">
+                            @foreach ($payFrom as $value => $label)
+                                <option value="{{ $value }}">{{ $label }}</option>
+                            @endforeach
+                        </select>
+                        <input type="hidden" name="settlement[source]" :value="settlement.from === 'hors_caisse' ? 'hors_caisse' : 'caisse'">
+                        <input type="hidden" name="settlement[place]" :value="settlement.from === 'hors_caisse' ? '' : settlement.from">
+                        @error('settlement.source')<p class="field-error">{{ $message }}</p>@enderror
+                        @error('settlement.place')<p class="field-error">{{ $message }}</p>@enderror
+                    </div>
+                    <div>
+                        <label for="f-bucket" class="field-label">Moyen</label>
+                        <select id="f-bucket" name="settlement[bucket]" class="field-input" x-model="settlement.bucket">
+                            @foreach (\App\Enums\CashBucket::cases() as $bucket)
+                                <option value="{{ $bucket->value }}">{{ $bucket->label() }}</option>
+                            @endforeach
+                        </select>
+                        @error('settlement.bucket')<p class="field-error">{{ $message }}</p>@enderror
+                    </div>
+                    <div x-show="settlement.bucket !== 'especes'">
+                        <label for="f-reference" class="field-label">Référence de la transaction</label>
+                        <input id="f-reference" name="settlement[reference]" class="field-input tabular" x-model="settlement.reference" maxlength="100" autocomplete="off">
+                        @error('settlement.reference')<p class="field-error">{{ $message }}</p>@enderror
+                    </div>
+                    @if (auth()->user()->isPatron())
+                        <div x-show="settlement.from === 'hors_caisse'">
+                            <label for="f-paid-on" class="field-label">Date du paiement <span class="font-normal text-slate-500">(vide = aujourd'hui)</span></label>
+                            <input id="f-paid-on" name="settlement[paid_on]" type="date" class="field-input" x-model="settlement.paid_on" :max="today" :disabled="settlement.mode === 'credit' || settlement.from !== 'hors_caisse'">
+                            @error('settlement.paid_on')<p class="field-error">{{ $message }}</p>@enderror
+                        </div>
+                    @endif
+                </div>
+            @else
+                <p class="mt-3 text-sm text-slate-600">Enregistrée à crédit.</p>
+            @endif
+        </fieldset>
+
         <div class="sticky bottom-16 mt-6 flex gap-3 border-t border-slate-200 bg-slate-50 py-3 lg:static lg:border-0 lg:bg-transparent">
             <button type="submit" class="btn-primary flex-1 sm:flex-none" :disabled="sending">
-                <span x-text="sending ? 'Enregistrement…' : 'Enregistrer l\'arrivage'">Enregistrer l'arrivage</span>
+                <span x-text="sending ? 'Enregistrement…' : 'Enregistrer la facture'">Enregistrer la facture</span>
             </button>
         </div>
 
-        {{-- Création rapide d'un modèle ou d'un accessoire --}}
+        {{-- Création rapide d'un modèle, d'un accessoire ou d'un fournisseur --}}
         <div x-show="quick.open" x-cloak class="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 sm:items-center" @keydown.escape.window="quick.open = false">
             <div class="w-full max-w-md rounded-t-xl bg-white p-5 sm:rounded-xl" role="dialog" aria-modal="true" aria-labelledby="quick-title" @click.outside="quick.open = false">
-                <h2 id="quick-title" class="text-base font-semibold text-slate-900" x-text="quick.kind === 'model' ? 'Nouveau modèle' : 'Nouvel accessoire'"></h2>
-                <p class="mt-1 text-sm text-slate-600">Ajouté au catalogue commun à toutes les boutiques.</p>
+                <h2 id="quick-title" class="text-base font-semibold text-slate-900" x-text="{ model: 'Nouveau modèle', accessory: 'Nouvel accessoire', supplier: 'Nouveau fournisseur' }[quick.kind]"></h2>
+                <p class="mt-1 text-sm text-slate-600" x-text="quick.kind === 'supplier' ? 'Fiche commune à toutes les boutiques.' : 'Ajouté au catalogue commun à toutes les boutiques.'"></p>
                 <div class="mt-4 space-y-4">
                     <template x-if="quick.kind === 'model'">
                         <div class="space-y-4">
@@ -222,6 +323,18 @@
                         <label for="quick-name" class="field-label" x-text="quick.kind === 'model' ? 'Modèle' : 'Nom'"></label>
                         <input id="quick-name" class="field-input" x-model="quick.name" maxlength="120" autocomplete="off" @keydown.enter.prevent="saveQuick()">
                     </div>
+                    <template x-if="quick.kind === 'supplier'">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="quick-terms" class="field-label">Délai de paiement <span class="font-normal text-slate-500">(jours)</span></label>
+                                <input id="quick-terms" type="number" min="0" max="365" step="1" inputmode="numeric" class="field-input tabular" x-model="quick.terms" placeholder="0">
+                            </div>
+                            <div>
+                                <label for="quick-warranty" class="field-label">Garantie <span class="font-normal text-slate-500">(jours)</span></label>
+                                <input id="quick-warranty" type="number" min="0" max="730" step="1" inputmode="numeric" class="field-input tabular" x-model="quick.warranty" placeholder="0">
+                            </div>
+                        </div>
+                    </template>
                     <p class="field-error" x-show="quick.error" x-text="quick.error"></p>
                     <label x-show="quick.similar" class="flex min-h-12 cursor-pointer items-start gap-3 rounded-field border border-amber-200 bg-amber-50 px-4 py-3">
                         <input type="checkbox" class="mt-0.5 size-5 shrink-0 accent-primary" x-model="quick.confirm">

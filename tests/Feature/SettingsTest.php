@@ -36,6 +36,7 @@ class SettingsTest extends TestCase
             'penalite_grace_jours' => 2,
             'penalite_plafond' => '',
             'transfert_alerte_heures' => 24,
+            'retour_fournisseur_alerte_jours' => 14,
             ...$overrides,
         ];
     }

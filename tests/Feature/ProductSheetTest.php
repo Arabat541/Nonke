@@ -7,6 +7,7 @@ use App\Models\Accessory;
 use App\Models\Activity;
 use App\Models\Product;
 use App\Models\Shop;
+use App\Models\Supplier;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -40,7 +41,7 @@ class ProductSheetTest extends TestCase
         $this->actingAs($this->patron);
         foreach ([[10, 1500, 'Grossiste Adjamé'], [10, 1800, 'Grossiste Treichville']] as [$qty, $cost, $supplier]) {
             app(RecordPurchase::class)->handle($this->patron, [
-                'shop_id' => $this->shop->id, 'supplier' => $supplier, 'invoice_number' => null, 'purchased_on' => '2026-12-19',
+                'shop_id' => $this->shop->id, 'supplier_id' => Supplier::factory()->create(['name' => $supplier])->id, 'invoice_number' => null, 'purchased_on' => '2026-12-19',
                 'idempotency_key' => (string) Str::uuid(),
                 'accessories' => [['accessory_id' => $accessory->id, 'quantity' => $qty, 'unit_cost' => $cost]],
             ]);

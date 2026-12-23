@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Enums\CashBucket;
+use App\Enums\CashPlace;
+use App\Enums\SupplierPaymentSource;
 use App\Support\ShopContext;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -34,7 +37,23 @@ class PurchaseRequest extends FormRequest
             return $v === '' ? null : (ctype_digit($v) ? (int) $v : $v);
         };
 
+        // Règlement : ne restent que les champs qui servent au mode choisi ; les autres, masqués à l'écran, sont ignorés.
+        $settlement = (array) $this->input('settlement', []);
+        $settlement['mode'] = $settlement['mode'] ?? 'credit';
+        if ($settlement['mode'] === 'credit') {
+            $settlement = ['mode' => 'credit'];
+        } else {
+            $settlement['source'] = $settlement['source'] ?? 'caisse';
+            if ($settlement['mode'] !== 'partiel') {
+                unset($settlement['amount']);
+            } else {
+                $settlement['amount'] = $clean($settlement['amount'] ?? null);
+            }
+            unset($settlement[$settlement['source'] === 'caisse' ? 'paid_on' : 'place']);
+        }
+
         $this->merge([
+            'settlement' => $settlement,
             'devices' => array_values(array_map(fn (array $d) => [
                 ...$d,
                 'acquisition_cost' => $clean($d['acquisition_cost'] ?? null),
@@ -57,9 +76,12 @@ class PurchaseRequest extends FormRequest
 
         return [
             'shop_id' => ['required', Rule::exists('shops', 'id')->where('is_active', true)],
-            'supplier' => ['required', 'string', 'max:120'],
+            'supplier_id' => ['required', 'integer', Rule::exists('suppliers', 'id')->whereNull('archived_at')],
             'invoice_number' => ['nullable', 'string', 'max:60'],
             'purchased_on' => ['required', 'date', 'before_or_equal:today'],
+            // Laissés vides : délai et garantie habituels du fournisseur.
+            'due_on' => ['nullable', 'date', 'after_or_equal:purchased_on'],
+            'warranty_days' => ['nullable', 'integer', 'between:0,730'],
             'idempotency_key' => ['required', 'uuid'],
             'devices' => ['array', 'max:200'],
             'devices.*.phone_model_id' => ['required', Rule::exists('phone_models', 'id')->where('is_active', true)],
@@ -74,13 +96,24 @@ class PurchaseRequest extends FormRequest
             'accessories.*.quantity' => ['required', 'integer', 'min:1', 'max:100000'],
             'accessories.*.unit_cost' => ['required', ...$money],
             'accessories.*.sale_price' => ['nullable', ...$money],
+            'settlement.mode' => ['required', Rule::in(['entier', 'partiel', 'credit'])],
+            'settlement.source' => ['nullable', Rule::enum(SupplierPaymentSource::class)],
+            'settlement.place' => ['nullable', Rule::enum(CashPlace::class)],
+            'settlement.bucket' => ['nullable', Rule::enum(CashBucket::class)],
+            'settlement.amount' => ['required_if:settlement.mode,partiel', 'integer', 'min:1'],
+            'settlement.reference' => ['nullable', 'string', 'max:100'],
+            'settlement.paid_on' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
         ];
     }
 
     public function messages(): array
     {
         return [
-            'shop_id.required' => 'Choisissez la boutique qui reçoit cet arrivage.',
+            'shop_id.required' => 'Choisissez la boutique qui reçoit cette facture.',
+            'supplier_id.required' => 'Choisissez le fournisseur.',
+            'supplier_id.exists' => 'Ce fournisseur est archivé ou introuvable.',
+            'due_on.after_or_equal' => "La date limite ne peut pas être avant la date de l'achat.",
+            'warranty_days.between' => 'La garantie va de 0 à 730 jours.',
             'devices.*.phone_model_id.required' => 'Choisissez le modèle.',
             'devices.*.phone_model_id.exists' => 'Ce modèle est archivé ou introuvable.',
             'devices.*.imei.required' => "Saisissez l'IMEI.",
@@ -89,6 +122,10 @@ class PurchaseRequest extends FormRequest
             'accessories.*.accessory_id.distinct' => 'Cet accessoire figure deux fois : regroupez les quantités.',
             'accessories.*.quantity.min' => 'Au moins 1.',
             'accessories.*.unit_cost.required' => "Saisissez le prix d'achat unitaire.",
+            'settlement.amount.required_if' => 'Saisissez le montant payé.',
+            'settlement.amount.integer' => 'Le montant doit être un nombre entier de FCFA.',
+            'settlement.amount.min' => 'Le montant doit être supérieur à 0.',
+            'settlement.paid_on.before_or_equal' => 'La date du paiement ne peut pas être dans le futur.',
         ];
     }
 
@@ -98,6 +135,25 @@ class PurchaseRequest extends FormRequest
             if (empty($this->input('devices')) && empty($this->input('accessories'))) {
                 $validator->errors()->add('lines', 'Ajoutez au moins un téléphone ou un accessoire.');
             }
+
+            $this->checkRights($validator);
         }];
+    }
+
+    /** Droits du paiement fait avec la facture (voir RecordSupplierPayment::allowed), avec un message sur le bon champ. */
+    private function checkRights(Validator $validator): void
+    {
+        if ($this->input('settlement.mode') === 'credit') {
+            return;
+        }
+
+        $user = $this->user();
+        if (! $user->can('fournisseurs.payer')) {
+            $validator->errors()->add('settlement.mode', "Vous n'avez pas le droit de payer un fournisseur : enregistrez la facture à crédit.");
+        } elseif ($this->input('settlement.source') === 'hors_caisse' && ! $user->isPatron()) {
+            $validator->errors()->add('settlement.source', 'Seul le patron paie hors caisse.');
+        } elseif ($this->input('settlement.place') === 'coffre' && ! $user->can('caisse.coffre')) {
+            $validator->errors()->add('settlement.place', "Vous n'avez pas le droit de sortir de l'argent du coffre.");
+        }
     }
 }

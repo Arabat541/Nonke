@@ -8,6 +8,8 @@ enum CashMovementType: string
     case Remboursement = 'remboursement';
     case ComplementSav = 'complement_sav';
     case Fournisseur = 'fournisseur';
+    case RemboursementFournisseur = 'remboursement_fournisseur';
+    case AnnulationFournisseur = 'annulation_fournisseur';
     case Depense = 'depense';
     case ReparationSav = 'reparation_sav';
     case VersCoffre = 'vers_coffre';
@@ -26,6 +28,8 @@ enum CashMovementType: string
             self::Remboursement => 'Remboursement',
             self::ComplementSav => 'Complément SAV',
             self::Fournisseur => 'Paiement fournisseur',
+            self::RemboursementFournisseur => 'Avoir remboursé par un fournisseur',
+            self::AnnulationFournisseur => 'Annulation paiement fournisseur',
             self::Depense => 'Dépense',
             self::ReparationSav => 'Réparation SAV',
             self::VersCoffre => 'Vers le coffre',

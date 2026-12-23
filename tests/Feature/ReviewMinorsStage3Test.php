@@ -17,6 +17,7 @@ use App\Models\Device;
 use App\Models\Inventory;
 use App\Models\InventoryScan;
 use App\Models\PhoneModel;
+use App\Models\Supplier;
 use App\Models\User;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Events\TransactionBeginning;
@@ -104,7 +105,7 @@ class ReviewMinorsStage3Test extends TestCase
         $this->inventoryOpensAtTransactionStart($this->a->id);
 
         $this->assertRefused(fn () => app(RecordPurchase::class)->handle($this->patron, [
-            'shop_id' => $this->a->id, 'supplier' => 'Grossiste', 'invoice_number' => null,
+            'shop_id' => $this->a->id, 'supplier_id' => Supplier::factory()->create()->id, 'invoice_number' => null,
             'purchased_on' => '2026-12-19', 'idempotency_key' => (string) Str::uuid(),
             'devices' => [['phone_model_id' => PhoneModel::factory()->create()->id, 'imei' => '490154203237518',
                 'condition' => 'occasion', 'acquisition_cost' => 50000]],

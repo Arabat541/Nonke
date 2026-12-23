@@ -9,10 +9,10 @@ use App\Actions\Cash\ApproveRecurringExpense;
 use App\Actions\Cash\CloseCash;
 use App\Actions\Cash\CollectSafe;
 use App\Actions\Cash\CountCash;
-use App\Actions\Cash\PaySupplier;
 use App\Actions\Cash\ReviewCashCount;
 use App\Actions\Sales\CancelSale;
 use App\Actions\Stock\RecordPurchase;
+use App\Actions\Suppliers\RecordSupplierPayment;
 use App\Enums\CashBucket;
 use App\Enums\CashClosingStatus;
 use App\Enums\CashPlace;
@@ -20,12 +20,14 @@ use App\Enums\DeviceCondition;
 use App\Enums\DeviceStatus;
 use App\Enums\ExpenseRhythm;
 use App\Enums\PaymentKind;
+use App\Enums\SupplierPaymentSource;
 use App\Models\Accessory;
 use App\Models\CashClosing;
 use App\Models\CashMovement;
 use App\Models\Payment;
 use App\Models\PhoneModel;
 use App\Models\RecurringExpense;
+use App\Models\Supplier;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\Feature\Concerns\BuildsCash;
@@ -40,7 +42,7 @@ class CashDayScenarioTest extends TestCase
     {
         parent::setUp();
         $this->setUpSales();
-        $this->gerantA->givePermissionTo('stock.acheter');
+        $this->gerantA->givePermissionTo('stock.acheter', 'fournisseurs.payer');
     }
 
     /** Comptage par le vendeur, vérification par le gérant, clôture par le vendeur. */
@@ -95,14 +97,18 @@ class CashDayScenarioTest extends TestCase
 
         // Arrivage payé au fournisseur depuis le coffre.
         $this->actAs($this->gerantA);
+        $supplier = Supplier::factory()->create(['name' => 'Grossiste Adjamé']);
         $purchase = app(RecordPurchase::class)->handle($this->gerantA, [
-            'shop_id' => $this->a->id, 'supplier' => 'Grossiste Adjamé', 'invoice_number' => 'F-100',
+            'shop_id' => $this->a->id, 'supplier_id' => $supplier->id, 'invoice_number' => 'F-100',
             'purchased_on' => '2026-12-22', 'idempotency_key' => (string) Str::uuid(),
             'devices' => [['phone_model_id' => PhoneModel::factory()->create()->id, 'imei' => '490154203237518', 'condition' => 'occasion', 'acquisition_cost' => 200000]],
             'accessories' => [['accessory_id' => Accessory::factory()->create()->id, 'quantity' => 10, 'unit_cost' => 1500]],
         ]);
         $this->assertSame(215000, $purchase->total);
-        app(PaySupplier::class)->handle($this->gerantA, $purchase, CashPlace::Coffre, CashBucket::Especes, 215000, null, (string) Str::uuid());
+        app(RecordSupplierPayment::class)->handle(
+            $this->gerantA, $supplier, $this->a->id, SupplierPaymentSource::Caisse, CashPlace::Coffre, CashBucket::Especes,
+            215000, null, null, null, $purchase, (string) Str::uuid(),
+        );
         $this->assertSame($this->buckets(['especes' => 115000]), $this->safe($this->a));
         $this->assertSame(0, $purchase->fresh()->remaining());
 

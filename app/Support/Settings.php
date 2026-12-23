@@ -26,6 +26,7 @@ class Settings
         'penalite_grace_jours' => 2,
         'penalite_plafond' => null,
         'transfert_alerte_heures' => 24,
+        'retour_fournisseur_alerte_jours' => 14,
     ];
 
     public function get(string $key, mixed $default = null): mixed

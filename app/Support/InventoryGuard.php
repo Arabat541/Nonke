@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Auth;
 
 /**
  * Pendant un inventaire ouvert, le stock de la boutique ne bouge pas : ni transfert (envoi, réception)
- * ni arrivage. La boutique n'est nommée qu'au patron ou à quelqu'un de cette boutique.
+ * ni facture fournisseur. La boutique n'est nommée qu'au patron ou à quelqu'un de cette boutique.
  */
 class InventoryGuard
 {

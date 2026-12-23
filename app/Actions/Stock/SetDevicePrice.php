@@ -16,7 +16,7 @@ class SetDevicePrice
 {
     public static function allowed(User $actor, Device $device): bool
     {
-        if ($device->status === DeviceStatus::Vendu) {
+        if (in_array($device->status, [DeviceStatus::Vendu, DeviceStatus::RetourFournisseur, DeviceStatus::Rendu], true)) {
             return false;
         }
 

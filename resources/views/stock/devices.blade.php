@@ -63,7 +63,7 @@
     @if ($devices->isEmpty())
         <div class="rounded-field border border-dashed border-slate-300 bg-white px-4 py-8 text-center">
             <p class="text-sm font-medium text-slate-900">Aucun appareil.</p>
-            <p class="mt-1 text-sm text-slate-600">{{ array_filter($filters) ? 'Aucun appareil ne correspond à ces filtres.' : 'Les appareils entrent en stock par un arrivage.' }}</p>
+            <p class="mt-1 text-sm text-slate-600">{{ array_filter($filters) ? 'Aucun appareil ne correspond à ces filtres.' : 'Les appareils entrent en stock par une facture fournisseur.' }}</p>
         </div>
     @else
         <ul class="divide-y divide-slate-100 rounded-field border border-slate-200 bg-white">

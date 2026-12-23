@@ -16,6 +16,10 @@ use App\Models\Purchase;
 use App\Models\RecurringExpense;
 use App\Models\Sale;
 use App\Models\StockTransfer;
+use App\Models\Supplier;
+use App\Models\SupplierLedgerEntry;
+use App\Models\SupplierPayment;
+use App\Models\SupplierReturn;
 use App\Models\User;
 use App\Support\ShopContext;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -56,6 +60,10 @@ class AppServiceProvider extends ServiceProvider
             'cash_collection' => CashCollection::class,
             'recurring_expense' => RecurringExpense::class,
             'after_sale' => AfterSale::class,
+            'supplier' => Supplier::class,
+            'supplier_payment' => SupplierPayment::class,
+            'supplier_ledger_entry' => SupplierLedgerEntry::class,
+            'supplier_return' => SupplierReturn::class,
         ]);
 
         // Le patron a tous les droits, quelles que soient ses cases.
