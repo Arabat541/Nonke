@@ -10,6 +10,7 @@ use App\Exceptions\StockRuleViolation;
 use App\Models\CreditPlan;
 use App\Models\Sale;
 use App\Models\User;
+use App\Support\CreditSchedule;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
@@ -25,6 +26,18 @@ class ChangeCreditTerms
     {
         return RecordCredit::allowed($actor, $plan->shop_id)
             && $plan->state === CreditState::EnPreparation && $plan->sale->status->isOpen();
+    }
+
+    /** Contrat refait tel quel à la date du jour ; le montant par échéance monte au minimum s'il y a moins de dates. */
+    public function refresh(User $actor, CreditPlan $plan): CreditPlan
+    {
+        $balance = $plan->sale->total - $plan->deposit;
+        $dates = count($this->scheduleDates($plan->rhythm));
+
+        return $this->handle($actor, $plan, [
+            'discount' => $plan->sale->discount, 'warranty_days' => $plan->sale->warranty_days, 'rhythm' => $plan->rhythm->value,
+            'deposit' => $plan->deposit, 'installment_amount' => max($plan->installment_amount, $dates ? CreditSchedule::minimum($balance, $dates) : 0),
+        ] + $plan->only(['reference_name', 'reference_phone', 'reference_link']));
     }
 
     public function handle(User $actor, CreditPlan $plan, array $data): CreditPlan

@@ -1,11 +1,13 @@
 @php
     $user = auth()->user();
-    $canReview = \App\Actions\Sales\ReviewDiscount::allowed($user, $sale);
+    $credit = $sale->creditPlan;
+    // Un crédit pas encore signé se traite sur sa fiche.
+    $canReview = ! $credit && \App\Actions\Sales\ReviewDiscount::allowed($user, $sale);
     $canChange = \App\Actions\Sales\ChangeDiscount::allowed($user, $sale) && $user->can('remises.accorder');
     $trade = $sale->tradeIn;
     $canChangeTrade = \App\Actions\TradeIns\ChangeTradeInPrice::allowed($user, $sale);
     $canCollect = \App\Actions\Sales\CollectSale::allowed($user, $sale);
-    $canAbandon = \App\Actions\Sales\AbandonSale::allowed($user, $sale);
+    $canAbandon = ! $credit && \App\Actions\Sales\AbandonSale::allowed($user, $sale);
     $canCancel = \App\Actions\Sales\CancelSale::allowed($user, $sale);
     $cancelPlaces = array_values(array_filter(\App\Enums\CashPlace::cases(), fn ($place) => \App\Actions\Sales\CancelSale::allowed($user, $sale, $place)));
     // Troc payé dont l'ancien téléphone n'est plus en boutique : ni annulation ni argent rendu, un autre téléphone.
@@ -27,6 +29,14 @@
     @foreach (['sale', 'reason', 'discount', 'final_price', 'decision', 'note', 'amount', 'place'] as $key)
         @error($key)<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
     @endforeach
+
+    @if ($credit)
+        <a href="{{ route('credits.show', $credit) }}" class="mb-4 flex items-center gap-3 rounded-field border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900 hover:bg-blue-100">
+            <span class="min-w-0 flex-1"><span class="font-semibold">Vente à crédit · {{ $credit->displayNumber() }}</span><br>
+                <span class="tabular">{{ $credit->isRunning() ? 'Reste à payer : '.fcfa($credit->owed()) : $credit->state->label() }}</span></span>
+            <x-icon name="chevron-right" class="size-4" />
+        </a>
+    @endif
 
     <dl class="mb-6 grid grid-cols-2 gap-3 rounded-field border border-slate-200 bg-white p-4 text-sm sm:grid-cols-3">
         <div><dt class="text-slate-500">Statut</dt><dd class="mt-0.5"><x-sales.status :sale="$sale" /></dd></div>
@@ -123,7 +133,7 @@
                 <li class="flex items-center gap-3 px-4 py-3">
                     <div class="min-w-0 flex-1">
                         <p class="font-medium text-slate-900">
-                            {{ $payment->kind === \App\Enums\PaymentKind::Remboursement ? 'Remboursement' : 'Encaissement' }} · {{ $payment->method->label() }}@if ($payment->network) · {{ $payment->network->label() }}@endif
+                            {{ $payment->kind === \App\Enums\PaymentKind::Remboursement ? 'Remboursement' : ($credit ? ($payment->credit_payment_id ? 'Échéance' : 'Acompte') : 'Encaissement') }} · {{ $payment->method->label() }}@if ($payment->network) · {{ $payment->network->label() }}@endif
                         </p>
                         <p class="mt-0.5 text-xs text-slate-500 tabular">{{ $payment->created_at->format('d/m/Y H:i') }}@if ($payment->reference) · réf. {{ $payment->reference }}@endif · {{ $payment->user?->name }}</p>
                     </div>
@@ -222,7 +232,8 @@
             </section>
         @elseif ($canCancel)
             <section class="rounded-field border border-slate-200 bg-white p-4">
-                <h2 class="mb-3 text-base font-semibold text-slate-900">{{ $trade ? 'Annuler le troc' : 'Annuler la vente' }}</h2>
+                <h2 class="mb-3 text-base font-semibold text-slate-900">{{ $trade ? 'Annuler le troc' : ($credit ? 'Annuler le crédit' : 'Annuler la vente') }}</h2>
+                @if ($credit)<p class="mb-3 text-sm text-slate-600">À rendre au client : {{ fcfa($sale->netPaid()) }}, pénalités comprises. Les échéances restantes ne seront plus dues.</p>@endif
                 @if ($returnable)
                     <p class="mb-3 text-sm text-slate-600">À rendre au client : son ancien téléphone (IMEI {{ $returnable->imei }}) et {{ fcfa($sale->netPaid()) }}.</p>
                 @endif
@@ -242,7 +253,7 @@
                             </select>
                         </div>
                     @endif
-                    <button class="btn-danger">{{ $trade ? 'Annuler le troc' : 'Annuler la vente' }}</button>
+                    <button class="btn-danger">{{ $trade ? 'Annuler le troc' : ($credit ? 'Annuler le crédit' : 'Annuler la vente') }}</button>
                 </form>
             </section>
         @endif

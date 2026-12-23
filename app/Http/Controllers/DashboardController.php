@@ -5,12 +5,14 @@ namespace App\Http\Controllers;
 use App\Actions\Cash\ApproveRecurringExpense;
 use App\Enums\AfterSaleStatus;
 use App\Enums\CashClosingStatus;
+use App\Enums\CreditState;
 use App\Enums\DeviceCondition;
 use App\Enums\DeviceStatus;
 use App\Enums\SaleStatus;
 use App\Enums\TransferStatus;
 use App\Models\AfterSale;
 use App\Models\CashClosing;
+use App\Models\CreditPlan;
 use App\Models\Device;
 use App\Models\Product;
 use App\Models\RecurringExpense;
@@ -18,6 +20,7 @@ use App\Models\Sale;
 use App\Models\Shop;
 use App\Models\StockTransfer;
 use App\Models\SupplierReturn;
+use App\Models\User;
 use App\Support\ShopContext;
 use App\Support\SupplierAccess;
 use App\Support\SupplierAccount;
@@ -53,13 +56,14 @@ class DashboardController extends Controller
                     : 0,
             ],
             'sales' => $user->can('ventes.vendre') ? [
-                'toValidate' => $user->can('remises.valider') ? Sale::where('status', SaleStatus::EnAttente)->count() : 0,
-                'toCollect' => Sale::where('status', SaleStatus::AEncaisser)->count(),
-                'refused' => Sale::where('status', SaleStatus::Refusee)->count(),
+                'toValidate' => $user->can('remises.valider') ? Sale::doesntHave('creditPlan')->where('status', SaleStatus::EnAttente)->count() : 0,
+                'toCollect' => Sale::doesntHave('creditPlan')->where('status', SaleStatus::AEncaisser)->count(),
+                'refused' => Sale::doesntHave('creditPlan')->where('status', SaleStatus::Refusee)->count(),
                 'afterSalesToDecide' => $user->can('sav.valider') ? AfterSale::where('status', AfterSaleStatus::Ouvert)->count() : 0,
                 'todayCount' => Sale::where('status', SaleStatus::Payee)->whereBetween('paid_at', $today)->count(),
                 'todayTotal' => (int) Sale::where('status', SaleStatus::Payee)->whereBetween('paid_at', $today)->sum('total'),
             ] : null,
+            'credits' => $user->can('ventes.vendre') ? self::credits($user) : null,
             // Clôtures de caisse en attente : à vérifier (jamais son propre comptage), vérifiées à clôturer.
             'cash' => [
                 'toVerify' => $user->can('caisse.verifier')
@@ -81,5 +85,22 @@ class DashboardController extends Controller
                 'toSettle' => $user->isPatron() ? StockTransfer::where('status', TransferStatus::ARegler)->count() : 0,
             ] : null,
         ]);
+    }
+
+    /** @return array<string, int> crédits à suivre ; ceux en préparation sont ici et pas dans les compteurs de ventes */
+    private static function credits(User $user): array
+    {
+        $pending = CreditPlan::where('state', CreditState::EnPreparation)->with('sale')->get();
+        $atRisk = CreditPlan::late()->with('installments')
+            ->whereHas('installments', fn ($q) => $q->where('due_on', '<', today()->toDateString())->whereColumn('paid_amount', '<', 'amount'), '>=', CreditPlan::DEFAULT_INSTALLMENTS)->get();
+
+        return [
+            'late' => CreditPlan::late()->count(),
+            'inDefault' => $atRisk->filter->isInDefault()->count(),
+            'toSign' => $pending->filter->awaitsSignature()->count(),
+            'toReview' => $user->can('remises.valider') ? $pending->filter->awaitsDiscount()->count() : 0,
+            'toApprove' => $user->isPatron() ? $pending->filter->awaitsPatron()->count() : 0,
+            'refused' => $pending->filter(fn (CreditPlan $plan) => $plan->sale->status === SaleStatus::Refusee)->count(),
+        ];
     }
 }

@@ -32,6 +32,30 @@
         </section>
     @endif
 
+    @if ($credits && array_sum($credits) > 0)
+        <section class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Crédits">
+            @foreach ([
+                ['count' => $credits['inDefault'], 'label' => 'Clients en défaut', 'tab' => 'retard', 'tone' => 'red'],
+                ['count' => $credits['late'], 'label' => 'Crédits en retard', 'tab' => 'retard', 'tone' => 'red'],
+                ['count' => $credits['toApprove'], 'label' => 'Crédits à accorder', 'tab' => 'signer', 'tone' => 'amber'],
+                ['count' => $credits['toReview'], 'label' => 'Remises sur crédit à valider', 'tab' => 'signer', 'tone' => 'amber'],
+                ['count' => $credits['refused'], 'label' => 'Crédits refusés', 'tab' => 'signer', 'tone' => 'red'],
+                ['count' => $credits['toSign'], 'label' => 'Contrats à signer', 'tab' => 'signer', 'tone' => 'blue'],
+            ] as $card)
+                @if ($card['count'] > 0)
+                    <a href="{{ route('credits.index', ['onglet' => $card['tab']]) }}" @class([
+                        'rounded-field border px-4 py-3',
+                        'border-blue-200 bg-blue-50 text-blue-900 hover:bg-blue-100' => $card['tone'] === 'blue',
+                        'border-red-200 bg-red-50 text-red-900 hover:bg-red-100' => $card['tone'] === 'red',
+                        'border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100' => $card['tone'] === 'amber',
+                    ])>
+                        <p class="flex flex-wrap items-baseline gap-x-2"><span class="text-sm">{{ $card['label'] }}</span> <span class="text-2xl font-semibold tabular">{{ $card['count'] }}</span></p>
+                    </a>
+                @endif
+            @endforeach
+        </section>
+    @endif
+
     @if ($cash['toVerify'] > 0 || $cash['toClose'] > 0 || $cash['expenses'] > 0)
         <section class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Caisse">
             @foreach ([

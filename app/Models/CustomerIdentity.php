@@ -33,6 +33,11 @@ class CustomerIdentity extends Model
         return $this->belongsTo(Customer::class);
     }
 
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+
     public function isExpired(): bool
     {
         return $this->expires_on->isBefore(today());

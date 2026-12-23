@@ -50,6 +50,9 @@
     @endif
 </table>
 
+@if ($exchange && ($credit = $sale->creditPlan) && ($credit->settled_at === null || $credit->settled_at->gt($afterSale->closed_at)))
+    <div class="center">Avenant au contrat de crédit {{ $credit->number }} : il continue sur l'appareil remis, IMEI {{ $afterSale->replacement?->imei }}. Les échéances ne changent pas.</div>
+@endif
 @if ($exchange)
     <div class="center warranty">
         @if ($warrantyEnd)

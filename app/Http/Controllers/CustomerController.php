@@ -65,7 +65,11 @@ class CustomerController extends Controller
         // Les ventes suivent la portée de la boutique : un vendeur ne voit que les achats faits chez lui.
         return view('customers.show', [
             'customer' => $customer->load('originShop'),
-            'sales' => $customer->sales()->with(['shop', 'tradeIn'])->latest('id')->paginate(25, pageName: 'achats'),
+            // Crédits et pièces suivent la même portée ; un retard ailleurs est signalé sans détail.
+            'credits' => $customer->creditPlans()->with(['sale', 'shop', 'device.phoneModel', 'installments.allocations'])->latest('id')->get(),
+            'late' => $customer->lateFlags(app(ShopContext::class)->shopId()),
+            'identities' => $customer->identities()->with('shop')->latest('id')->get(),
+            'sales' => $customer->sales()->with(['shop', 'tradeIn', 'creditPlan.installments'])->latest('id')->paginate(25, pageName: 'achats'),
         ]);
     }
 

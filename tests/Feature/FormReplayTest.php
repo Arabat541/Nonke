@@ -10,16 +10,16 @@ use App\Support\ShopContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Tests\Feature\Concerns\BuildsTradeIns;
+use Tests\Feature\Concerns\BuildsCredits;
 use Tests\TestCase;
 
 /**
- * Caisse, vente, troc, réparation, transfert et SAV renvoyés avec un jeton déjà utilisé (bouton Retour, double appui) : rien n'est écrit et
+ * Caisse, vente, troc, crédit, réparation, transfert et SAV renvoyés avec un jeton déjà utilisé (bouton Retour, double appui) : rien n'est écrit et
  * l'écran dit ce qui avait été enregistré, jamais une réussite. Même règle que SupplierReplayTest.
  */
 class FormReplayTest extends TestCase
 {
-    use BuildsTradeIns, RefreshDatabase;
+    use BuildsCredits, RefreshDatabase;
 
     protected function setUp(): void
     {
@@ -52,7 +52,8 @@ class FormReplayTest extends TestCase
     private function written(): array
     {
         $tables = ['sales', 'sale_items', 'payments', 'cash_movements', 'cash_collections', 'stock_movements', 'devices', 'products',
-            'stock_transfers', 'stock_transfer_items', 'after_sales', 'trade_ins', 'trade_in_checks', 'device_repairs', 'activity_log'];
+            'stock_transfers', 'stock_transfer_items', 'after_sales', 'trade_ins', 'trade_in_checks', 'device_repairs', 'activity_log',
+            'credit_plans', 'installments', 'credit_payments', 'credit_allocations'];
 
         return array_map(fn (string $table) => DB::table($table)->orderBy('id')->get()->toArray(), array_combine($tables, $tables));
     }
@@ -161,6 +162,52 @@ class FormReplayTest extends TestCase
 
         // Le brouillon gardé dans le navigateur est vidé au rejeu aussi.
         $this->followingRedirects()->post(route('trocs.store'), $form)->assertOk()->assertSee("removeItem('nonke.troc.", false);
+    }
+
+    public function test_credit(): void
+    {
+        [$one, $two] = [$this->creditDevice($this->a), $this->creditDevice($this->a)];
+        $this->identify($this->a);
+        $this->actAs($this->vendeurA);
+        $form = $this->creditData($one);
+
+        $this->assertReplayed(route('credits.store'), $form, ['imei' => $two->imei, 'deposit' => 70000] + $form,
+            'Crédit préparé : imprimez le contrat et faites-le signer.', 'crédit ABG-C0001 préparé');
+
+        // Le brouillon gardé dans le navigateur est vidé au rejeu aussi.
+        $this->followingRedirects()->post(route('credits.store'), $form)->assertOk()->assertSee("removeItem('nonke.credit.", false);
+    }
+
+    public function test_paiement_d_echeance(): void
+    {
+        $this->travelTo('2026-12-20 10:02:00');
+        $plan = $this->credit($this->a);
+        $this->travelTo('2026-12-24 10:02:00');
+        $form = ['amount' => 30000, 'payments' => $this->cash(30000), 'idempotency_key' => (string) Str::uuid()];
+
+        $this->assertReplayed(route('credits.pay', $plan), $form, ['amount' => 1000, 'payments' => $this->cash(1000)] + $form,
+            'Paiement de '.fcfa(30000).' enregistré, reçu ABG-E00001. Reste à payer : '.fcfa(60000).'.', 'paiement de '.fcfa(30000).' enregistré, reçu ABG-E00001');
+    }
+
+    public function test_jeton_de_credit_d_une_autre_boutique(): void
+    {
+        $this->travelTo('2026-12-20 10:02:00');
+        $planB = $this->credit($this->b);
+        $inB = $this->creditDevice($this->b);
+        $this->actAs($this->patron);
+        $planA = $this->credit($this->a);
+        $credit = $this->creditData($this->creditDevice($this->a));
+        $payment = ['amount' => 30000, 'payments' => $this->cash(30000), 'idempotency_key' => (string) Str::uuid()];
+        $this->travelTo('2026-12-24 10:02:00');
+        $this->post(route('credits.store'), $credit)->assertSessionHasNoErrors();
+        $this->post(route('credits.pay', $planA), $payment)->assertSessionHasNoErrors();
+        $before = $this->written();
+        $this->flushSession();
+
+        $this->actAs($this->vendeurB);
+        $this->post(route('credits.store'), ['imei' => $inB->imei] + $credit)->assertForbidden();
+        $this->post(route('credits.pay', $planB), $payment)->assertForbidden();
+        $this->assertEquals($before, $this->written());
     }
 
     public function test_reparation(): void

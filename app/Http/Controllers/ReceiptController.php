@@ -30,12 +30,13 @@ class ReceiptController extends Controller
     {
         abort_if($sale->number === null || ! in_array($sale->status, [SaleStatus::Payee, SaleStatus::Annulee], true), 404);
 
-        $sale->load(['shop', 'customer', 'seller', 'items', 'payments', 'tradeIn']);
+        $sale->load(['shop', 'customer', 'seller', 'items', 'payments', 'tradeIn', 'creditPlan']);
 
         return [
             'sale' => $sale,
             'shop' => $sale->shop,
-            'payments' => $sale->payments->where('kind', PaymentKind::Encaissement),
+            // Les échéances d'un crédit ont leurs propres reçus.
+            'payments' => $sale->payments->where('kind', PaymentKind::Encaissement)->whereNull('credit_payment_id'),
         ];
     }
 }
