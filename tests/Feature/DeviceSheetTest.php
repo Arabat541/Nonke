@@ -7,6 +7,7 @@ use App\Models\Activity;
 use App\Models\Device;
 use App\Models\PhoneModel;
 use App\Models\Shop;
+use App\Models\Supplier;
 use App\Models\User;
 use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -42,7 +43,7 @@ class DeviceSheetTest extends TestCase
     {
         $this->actingAs($this->patron);
         app(RecordPurchase::class)->handle($this->patron, [
-            'shop_id' => $this->shopA->id, 'supplier' => 'Grossiste Adjamé', 'invoice_number' => 'F-001',
+            'shop_id' => $this->shopA->id, 'supplier_id' => Supplier::factory()->create(['name' => 'Grossiste Adjamé'])->id, 'invoice_number' => 'F-001',
             'purchased_on' => '2026-12-19', 'idempotency_key' => (string) Str::uuid(),
             'devices' => [['phone_model_id' => PhoneModel::factory()->create(['brand' => 'Samsung', 'name' => 'Galaxy A15'])->id,
                 'imei' => '490154203237518', 'condition' => $condition, 'acquisition_cost' => $cost]],

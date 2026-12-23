@@ -6,26 +6,31 @@ use App\Enums\DeviceCondition;
 use App\Enums\DeviceOrigin;
 use App\Enums\DeviceStatus;
 use App\Enums\MovementType;
+use App\Enums\SupplierEntryType;
 use App\Exceptions\StockRuleViolation;
 use App\Models\Device;
 use App\Models\Product;
 use App\Models\Purchase;
 use App\Models\Shop;
 use App\Models\StockMovement;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Support\Imei;
 use App\Support\InventoryGuard;
+use App\Support\SupplierAccount;
 use Illuminate\Database\QueryException;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Enregistre un arrivage (achat fournisseur) : appareils par IMEI et accessoires par quantité,
- * dans une seule transaction. Un jeton déjà utilisé renvoie l'arrivage existant sans rien écrire.
+ * Enregistre une facture fournisseur : appareils par IMEI, accessoires par quantité et dette au fournisseur,
+ * dans une seule transaction. Un jeton déjà utilisé renvoie la facture existante sans rien écrire.
  */
 class RecordPurchase
 {
     /**
-     * @param  array{shop_id: int, supplier: string, invoice_number: ?string, purchased_on: string, idempotency_key: string,
+     * @param  array{shop_id: int, supplier_id: int, invoice_number: ?string, purchased_on: string, idempotency_key: string,
+     *     due_on?: ?string, warranty_days?: ?int,
      *     devices?: list<array{phone_model_id: int, imei: string, condition: string, acquisition_cost: int, sale_price?: ?int, storage?: ?string, color?: ?string}>,
      *     accessories?: list<array{accessory_id: int, quantity: int, unit_cost: int, sale_price?: ?int}>}  $data
      */
@@ -40,12 +45,16 @@ class RecordPurchase
         try {
             return DB::transaction(function () use ($actor, $data, $devices) {
                 InventoryGuard::lockAndEnsure((int) $data['shop_id']);
+                $supplier = $this->activeSupplier((int) $data['supplier_id']);
                 $purchase = Purchase::create([
                     'shop_id' => $data['shop_id'],
                     'user_id' => $actor->id,
-                    'supplier' => $data['supplier'],
+                    'supplier' => $supplier->name,
+                    'supplier_id' => $supplier->id,
                     'invoice_number' => $data['invoice_number'] ?? null,
                     'purchased_on' => $data['purchased_on'],
+                    'due_on' => $this->dueOn($supplier, $data['purchased_on'], $data['due_on'] ?? null),
+                    'warranty_days' => (int) ($data['warranty_days'] ?? $supplier->warranty_days),
                     'total' => $this->total($devices, $data['accessories'] ?? []),
                     'idempotency_key' => $data['idempotency_key'],
                 ]);
@@ -56,6 +65,11 @@ class RecordPurchase
 
                 foreach ($data['accessories'] ?? [] as $line) {
                     $this->addAccessory($actor, $purchase, $line);
+                }
+
+                // Un avoir disponible chez ce fournisseur règle aussitôt cette dette (SupplierAccount::rebalance).
+                if ($purchase->total > 0) {
+                    SupplierAccount::charge($purchase, SupplierEntryType::Achat, $purchase->total, $purchase, $actor);
                 }
 
                 return $purchase;
@@ -84,7 +98,26 @@ class RecordPurchase
             ->values()->all();
     }
 
-    /** Total dû au fournisseur, figé à l'enregistrement : une correction de coût ne le change pas. */
+    /** Verrou partagé, après la boutique : l'archivage (verrou exclusif) attend cette facture, ou elle voit la fiche archivée. */
+    private function activeSupplier(int $id): Supplier
+    {
+        return Supplier::active()->whereKey($id)->sharedLock()->first()
+            ?? throw new StockRuleViolation(['supplier_id' => 'Ce fournisseur est archivé ou introuvable.']);
+    }
+
+    /** Date limite de paiement : saisie, ou date de l'achat + délai habituel du fournisseur. */
+    private function dueOn(Supplier $supplier, string $purchasedOn, ?string $dueOn): string
+    {
+        $purchased = Carbon::parse($purchasedOn)->startOfDay();
+        $due = $dueOn ? Carbon::parse($dueOn)->startOfDay() : $purchased->copy()->addDays($supplier->payment_terms_days);
+        if ($due->lt($purchased)) {
+            throw new StockRuleViolation(['due_on' => "La date limite ne peut pas être avant la date de l'achat."]);
+        }
+
+        return $due->toDateString();
+    }
+
+    /** Total facturé par le fournisseur, figé à l'enregistrement : une correction de coût ne le change pas. */
     private function total(array $devices, array $accessories): int
     {
         return (int) array_sum(array_map(fn ($d) => (int) $d['acquisition_cost'], $devices))
@@ -140,6 +173,7 @@ class RecordPurchase
             'sale_price' => $canPrice && ($line['sale_price'] ?? null) !== null ? (int) $line['sale_price'] : null,
             'storage' => $line['storage'] ?? null,
             'color' => $line['color'] ?? null,
+            'purchase_id' => $purchase->id,
         ];
 
         if ($device) {

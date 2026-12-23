@@ -62,10 +62,10 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
     Route::middleware('can:stock.acheter')->group(function () {
         Route::get('/arrivages/nouveau', [PurchaseController::class, 'create'])->name('arrivages.create');
         Route::post('/arrivages', [PurchaseController::class, 'store'])->name('arrivages.store');
-        Route::post('/arrivages/{purchase}/paiements', [PurchaseController::class, 'pay'])->name('arrivages.pay');
         Route::get('/stock/prix-suggere', SuggestedPriceController::class)->name('prix-suggere');
     });
     Route::get('/arrivages/{purchase}', [PurchaseController::class, 'show'])->name('arrivages.show');
+    Route::post('/arrivages/{purchase}/paiements', [PurchaseController::class, 'pay'])->middleware('can:fournisseurs.payer')->name('arrivages.pay');
 
     // Fournisseurs : fiches communes à toutes les boutiques. Lecture contrôlée par SupplierAccess,
     // création par SupplierRequest (fournisseurs.gerer, ou stock.acheter depuis un arrivage).

@@ -1,5 +1,6 @@
 // Formulaire « Nouvel arrivage » : lignes téléphones et accessoires, brouillon gardé dans le navigateur,
-// avertissement IMEI (clé de Luhn), prix proposé, création rapide d'un modèle ou d'un accessoire.
+// avertissement IMEI (clé de Luhn), prix proposé, date limite et garantie proposées selon le fournisseur,
+// création rapide d'un modèle, d'un accessoire ou d'un fournisseur.
 
 // Jeton d'idempotence : crypto.randomUUID n'existe qu'en HTTPS, d'où la solution de repli.
 const newKey = () => (window.crypto?.randomUUID ? window.crypto.randomUUID()
@@ -7,6 +8,10 @@ const newKey = () => (window.crypto?.randomUUID ? window.crypto.randomUUID()
 
 const emptyDevice = () => ({ phone_model_id: '', imei: '', condition: 'occasion', acquisition_cost: '', sale_price: '', storage: '', color: '', suggested: null });
 const emptyAccessory = () => ({ accessory_id: '', quantity: '1', unit_cost: '', sale_price: '' });
+
+// due_edited : date limite saisie à la main, que le changement de date d'achat ne remplace plus.
+const emptyHeader = (today) => ({ supplier_id: '', invoice_number: '', purchased_on: today, due_on: '', due_edited: false, warranty_days: '', shop_id: '' });
+const emptyQuick = () => ({ open: false, kind: 'model', brand: '', name: '', category: 'telephone', terms: '', warranty: '', confirm: false, error: '', similar: false, busy: false, target: null });
 
 export function luhnOk(imei) {
     if (!/^\d{15}$/.test(imei)) return false;
@@ -21,19 +26,22 @@ export function luhnOk(imei) {
 
 export default (config) => ({
     ...config,
-    header: { supplier: '', invoice_number: '', purchased_on: config.today, shop_id: '' },
+    header: emptyHeader(config.today),
     devices: [],
     accessories: [],
     restored: false,
     sending: false,
-    quick: { open: false, kind: 'model', brand: '', name: '', category: 'telephone', confirm: false, error: '', similar: false, busy: false, target: null },
+    quick: emptyQuick(),
 
     get storageKey() { return `nonke.arrivage.${this.userId}`; },
 
     init() {
         const old = this.old;
-        if (old && (old.devices?.length || old.accessories?.length || old.supplier)) {
-            this.header = { supplier: old.supplier ?? '', invoice_number: old.invoice_number ?? '', purchased_on: old.purchased_on || this.today, shop_id: old.shop_id ?? '' };
+        if (old && (old.devices?.length || old.accessories?.length || old.supplier_id)) {
+            this.header = {
+                supplier_id: String(old.supplier_id ?? ''), invoice_number: old.invoice_number ?? '', purchased_on: old.purchased_on || this.today,
+                due_on: old.due_on ?? '', due_edited: !!old.due_on, warranty_days: old.warranty_days ?? '', shop_id: old.shop_id ?? '',
+            };
             this.devices = (old.devices ?? []).map((d) => ({ ...emptyDevice(), ...d }));
             this.accessories = (old.accessories ?? []).map((a) => ({ ...emptyAccessory(), ...a }));
         } else {
@@ -65,11 +73,27 @@ export default (config) => ({
 
     clearDraft() {
         localStorage.removeItem(this.storageKey);
-        this.header = { supplier: '', invoice_number: '', purchased_on: this.today, shop_id: '' };
+        this.header = emptyHeader(this.today);
         this.devices = [emptyDevice()];
         this.accessories = [];
         this.idempotencyKey = newKey();
         this.restored = false;
+    },
+
+    get supplierRecord() { return this.suppliers.find((s) => String(s.id) === String(this.header.supplier_id)) ?? null; },
+
+    // Fournisseur choisi : son délai et sa garantie habituels, modifiables ensuite.
+    proposeTerms() {
+        this.header.due_edited = false;
+        this.header.warranty_days = this.supplierRecord ? String(this.supplierRecord.warranty) : '';
+        this.proposeDueOn();
+    },
+    proposeDueOn() {
+        if (this.header.due_edited) return;
+        const date = new Date(`${this.header.purchased_on}T00:00:00Z`);
+        if (!this.supplierRecord || Number.isNaN(date.getTime())) { this.header.due_on = ''; return; }
+        date.setUTCDate(date.getUTCDate() + this.supplierRecord.terms);
+        this.header.due_on = date.toISOString().slice(0, 10);
     },
 
     addDevice() {
@@ -115,7 +139,7 @@ export default (config) => ({
     },
 
     openQuick(kind, target) {
-        this.quick = { open: true, kind, brand: '', name: '', category: 'telephone', confirm: false, error: '', similar: false, busy: false, target };
+        this.quick = { ...emptyQuick(), open: true, kind, target };
         this.$nextTick(() => document.getElementById(kind === 'model' ? 'quick-brand' : 'quick-name')?.focus());
     },
 
@@ -123,11 +147,14 @@ export default (config) => ({
         const q = this.quick;
         q.busy = true;
         q.error = '';
-        const body = q.kind === 'model'
-            ? { brand: q.brand, name: q.name, category: q.category, confirm_similar: q.confirm ? 1 : 0 }
-            : { name: q.name, confirm_similar: q.confirm ? 1 : 0 };
+        const body = {
+            model: { brand: q.brand, name: q.name, category: q.category },
+            accessory: { name: q.name },
+            supplier: { name: q.name, payment_terms_days: q.terms, warranty_days: q.warranty },
+        }[q.kind];
+        body.confirm_similar = q.confirm ? 1 : 0;
         try {
-            const res = await fetch(q.kind === 'model' ? this.urls.model : this.urls.accessory, {
+            const res = await fetch(this.urls[q.kind], {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name=csrf-token]').content },
                 body: JSON.stringify(body),
@@ -138,6 +165,11 @@ export default (config) => ({
                     this.models.push({ id: data.id, label: data.label });
                     this.models.sort((a, b) => a.label.localeCompare(b.label, 'fr'));
                     if (q.target !== null) { this.devices[q.target].phone_model_id = String(data.id); }
+                } else if (q.kind === 'supplier') {
+                    this.suppliers.push({ id: data.id, label: data.name, terms: data.payment_terms_days, warranty: data.warranty_days });
+                    this.suppliers.sort((a, b) => a.label.localeCompare(b.label, 'fr'));
+                    this.header.supplier_id = String(data.id);
+                    this.proposeTerms();
                 } else {
                     this.accessoryCatalog.push({ id: data.id, label: data.label });
                     this.accessoryCatalog.sort((a, b) => a.label.localeCompare(b.label, 'fr'));

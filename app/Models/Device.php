@@ -30,7 +30,7 @@ class Device extends Model
 
     protected $fillable = [
         'shop_id', 'phone_model_id', 'imei', 'condition', 'status', 'origin',
-        'acquisition_cost', 'repair_cost', 'sale_price', 'storage', 'color',
+        'acquisition_cost', 'repair_cost', 'sale_price', 'storage', 'color', 'purchase_id',
     ];
 
     protected $attributes = ['repair_cost' => 0, 'lock_status' => 'aucun'];
@@ -81,6 +81,12 @@ class Device extends Model
     public function phoneModel(): BelongsTo
     {
         return $this->belongsTo(PhoneModel::class);
+    }
+
+    /** Facture du dernier achat ; null pour un troc, et pour un non-patron si une autre boutique l'a acheté. */
+    public function purchase(): BelongsTo
+    {
+        return $this->belongsTo(Purchase::class);
     }
 
     public function movements(): MorphMany

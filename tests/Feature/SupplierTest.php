@@ -2,9 +2,11 @@
 
 namespace Tests\Feature;
 
+use App\Enums\SupplierEntryType;
 use App\Models\Activity;
 use App\Models\Shop;
 use App\Models\Supplier;
+use App\Models\SupplierLedgerEntry;
 use App\Models\User;
 use App\Support\ActivityPresenter;
 use App\Support\Navigation;
@@ -174,6 +176,33 @@ class SupplierTest extends TestCase
         $this->actingAs($this->patron)->patch("/fournisseurs/{$supplier->id}/archiver")->assertRedirect();
         $this->assertTrue($supplier->fresh()->isArchived());
         $this->assertSame(0, Supplier::active()->count());
+    }
+
+    public function test_archivage_refuse_avec_une_dette_ou_un_avoir(): void
+    {
+        $this->actingAs($this->patron);
+        $b = Shop::factory()->create();
+        $entry = fn (Supplier $supplier, Shop $shop, int $amount) => SupplierLedgerEntry::create([
+            'shop_id' => $shop->id, 'supplier_id' => $supplier->id, 'type' => SupplierEntryType::Avoir,
+            'amount' => $amount, 'document_type' => 'supplier', 'document_id' => $supplier->id,
+        ]);
+        $debt = Supplier::factory()->create();
+        $entry($debt, $b, 50000);
+        $credit = Supplier::factory()->create();
+        $entry($credit, $b, -50000);
+        // Le total du réseau vaut 0, mais chaque compte reste ouvert.
+        $both = Supplier::factory()->create();
+        $entry($both, $this->a, 50000);
+        $entry($both, $b, -50000);
+
+        foreach ([$debt, $credit, $both] as $supplier) {
+            $this->patch("/fournisseurs/{$supplier->id}/archiver")->assertSessionHasErrors('general');
+            $this->assertFalse($supplier->fresh()->isArchived());
+        }
+
+        $entry($debt, $b, -50000);
+        $this->patch("/fournisseurs/{$debt->id}/archiver")->assertSessionHasNoErrors();
+        $this->assertTrue($debt->fresh()->isArchived());
     }
 
     public function test_reactivation(): void

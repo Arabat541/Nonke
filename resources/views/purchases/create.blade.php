@@ -34,8 +34,16 @@
                 @endif
                 <div class="sm:col-span-2">
                     <label for="f-supplier" class="field-label">Fournisseur</label>
-                    <input id="f-supplier" name="supplier" class="field-input" x-model="header.supplier" maxlength="120" required autocomplete="off">
-                    @error('supplier')<p class="field-error">{{ $message }}</p>@enderror
+                    <div class="flex gap-2">
+                        <select id="f-supplier" name="supplier_id" class="field-input" x-model="header.supplier_id" @change="proposeTerms()" required>
+                            <option value="">Choisir…</option>
+                            <template x-for="s in suppliers" :key="s.id">
+                                <option :value="String(s.id)" x-text="s.label" :selected="String(s.id) === String(header.supplier_id)"></option>
+                            </template>
+                        </select>
+                        <button type="button" class="btn-secondary shrink-0" @click="openQuick('supplier', null)" aria-label="Nouveau fournisseur"><x-icon name="plus" /><span class="hidden sm:inline">Nouveau</span></button>
+                    </div>
+                    @error('supplier_id')<p class="field-error">{{ $message }}</p>@enderror
                 </div>
                 <div>
                     <label for="f-invoice" class="field-label">N° de facture <span class="font-normal text-slate-500">(facultatif)</span></label>
@@ -44,8 +52,18 @@
                 </div>
                 <div>
                     <label for="f-date" class="field-label">Date de l'achat</label>
-                    <input id="f-date" name="purchased_on" type="date" class="field-input" x-model="header.purchased_on" :max="today" required>
+                    <input id="f-date" name="purchased_on" type="date" class="field-input" x-model="header.purchased_on" @change="proposeDueOn()" :max="today" required>
                     @error('purchased_on')<p class="field-error">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label for="f-due" class="field-label">À payer avant le</label>
+                    <input id="f-due" name="due_on" type="date" class="field-input" x-model="header.due_on" @input="header.due_edited = true" :min="header.purchased_on">
+                    @error('due_on')<p class="field-error">{{ $message }}</p>@enderror
+                </div>
+                <div>
+                    <label for="f-warranty" class="field-label">Garantie du fournisseur <span class="font-normal text-slate-500">(jours, 0 = sans)</span></label>
+                    <input id="f-warranty" name="warranty_days" type="number" min="0" max="730" step="1" inputmode="numeric" class="field-input tabular" x-model="header.warranty_days">
+                    @error('warranty_days')<p class="field-error">{{ $message }}</p>@enderror
                 </div>
             </div>
         </fieldset>
@@ -196,11 +214,11 @@
             </button>
         </div>
 
-        {{-- Création rapide d'un modèle ou d'un accessoire --}}
+        {{-- Création rapide d'un modèle, d'un accessoire ou d'un fournisseur --}}
         <div x-show="quick.open" x-cloak class="fixed inset-0 z-40 flex items-end justify-center bg-slate-900/40 sm:items-center" @keydown.escape.window="quick.open = false">
             <div class="w-full max-w-md rounded-t-xl bg-white p-5 sm:rounded-xl" role="dialog" aria-modal="true" aria-labelledby="quick-title" @click.outside="quick.open = false">
-                <h2 id="quick-title" class="text-base font-semibold text-slate-900" x-text="quick.kind === 'model' ? 'Nouveau modèle' : 'Nouvel accessoire'"></h2>
-                <p class="mt-1 text-sm text-slate-600">Ajouté au catalogue commun à toutes les boutiques.</p>
+                <h2 id="quick-title" class="text-base font-semibold text-slate-900" x-text="{ model: 'Nouveau modèle', accessory: 'Nouvel accessoire', supplier: 'Nouveau fournisseur' }[quick.kind]"></h2>
+                <p class="mt-1 text-sm text-slate-600" x-text="quick.kind === 'supplier' ? 'Fiche commune à toutes les boutiques.' : 'Ajouté au catalogue commun à toutes les boutiques.'"></p>
                 <div class="mt-4 space-y-4">
                     <template x-if="quick.kind === 'model'">
                         <div class="space-y-4">
@@ -222,6 +240,18 @@
                         <label for="quick-name" class="field-label" x-text="quick.kind === 'model' ? 'Modèle' : 'Nom'"></label>
                         <input id="quick-name" class="field-input" x-model="quick.name" maxlength="120" autocomplete="off" @keydown.enter.prevent="saveQuick()">
                     </div>
+                    <template x-if="quick.kind === 'supplier'">
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label for="quick-terms" class="field-label">Délai de paiement <span class="font-normal text-slate-500">(jours)</span></label>
+                                <input id="quick-terms" type="number" min="0" max="365" step="1" inputmode="numeric" class="field-input tabular" x-model="quick.terms" placeholder="0">
+                            </div>
+                            <div>
+                                <label for="quick-warranty" class="field-label">Garantie <span class="font-normal text-slate-500">(jours)</span></label>
+                                <input id="quick-warranty" type="number" min="0" max="730" step="1" inputmode="numeric" class="field-input tabular" x-model="quick.warranty" placeholder="0">
+                            </div>
+                        </div>
+                    </template>
                     <p class="field-error" x-show="quick.error" x-text="quick.error"></p>
                     <label x-show="quick.similar" class="flex min-h-12 cursor-pointer items-start gap-3 rounded-field border border-amber-200 bg-amber-50 px-4 py-3">
                         <input type="checkbox" class="mt-0.5 size-5 shrink-0 accent-primary" x-model="quick.confirm">

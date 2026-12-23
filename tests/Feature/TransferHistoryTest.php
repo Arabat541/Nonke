@@ -16,6 +16,7 @@ use App\Models\Inventory;
 use App\Models\PhoneModel;
 use App\Models\Product;
 use App\Models\StockTransfer;
+use App\Models\Supplier;
 use App\Support\ActivityPresenter;
 use Database\Seeders\DatabaseSeeder;
 use Database\Seeders\DemoSeeder;
@@ -33,7 +34,7 @@ class TransferHistoryTest extends TestCase
         $this->setUpShops();
         $this->actAs($this->patron);
         app(RecordPurchase::class)->handle($this->patron, [
-            'shop_id' => $this->a->id, 'supplier' => 'Grossiste Adjamé', 'invoice_number' => null,
+            'shop_id' => $this->a->id, 'supplier_id' => Supplier::factory()->create(['name' => 'Grossiste Adjamé'])->id, 'invoice_number' => null,
             'purchased_on' => '2026-12-19', 'idempotency_key' => (string) Str::uuid(),
             'devices' => [['phone_model_id' => PhoneModel::factory()->create(['brand' => 'Samsung', 'name' => 'Galaxy A15'])->id,
                 'imei' => '490154203237518', 'condition' => 'occasion', 'acquisition_cost' => 70000, 'sale_price' => 95000]],

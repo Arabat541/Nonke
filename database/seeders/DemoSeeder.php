@@ -10,7 +10,6 @@ use App\Actions\AfterSales\StartRepair;
 use App\Actions\Cash\ApproveRecurringExpense;
 use App\Actions\Cash\CloseCash;
 use App\Actions\Cash\CountCash;
-use App\Actions\Cash\PaySupplier;
 use App\Actions\Cash\ReviewCashCount;
 use App\Actions\CreateUser;
 use App\Actions\Sales\CancelSale;
@@ -23,10 +22,12 @@ use App\Actions\Stock\RecordPurchase;
 use App\Actions\Stock\ReviewInventory;
 use App\Actions\Stock\SendTransfer;
 use App\Actions\Stock\ValidateInventory;
+use App\Actions\Suppliers\RecordSupplierPayment;
 use App\Enums\CashBucket;
 use App\Enums\CashPlace;
 use App\Enums\DeviceStatus;
 use App\Enums\ExpenseRhythm;
+use App\Enums\SupplierPaymentSource;
 use App\Models\Accessory;
 use App\Models\Customer;
 use App\Models\Device;
@@ -34,6 +35,7 @@ use App\Models\PhoneModel;
 use App\Models\Product;
 use App\Models\RecurringExpense;
 use App\Models\Shop;
+use App\Models\Supplier;
 use App\Models\User;
 use App\Support\Cash;
 use Illuminate\Database\Seeder;
@@ -94,7 +96,7 @@ class DemoSeeder extends Seeder
     }
 
     /**
-     * Catalogue et un arrivage par boutique, enregistrés par le patron. Le gérant d'Abengourou reçoit le droit d'achat.
+     * Catalogue et un arrivage par boutique, enregistrés par le patron. Le gérant d'Abengourou reçoit les droits d'acheter et de payer les fournisseurs.
      *
      * @param  list<int>  $shopIds
      */
@@ -109,7 +111,8 @@ class DemoSeeder extends Seeder
             ['Chargeur rapide 25 W USB-C', 'Chargeur'], ['Câble USB-C 1 m', 'Câble'], ['Écouteurs filaires', 'Audio'], ['Coque silicone A15', 'Coque'],
         ])->map(fn ($a) => Accessory::create(['name' => $a[0], 'category' => $a[1]]));
 
-        User::where('phone', '0202020201')->first()?->givePermissionTo('stock.acheter');
+        User::where('phone', '0202020201')->first()?->givePermissionTo('stock.acheter', 'fournisseurs.payer');
+        $grossiste = Supplier::create(['name' => 'Grossiste Adjamé', 'payment_terms_days' => 30, 'warranty_days' => 90]);
 
         Auth::login($patron);
         $imei = 352099000000000;
@@ -121,7 +124,7 @@ class DemoSeeder extends Seeder
             }
 
             $recordPurchase->handle($patron, [
-                'shop_id' => $shopId, 'supplier' => 'Grossiste Adjamé', 'invoice_number' => 'F-'.(100 + $n),
+                'shop_id' => $shopId, 'supplier_id' => $grossiste->id, 'invoice_number' => 'F-'.(100 + $n),
                 'purchased_on' => now()->toDateString(), 'idempotency_key' => (string) Str::uuid(),
                 'devices' => $devices,
                 'accessories' => [
@@ -242,8 +245,9 @@ class DemoSeeder extends Seeder
             $lines[] = ['phone_model_id' => $models[$model], 'imei' => (string) (352099100000000 + $n), 'condition' => $condition,
                 'acquisition_cost' => $cost, 'sale_price' => $price, 'storage' => '128 Go', 'color' => 'Bleu'];
         }
+        $kone = Supplier::create(['name' => 'Ets Koné Téléphonie', 'payment_terms_days' => 15, 'warranty_days' => 0]);
         $purchase = $recordPurchase->handle($patron, [
-            'shop_id' => $shopId, 'supplier' => 'Ets Koné Téléphonie', 'invoice_number' => 'KT-2041',
+            'shop_id' => $shopId, 'supplier_id' => $kone->id, 'invoice_number' => 'KT-2041',
             'purchased_on' => now()->toDateString(), 'idempotency_key' => (string) Str::uuid(),
             'devices' => $lines, 'accessories' => [],
         ]);
@@ -267,7 +271,10 @@ class DemoSeeder extends Seeder
 
         Carbon::setTestNow(now()->addDay()->setTime(9, 0));
         $this->actAs($gerant);
-        app(PaySupplier::class)->handle($gerant, $purchase, CashPlace::Coffre, CashBucket::Especes, 150000, null, (string) Str::uuid());
+        app(RecordSupplierPayment::class)->handle(
+            $gerant, $kone, $shopId, SupplierPaymentSource::Caisse, CashPlace::Coffre, CashBucket::Especes,
+            150000, null, null, null, $purchase, (string) Str::uuid(),
+        );
 
         $electricity = RecurringExpense::create(['shop_id' => $shopId, 'label' => 'Électricité', 'planned_amount' => 15000,
             'rhythm' => ExpenseRhythm::Mensuel, 'next_due_on' => now()->subDay()->toDateString(), 'approvable_by_manager' => true]);

@@ -6,10 +6,12 @@ use App\Http\Requests\SupplierRequest;
 use App\Models\Supplier;
 use App\Support\Phone;
 use App\Support\SupplierAccess;
+use App\Support\SupplierAccount;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
@@ -75,7 +77,15 @@ class SupplierController extends Controller
 
     public function archive(Supplier $supplier): RedirectResponse
     {
-        $supplier->update(['archived_at' => now()]);
+        DB::transaction(function () use ($supplier) {
+            // Attend une facture en cours d'enregistrement (verrou partagé de RecordPurchase) avant de lire les comptes.
+            $locked = Supplier::whereKey($supplier->id)->lockForUpdate()->firstOrFail();
+            if (! SupplierAccount::isSettled($locked->id)) {
+                throw ValidationException::withMessages(['general' => "{$locked->name} a encore un reste dû ou un avoir dans une boutique : soldez son compte avant d'archiver la fiche."]);
+            }
+
+            $locked->update(['archived_at' => now()]);
+        });
 
         return back()->with('status', "Fournisseur {$supplier->name} archivé.");
     }

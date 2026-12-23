@@ -8,6 +8,7 @@ use App\Enums\CashPlace;
 use App\Enums\DeviceCondition;
 use App\Enums\DeviceStatus;
 use App\Enums\ExpenseRhythm;
+use App\Enums\SupplierPaymentSource;
 use App\Models\PhoneModel;
 use App\Models\Shop;
 
@@ -117,6 +118,11 @@ class ActivityPresenter
 
         if ($logName === 'sav') {
             return self::afterSaleRows($properties);
+        }
+
+        // Paiements ; une fiche créée ou modifiée suit la règle générale, avec les champs avant et après.
+        if ($logName === 'fournisseur' && ! isset($properties['attributes'])) {
+            return self::supplierRows($properties);
         }
 
         $rows = [];
@@ -281,6 +287,35 @@ class ActivityPresenter
         $add('Montant remboursé', $money($properties['amount'] ?? null));
         $add('Lieu', isset($properties['place']) ? (CashPlace::tryFrom($properties['place'])?->label() ?? $properties['place']) : null);
         $add('Moyen', isset($properties['bucket']) ? (CashBucket::tryFrom($properties['bucket'])?->label() ?? $properties['bucket']) : null);
+
+        return $rows;
+    }
+
+    /**
+     * Compte fournisseur : fournisseur, source, lieu, moyen, montant, solde du compte avant et après.
+     *
+     * @return list<array{label: string, old: string, new: string}>
+     */
+    private static function supplierRows(array $properties): array
+    {
+        $rows = [];
+        $add = function (string $label, ?string $value, string $old = '') use (&$rows): void {
+            if ($value !== null && $value !== '') {
+                $rows[] = ['label' => $label, 'old' => $old, 'new' => $value];
+            }
+        };
+
+        $add('Fournisseur', $properties['supplier'] ?? null);
+        $add('Payé avec', isset($properties['source']) ? SupplierPaymentSource::tryFrom($properties['source'])?->label() : null);
+        $add('Lieu', isset($properties['place']) ? CashPlace::tryFrom($properties['place'])?->label() : null);
+        $add('Moyen', isset($properties['bucket']) ? CashBucket::tryFrom($properties['bucket'])?->label() : null);
+        $add('Référence', $properties['reference'] ?? null);
+        $add('Montant', isset($properties['amount']) ? fcfa((int) $properties['amount']) : null);
+        $add('Date du paiement', isset($properties['paid_on']) ? date('d/m/Y', strtotime($properties['paid_on'])) : null);
+        $add('Note', $properties['note'] ?? null);
+        if (isset($properties['balance_before'], $properties['balance_after'])) {
+            $add('Solde du compte', fcfa((int) $properties['balance_after']), fcfa((int) $properties['balance_before']));
+        }
 
         return $rows;
     }

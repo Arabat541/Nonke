@@ -57,9 +57,12 @@ class PurchaseRequest extends FormRequest
 
         return [
             'shop_id' => ['required', Rule::exists('shops', 'id')->where('is_active', true)],
-            'supplier' => ['required', 'string', 'max:120'],
+            'supplier_id' => ['required', 'integer', Rule::exists('suppliers', 'id')->whereNull('archived_at')],
             'invoice_number' => ['nullable', 'string', 'max:60'],
             'purchased_on' => ['required', 'date', 'before_or_equal:today'],
+            // Laissés vides : délai et garantie habituels du fournisseur.
+            'due_on' => ['nullable', 'date', 'after_or_equal:purchased_on'],
+            'warranty_days' => ['nullable', 'integer', 'between:0,730'],
             'idempotency_key' => ['required', 'uuid'],
             'devices' => ['array', 'max:200'],
             'devices.*.phone_model_id' => ['required', Rule::exists('phone_models', 'id')->where('is_active', true)],
@@ -81,6 +84,10 @@ class PurchaseRequest extends FormRequest
     {
         return [
             'shop_id.required' => 'Choisissez la boutique qui reçoit cet arrivage.',
+            'supplier_id.required' => 'Choisissez le fournisseur.',
+            'supplier_id.exists' => 'Ce fournisseur est archivé ou introuvable.',
+            'due_on.after_or_equal' => "La date limite ne peut pas être avant la date de l'achat.",
+            'warranty_days.between' => 'La garantie va de 0 à 730 jours.',
             'devices.*.phone_model_id.required' => 'Choisissez le modèle.',
             'devices.*.phone_model_id.exists' => 'Ce modèle est archivé ou introuvable.',
             'devices.*.imei.required' => "Saisissez l'IMEI.",
