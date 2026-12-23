@@ -110,14 +110,30 @@ class SupplierPaymentController extends Controller
                     ->values()->all(),
             ])->all();
 
-        // Boutique et facture proposées par le lien suivi, ou saisies avant une erreur ; inconnues ici, elles sont ignorées.
-        $shop = collect($accounts)->firstWhere('id', (int) old('shop_id', $request->integer('boutique')))
-            ?? (count($accounts) === 1 ? $accounts[0] : null);
-        $purchase = collect($shop['purchases'] ?? [])->firstWhere('id', (int) old('purchase_id', $request->integer('facture')));
+        // Premier affichage : boutique et facture du lien suivi, ou la seule boutique possible. Après un refus : celles
+        // saisies, jamais d'autres, sinon un second appui paierait une autre boutique ou une autre facture.
+        $retry = $request->session()->hasOldInput();
+        $shop = collect($accounts)->firstWhere('id', $retry ? (int) old('shop_id') : $request->integer('boutique'))
+            ?? (! $retry && count($accounts) === 1 ? $accounts[0] : null);
+        $purchase = collect($shop['purchases'] ?? [])->firstWhere('id', $retry ? (int) old('purchase_id') : $request->integer('facture'));
+
+        $gone = match (true) {
+            ! $retry => null,
+            old('shop_id') && ! $shop => $column === 'credit'
+                ? "L'avoir de la boutique choisie est déjà utilisé ou n'est plus proposé ici."
+                : "Le compte de la boutique choisie est déjà soldé ou n'est plus proposé ici.",
+            old('purchase_id') && ! $purchase => "La facture choisie est déjà soldée ou n'est plus proposée.",
+            default => null,
+        };
+        if ($gone) {
+            // Le montant visait ce qui a disparu : il se saisit de nouveau, avec le reste du choix.
+            $request->session()->now('_old_input', ['amount' => ''] + $request->session()->getOldInput());
+        }
 
         return [
             'supplier' => $supplier,
             'accounts' => $accounts,
+            'gone' => $gone,
             'places' => RecordSupplierPayment::places($request->user()),
             'choosesShop' => $request->user()->isPatron(),
             'config' => [

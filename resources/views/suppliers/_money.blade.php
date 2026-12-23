@@ -1,6 +1,8 @@
 {{-- Formulaire commun à « Payer » et « Avoir remboursé ». $action, $amountLabel, $placeLabel, $submit ; $choosesPurchase : facture et aperçu. --}}
 <script type="application/json" id="money-config">{!! json_encode($config, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
 
+@if ($gone)<div role="alert" class="mb-4 rounded-field border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">{{ $gone }} Rien n'a été enregistré : choisissez à nouveau, puis saisissez le montant.</div>@endif
+
 <form method="POST" action="{{ $action }}" class="space-y-4 rounded-field border border-slate-200 bg-white p-4"
       x-data="supplierMoneyForm(JSON.parse(document.getElementById('money-config').textContent))" @submit="sending = true">
     @csrf

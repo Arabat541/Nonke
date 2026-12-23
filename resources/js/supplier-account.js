@@ -10,7 +10,8 @@ export const supplierMoneyForm = (config) => ({
     formatFcfa,
 
     init() {
-        // Montant proposé : tout ce qui est dû (ou tout l'avoir) ; une saisie refusée est gardée.
+        // Premier affichage seulement (null) : tout ce qui est dû, ou tout l'avoir. Après un refus, le montant reste celui
+        // du serveur, même vide ; boutique et facture ne sont jamais choisies ici.
         if (this.amount === null) this.propose();
     },
 

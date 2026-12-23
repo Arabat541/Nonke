@@ -257,6 +257,98 @@ class SupplierScreenTest extends TestCase
         $this->assertSame(0, SupplierPayment::withoutGlobalScopes()->count());
     }
 
+    /** Page rendue après un envoi refusé, comme dans le navigateur. */
+    private function refused(array $form, string $screen = 'paiements')
+    {
+        return $this->from(route("fournisseurs.{$screen}.create", $this->grossiste))->followingRedirects()
+            ->post(route("fournisseurs.{$screen}.store", $this->grossiste), $form)->assertOk();
+    }
+
+    /** Boutique, facture et montant que le formulaire propose de renvoyer. */
+    private function assertProposes(array $expected, $page): void
+    {
+        $config = $page->viewData('config');
+        $this->assertSame($expected, [$config['shop'], $config['purchase'], $config['amount']]);
+    }
+
+    public function test_boutique_soldee_entre_temps_n_est_pas_remplacee(): void
+    {
+        $this->purchaseOf($this->grossiste, 100000);
+        $chosen = $this->purchaseOf($this->grossiste, 80000, ['shop_id' => $this->b->id]);
+        $this->payOutside($chosen, 80000);
+        $this->actAs($this->patron);
+
+        $page = $this->refused($this->form('80000', ['shop_id' => $this->b->id, 'purchase_id' => $chosen->id]));
+
+        $this->assertProposes(['', '', ''], $page);
+        $page->assertSee('Reste à payer : '.fcfa(0).'.')->assertSee('Le compte de la boutique choisie est déjà soldé')->assertDontSee('value="80000"', false);
+        $this->assertSame(1, SupplierPayment::withoutGlobalScopes()->count());
+
+        // Sans saisie précédente, la seule boutique qui doit reste proposée, avec son montant.
+        $this->assertProposes([$this->a->id, '', null], $this->get($this->payUrl())->assertDontSee('déjà soldé'));
+    }
+
+    public function test_facture_choisie_soldee_entre_temps_n_est_pas_remplacee(): void
+    {
+        $this->purchaseOf($this->grossiste, 100000);
+        $chosen = $this->purchaseOf($this->grossiste, 80000);
+        $this->payOutside($chosen, 80000);
+
+        foreach ([$this->patron, $this->gerantA] as $user) {
+            $this->actAs($user);
+            $page = $this->refused($this->form('80000', ['shop_id' => $this->a->id, 'purchase_id' => $chosen->id]));
+
+            $this->assertProposes([$this->a->id, '', ''], $page);
+            $page->assertSee('Reste à payer : '.fcfa(0).'.')->assertSee('La facture choisie est déjà soldée')->assertDontSee('value="80000"', false);
+        }
+        $this->assertSame(1, SupplierPayment::withoutGlobalScopes()->count());
+    }
+
+    public function test_boutique_consultee_changee_ne_change_pas_la_boutique_a_payer(): void
+    {
+        $this->purchaseOf($this->grossiste, 100000);
+        $this->purchaseOf($this->grossiste, 80000, ['shop_id' => $this->b->id]);
+        $this->actAs($this->patron);
+        session([ShopContext::SESSION_KEY => $this->a->id]);
+
+        // Formulaire ouvert pour B, envoyé alors que A est consultée.
+        $page = $this->refused($this->form('90000', ['shop_id' => $this->b->id]));
+
+        $this->assertProposes(['', '', ''], $page);
+        $page->assertSee('Reste à payer : '.fcfa(80000).'.')->assertSee("n'est plus proposé");
+        $this->assertSame(0, SupplierPayment::withoutGlobalScopes()->count());
+    }
+
+    public function test_avoir_utilise_entre_temps_ne_passe_pas_a_une_autre_boutique(): void
+    {
+        $this->creditNote(50000);
+        $this->actAs($this->patron);
+
+        $page = $this->refused($this->form('30000', ['shop_id' => $this->b->id]), 'avoir');
+
+        $this->assertProposes(['', '', ''], $page);
+        $page->assertSee('Avoir disponible : '.fcfa(0).'.')->assertSee("L'avoir de la boutique choisie est déjà utilisé");
+        $this->assertSame(0, SupplierPayment::withoutGlobalScopes()->count());
+        $this->assertSame(50000, SupplierAccount::credit($this->a->id, $this->grossiste->id));
+    }
+
+    public function test_saisie_refusee_gardee_si_tout_est_encore_disponible(): void
+    {
+        $this->purchaseOf($this->grossiste, 100000);
+        $chosen = $this->purchaseOf($this->grossiste, 80000, ['shop_id' => $this->b->id]);
+        $this->creditNote(50000, $this->a);
+        $this->actAs($this->patron);
+
+        $page = $this->refused($this->form('90000', ['shop_id' => $this->b->id, 'purchase_id' => $chosen->id]));
+        $this->assertProposes([$this->b->id, $chosen->id, '90000'], $page);
+        $page->assertDontSee('choisissez à nouveau');
+
+        // Boutique oubliée : la seule qui reste n'est pas choisie d'office, le montant tapé est gardé.
+        $this->payOutside($chosen, 80000);
+        $this->actAs($this->patron);
+        $this->assertProposes(['', '', '1000'], $this->refused($this->form('1000'))->assertSee('Choisissez la boutique.'));
+    }
+
     public function test_facture_soldee_entre_temps_montre_le_refus(): void
     {
         $purchase = $this->purchaseOf($this->grossiste, 100000);
