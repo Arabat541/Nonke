@@ -31,13 +31,16 @@ return [
         'inventaires.faire' => 'Faire et valider un inventaire de stock',
         'parametres.gerer' => 'Modifier les paramètres, les déductions et les utilisateurs',
         'stock.acheter' => 'Enregistrer un achat de stock',
+        'fournisseurs.gerer' => 'Créer et modifier les fiches fournisseurs',
+        'fournisseurs.payer' => 'Payer un fournisseur depuis la caisse de sa boutique',
+        'fournisseurs.retourner' => 'Renvoyer un article au fournisseur et noter sa réponse',
     ],
 
     'groups' => [
         'Vente' => ['ventes.vendre', 'remises.accorder', 'remises.valider', 'credits.creer', 'ventes.annuler'],
         'Prix et marges' => ['marges.voir', 'prix.fixer_occasion', 'prix.fixer_neuf', 'reparations.saisir_cout'],
         'Caisse' => ['caisse.sortie', 'depenses.approuver', 'caisse.compter_cloturer', 'caisse.verifier', 'caisse.coffre', 'caisse.collecter', 'caisse.ajuster'],
-        'Stock et SAV' => ['stock.acheter', 'sav.valider', 'transferts.valider', 'inventaires.faire'],
+        'Stock et SAV' => ['stock.acheter', 'sav.valider', 'transferts.valider', 'inventaires.faire', 'fournisseurs.gerer', 'fournisseurs.payer', 'fournisseurs.retourner'],
         'Pilotage' => ['rapports.voir', 'parametres.gerer'],
     ],
 
@@ -59,7 +62,7 @@ return [
         'gerant' => [
             'ventes.vendre', 'remises.accorder', 'remises.valider', 'prix.fixer_occasion',
             'credits.creer', 'depenses.approuver', 'caisse.verifier', 'caisse.coffre', 'sav.valider',
-            'transferts.valider', 'inventaires.faire',
+            'transferts.valider', 'inventaires.faire', 'fournisseurs.retourner',
         ],
         'vendeur' => [
             'ventes.vendre', 'remises.accorder', 'credits.creer', 'caisse.compter_cloturer',

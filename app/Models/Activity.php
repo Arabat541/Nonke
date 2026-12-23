@@ -15,10 +15,17 @@ class Activity extends SpatieActivity
 
     protected static bool $shopRequired = false;
 
+    /** Fiche commune à toutes les boutiques : la ligne reste sans boutique, même écrite par un gérant ou un vendeur. */
+    public bool $sharedRecord = false;
+
     protected static function booted(): void
     {
         static::creating(function (Activity $activity) {
             $activity->ip_address ??= request()?->ip();
+            // Passe après BelongsToShop, qui impose sa boutique à un non-patron.
+            if ($activity->sharedRecord) {
+                $activity->shop_id = null;
+            }
         });
     }
 }

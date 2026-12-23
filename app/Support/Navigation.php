@@ -27,6 +27,7 @@ class Navigation
             ['label' => 'SAV', 'route' => 'sav.index', 'icon' => 'wrench', 'active' => 'sav.*', 'visible' => $user->can('ventes.vendre')],
             ['label' => 'Transferts', 'route' => 'transferts.index', 'icon' => 'truck', 'active' => 'transferts.*', 'visible' => $user->can('transferts.valider')],
             ['label' => 'Inventaires', 'route' => 'inventaires.index', 'icon' => 'clipboard', 'active' => 'inventaires.*', 'visible' => $user->can('inventaires.faire')],
+            ['label' => 'Fournisseurs', 'route' => 'fournisseurs.index', 'icon' => 'truck', 'active' => 'fournisseurs.*', 'visible' => SupplierAccess::seesSuppliers($user)],
             ['label' => 'Catalogue', 'route' => 'catalogue.index', 'icon' => 'tag', 'active' => 'catalogue.*|modeles.*|accessoires.*', 'visible' => $user->isPatron()],
             ['label' => 'Boutiques', 'route' => 'boutiques.index', 'icon' => 'store', 'active' => 'boutiques.*', 'visible' => $user->isPatron()],
             ['label' => 'Comptes', 'route' => 'utilisateurs.index', 'icon' => 'users', 'active' => 'utilisateurs.*', 'visible' => $user->isPatron()],

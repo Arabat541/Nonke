@@ -24,6 +24,7 @@ use App\Http\Controllers\ShopController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\SuggestedPriceController;
+use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserPermissionController;
 use App\Http\Middleware\EnsureAccountIsUsable;
@@ -65,6 +66,21 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::get('/stock/prix-suggere', SuggestedPriceController::class)->name('prix-suggere');
     });
     Route::get('/arrivages/{purchase}', [PurchaseController::class, 'show'])->name('arrivages.show');
+
+    // Fournisseurs : fiches communes à toutes les boutiques. Lecture contrôlée par SupplierAccess,
+    // création par SupplierRequest (fournisseurs.gerer, ou stock.acheter depuis un arrivage).
+    Route::get('/fournisseurs', [SupplierController::class, 'index'])->name('fournisseurs.index');
+    Route::post('/fournisseurs', [SupplierController::class, 'store'])->name('fournisseurs.store');
+    Route::middleware('can:fournisseurs.gerer')->group(function () {
+        Route::get('/fournisseurs/creer', [SupplierController::class, 'create'])->name('fournisseurs.create');
+        Route::get('/fournisseurs/{supplier}/modifier', [SupplierController::class, 'edit'])->name('fournisseurs.edit');
+        Route::put('/fournisseurs/{supplier}', [SupplierController::class, 'update'])->name('fournisseurs.update');
+    });
+    Route::get('/fournisseurs/{supplier}', [SupplierController::class, 'show'])->name('fournisseurs.show');
+    Route::middleware('role:patron')->group(function () {
+        Route::patch('/fournisseurs/{supplier}/archiver', [SupplierController::class, 'archive'])->name('fournisseurs.archive');
+        Route::patch('/fournisseurs/{supplier}/reactiver', [SupplierController::class, 'restore'])->name('fournisseurs.restore');
+    });
 
     // Inventaires de stock.
     Route::middleware('can:inventaires.faire')->group(function () {

@@ -32,6 +32,7 @@ class ActivityPresenter
         'client' => 'Clients',
         'caisse' => 'Caisse',
         'sav' => 'SAV',
+        'fournisseur' => 'Fournisseurs',
     ];
 
     private const FIELDS = [
@@ -48,6 +49,8 @@ class ActivityPresenter
         'sale_price' => 'Prix de vente', 'alert_threshold' => "Seuil d'alerte", 'imei' => 'IMEI',
         'phone_model_id' => 'Modèle', 'condition' => 'État', 'storage' => 'Capacité', 'color' => 'Couleur',
         'acquisition_cost' => "Prix d'achat", 'status' => 'Statut', 'archived_at' => 'Archivé le',
+        'contact_name' => 'Personne à contacter', 'phone2' => 'Second téléphone', 'note' => 'Note',
+        'payment_terms_days' => 'Délai de paiement (jours)', 'warranty_days' => 'Garantie (jours)',
     ];
 
     /** Résultats d'inventaire : singulier, pluriel. */
@@ -292,7 +295,7 @@ class ActivityPresenter
             $key === 'phone_model_id' => PhoneModel::find($value)?->label() ?? "#$value",
             $key === 'condition' => DeviceCondition::tryFrom((string) $value)?->label() ?? (string) $value,
             $key === 'status' => DeviceStatus::tryFrom((string) $value)?->label() ?? (string) $value,
-            in_array($key, ['phone', 'phone_1', 'phone_2'], true) => Phone::format((string) $value),
+            in_array($key, ['phone', 'phone2', 'phone_1', 'phone_2'], true) => Phone::format((string) $value),
             is_array($value) => implode(', ', $value),
             default => (string) $value,
         };
