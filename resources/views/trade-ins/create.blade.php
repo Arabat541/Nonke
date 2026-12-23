@@ -256,9 +256,9 @@
                 <p class="text-sm text-slate-600" x-show="needsValidation">Le téléphone voulu est mis de côté. Le client garde son ancien téléphone et ne paie rien avant la décision du gérant ou du patron.</p>
             </div>
 
-            <p role="alert" class="mt-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" x-show="stepError" x-cloak x-text="stepError"></p>
-
-            <div class="sticky bottom-16 mt-6 flex gap-3 border-t border-slate-200 bg-slate-50 py-3 lg:static lg:border-0 lg:bg-transparent">
+            <div class="sticky bottom-16 mt-6 flex flex-wrap gap-3 border-t border-slate-200 bg-slate-50 py-3 lg:static lg:border-0 lg:bg-transparent">
+                {{-- Dans la barre fixe : visible où que soit la page. --}}
+                <p role="alert" class="w-full rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800" x-show="stepError" x-cloak x-text="stepError"></p>
                 <button type="button" class="btn-secondary" x-show="step > 1" x-cloak @click="go(step - 1)">Retour</button>
                 <button type="submit" class="btn-primary flex-1 sm:flex-none" :disabled="sending">
                     <span x-text="sending ? 'Envoi…' : (step < 4 ? 'Continuer' : (needsValidation ? 'Envoyer pour validation' : (total > 0 ? 'Encaisser' : 'Enregistrer le troc')))">Continuer</span>

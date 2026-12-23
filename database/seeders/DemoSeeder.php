@@ -14,6 +14,7 @@ use App\Actions\Cash\ReviewCashCount;
 use App\Actions\CreateUser;
 use App\Actions\Sales\CancelSale;
 use App\Actions\Sales\RecordSale;
+use App\Actions\Stock\FinishDeviceRepair;
 use App\Actions\Stock\OpenInventory;
 use App\Actions\Stock\ReceiveTransfer;
 use App\Actions\Stock\RecordInventoryCount;
@@ -21,10 +22,12 @@ use App\Actions\Stock\RecordInventoryScan;
 use App\Actions\Stock\RecordPurchase;
 use App\Actions\Stock\ReviewInventory;
 use App\Actions\Stock\SendTransfer;
+use App\Actions\Stock\SetDevicePrice;
 use App\Actions\Stock\ValidateInventory;
 use App\Actions\Suppliers\AnswerSupplierReturnLine;
 use App\Actions\Suppliers\RecordSupplierPayment;
 use App\Actions\Suppliers\SendSupplierReturn;
+use App\Actions\TradeIns\RecordTradeIn;
 use App\Enums\CashBucket;
 use App\Enums\CashPlace;
 use App\Enums\DeviceStatus;
@@ -33,6 +36,7 @@ use App\Enums\SupplierPaymentSource;
 use App\Enums\SupplierReturnOutcome;
 use App\Models\Accessory;
 use App\Models\Customer;
+use App\Models\DeductionRule;
 use App\Models\Device;
 use App\Models\PhoneModel;
 use App\Models\Product;
@@ -42,6 +46,7 @@ use App\Models\Shop;
 use App\Models\Supplier;
 use App\Models\User;
 use App\Support\Cash;
+use App\Support\TradeInForm;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
@@ -53,7 +58,8 @@ use RuntimeException;
  * un gérant et un vendeur par boutique, un catalogue et un arrivage par boutique, un transfert reçu, un transfert en alerte, un inventaire validé, des clients et des ventes (payées dans chaque boutique, une en attente de validation, une annulée) ;
  * dans la première boutique : une caisse clôturée avant-hier, une caisse comptée à vérifier, deux dépenses récurrentes
  * (une approuvée, une à approuver par le patron), un arrivage partiellement payé, un SAV par décision,
- * trois fournisseurs avec une facture payée comptant, une en retard, un retour clos par un avoir et un retour en cours. Mot de passe de tous les comptes : « password ».
+ * trois fournisseurs avec une facture payée comptant, une en retard, un retour clos par un avoir et un retour en cours,
+ * les déductions du troc, deux trocs payés (un ancien téléphone à réparer, l'autre réparé et en vente) et un troc à valider. Mot de passe de tous les comptes : « password ».
  *
  *   php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder
  */
@@ -97,6 +103,7 @@ class DemoSeeder extends Seeder
 
         $this->seedStock($patron, $recordPurchase, $shopIds);
         $this->seedSuppliers($patron, $recordPurchase, $shopIds[0]);
+        $this->seedTradeIns($patron, $recordPurchase, $shopIds[0]);
         $this->seedCashAndAfterSales($patron, $recordPurchase, $shopIds[0]);
         Carbon::setTestNow();
     }
@@ -275,6 +282,65 @@ class DemoSeeder extends Seeder
             'product_id' => Product::whereRelation('accessory', 'name', 'Chargeur rapide 25 W USB-C')->value('id'),
             'quantity' => 3,
         ]]);
+    }
+
+    /**
+     * Étape 7, dans la première boutique, avant-hier donc avant la première clôture, par les actions : déductions réglées
+     * par le patron, un troc payé en espèces (ancien téléphone encore à réparer), un troc payé en deux moyens dont l'ancien
+     * téléphone est réparé depuis le tiroir puis mis en vente, un troc au-dessus du plafond qui attend la validation.
+     */
+    private function seedTradeIns(User $patron, RecordPurchase $recordPurchase, int $shopId): void
+    {
+        $vendeur = User::where('phone', '0202020202')->firstOrFail();
+        $models = PhoneModel::pluck('id', 'name');
+
+        $this->actAs($patron);
+        DeductionRule::setMany([
+            'fissures' => ['leger' => 5000, 'grave' => 20000], 'tactile' => ['leger' => 5000, 'grave' => 25000],
+            'sante_batterie' => ['leger' => 4000, 'grave' => 12000], 'port_charge' => ['leger' => 3000, 'grave' => 8000],
+            'dos_bords' => ['leger' => 2000, 'grave' => 8000], 'cameras' => ['leger' => 5000, 'grave' => 15000],
+            'chargeur' => ['leger' => 1000, 'grave' => 3000],
+        ]);
+
+        $devices = [];
+        foreach (range(0, 2) as $n) {
+            $devices[] = ['phone_model_id' => $models['iPhone 11'], 'imei' => (string) (352099300000000 + $n), 'condition' => 'occasion',
+                'acquisition_cost' => 110000, 'sale_price' => 150000, 'storage' => '64 Go', 'color' => 'Blanc'];
+        }
+        $recordPurchase->handle($patron, [
+            'shop_id' => $shopId, 'supplier_id' => Supplier::where('name', 'Fournisseur Essai Accessoires')->value('id'),
+            'invoice_number' => 'EA-02', 'purchased_on' => now()->toDateString(), 'idempotency_key' => (string) Str::uuid(),
+            'devices' => $devices, 'accessories' => [],
+            'settlement' => ['mode' => 'entier', 'source' => 'hors_caisse', 'bucket' => 'especes'],
+        ]);
+
+        $trade = function (int $n, string $model, string $customer, int $start, array $defects, int $suggested, int $final, array $payments) use ($vendeur, $shopId, $devices, $models) {
+            $this->actAs($vendeur);
+
+            return app(RecordTradeIn::class)->handle($vendeur, [
+                'shop_id' => $shopId, 'idempotency_key' => (string) Str::uuid(), 'imei' => $devices[$n]['imei'],
+                'customer_id' => Customer::where('phone', $customer)->value('id'), 'warranty_days' => 90,
+                'trade' => [
+                    'phone_model_id' => $models[$model], 'imei' => (string) (352099400000000 + $n), 'storage' => '64 Go', 'color' => 'Noir',
+                    'starting_value' => $start, 'declared' => true, 'suggested_price' => $suggested, 'final_price' => $final,
+                    'answers' => $defects + array_fill_keys(array_keys(TradeInForm::points()), 'correct') + array_fill_keys(array_keys(TradeInForm::BLOCKING), 'oui'),
+                ],
+                'payments' => $payments,
+            ]);
+        };
+
+        $trade(0, 'Galaxy A15', '0505050501', 70000, ['fissures' => 'grave', 'chargeur' => 'grave'], 47000, 47000, [['method' => 'especes', 'amount' => 103000]]);
+        $trade(1, 'Spark 20', '0505050502', 45000, ['port_charge' => 'grave'], 37000, 38000, [
+            ['method' => 'especes', 'amount' => 60000],
+            ['method' => 'mobile_money', 'network' => 'orange', 'reference' => 'DEMO-T1', 'amount' => 52000],
+        ]);
+        // 60 000 F demandés pour 50 000 F suggérés : au-dessus du plafond.
+        $trade(2, 'Hot 40i', '0505050502', 55000, ['cameras' => 'leger'], 50000, 60000, []);
+
+        $this->actAs($patron);
+        $repaired = Device::withoutGlobalScopes()->where('imei', '352099400000001')->firstOrFail();
+        app(FinishDeviceRepair::class)->handle($patron, $repaired, 5000, CashPlace::Tiroir, CashBucket::Especes, null, 'Port de charge changé', (string) Str::uuid());
+        app(SetDevicePrice::class)->handle($patron, $repaired->fresh(), 58000, false);
     }
 
     /**
