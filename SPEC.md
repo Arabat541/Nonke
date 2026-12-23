@@ -19,9 +19,10 @@ L’app gère un réseau de boutiques, à commencer par celle d’Abengourou, qu
 | Remise | Le vendeur accorde une remise jusqu’à un plafond. Au-delà, le patron ou le gérant de la boutique doit valider. |
 | Garantie | Durée libre, saisie à chaque vente. |
 | Vente à crédit | Acompte minimum de 40 %, échéancier sur trois mois au plus, rythme au choix du client, contrat PDF avec identité complète, personne de référence, relances et pénalités de retard (1 % par mois, après 2 jours de grâce). |
+| Fournisseurs | Fiches fournisseurs communes à toutes les boutiques, arrivage rattaché à un fournisseur, achat payé comptant, en partie ou à crédit avec une date limite, dette suivie par fournisseur et par boutique, paiements depuis la caisse ou hors caisse, retour d’un article défectueux sous garantie fournisseur (avoir, remplacement, réparation). Ajouté le 22 déc. 2026, comme étape 6. |
 | Blocage à distance | Module ultérieur, hors V1. Toutes les marques sont concernées, avec un dispositif par marque ou par famille de marques. |
 | Droits d’accès | Le patron active ou retire chaque droit pour chaque utilisateur. Un gérant ou un vendeur ne voit que sa boutique. |
-| Rapports | Caisse du jour, bénéfice par téléphone, stock et alertes, historique des trocs et des dettes. |
+| Rapports | Caisse du jour, bénéfice par téléphone, stock et alertes, historique des trocs et des dettes, dettes fournisseurs, achats et qualité par fournisseur. |
 | Technique | Laravel + MySQL sur Hostinger. |
 | Délai | Pas de date : la qualité passe avant la vitesse. |
 
@@ -50,7 +51,8 @@ La V1 couvre plusieurs boutiques, la vente, le troc, le stock avec transferts, l
 
 - Boutiques, comptes utilisateurs (un gérant ou un vendeur n’appartient qu’à une seule boutique), rôles (patron, gérant, vendeur) et droits réglables par utilisateur.
 - Catalogue : téléphones et tablettes suivis un par un par IMEI, accessoires suivis par quantité.
-- Stock par boutique : entrées (achat, troc, transfert), sorties (vente, transfert), état de chaque appareil (en stock, à réparer, prêt à vendre, en transit, vendu).
+- Fournisseurs : fiche commune, arrivage rattaché à un fournisseur, dette par fournisseur et par boutique, paiements depuis la caisse ou hors caisse, retours fournisseur réglés par avoir, remplacement ou réparation, garantie fournisseur visible sur la fiche appareil.
+- Stock par boutique : entrées (achat, troc, transfert), sorties (vente, transfert, retour fournisseur), état de chaque appareil (en stock, à réparer, prêt à vendre, en transit, vendu, chez le fournisseur, rendu au fournisseur).
 - Inventaire de stock par boutique, fait et validé par le gérant.
 - SAV : retour sous garantie d’un appareil vendu, décision validée par le gérant (réparation, échange ou remboursement).
 - Vente comptant, avec acompte ou à crédit, avec remise plafonnée, garantie libre et reçu.
@@ -59,7 +61,7 @@ La V1 couvre plusieurs boutiques, la vente, le troc, le stock avec transferts, l
 - Clients : fiche simple, ou fiche complète pour un crédit, commune à toutes les boutiques.
 - Caisse : encaissements par moyen de paiement, sorties d’argent, clôture de la journée comptée par le vendeur, vérifiée par le gérant ou le patron, puis clôturée par le vendeur.
 - Crédit : acompte minimum de 40 %, échéancier sur trois mois au plus à rythme journalier, hebdomadaire ou mensuel, contrat PDF, personne de référence, liste des retards avec pénalités et message WhatsApp préparé.
-- Les quatre rapports du patron.
+- Les six rapports du patron.
 - Journal d’activité : qui a modifié un prix, accordé une remise ou annulé une vente.
 - Sauvegarde quotidienne.
 
@@ -84,6 +86,7 @@ L’application gère trois boutiques au départ, sans date fixée pour les suiv
 | Stock et prix de vente (appareils et accessoires) | Propres à chaque boutique, avec transferts entre boutiques. Le prix de vente est porté par chaque appareil ou article du stock et fixé par le patron ou par le gérant de la boutique, sauf pour un appareil neuf dont le patron seul enregistre le prix. Un appareil transféré garde son prix |
 | Ventes, trocs et crédits | Propres à chaque boutique |
 | Fiches clients et dettes | Fiches communes à toutes les boutiques. Chaque dette reste rattachée à la boutique de la vente, et un retard est signalé dans toutes les boutiques |
+| Fiches fournisseurs et dettes fournisseurs | Fiches communes à toutes les boutiques. Chaque achat, paiement, avoir et retour appartient à une boutique ; un gérant ou un vendeur ne voit jamais ceux d’une autre boutique |
 | Caisse et clôture du jour | Propres à chaque boutique |
 | Numérotation des reçus et des contrats | Préfixe propre à chaque boutique |
 | Utilisateurs | Gérants et vendeurs rattachés à une seule boutique, patron sur toutes |
@@ -118,7 +121,7 @@ Chaque rapport accepte un filtre boutique : une, plusieurs ou toutes. Le patron 
 
 **Données ajoutées**
 
-- Tables : shops, stock\_transfers et stock\_transfer\_items. Chaque utilisateur porte un shop\_id, laissé vide pour le patron qui voit toutes les boutiques.
+- Tables : shops, stock\_transfers et stock\_transfer\_items. Les tables des fournisseurs sont décrites dans « Modèle de données » : suppliers est commune, les dettes, paiements et retours fournisseur portent un shop\_id. Chaque utilisateur porte un shop\_id, laissé vide pour le patron qui voit toutes les boutiques.
 - Colonne shop\_id sur devices, products, stock\_movements, sales, trade\_ins, payments, credit\_plans, installments, cash\_movements, recurring\_expenses, cash\_closings et activity\_logs. Les modèles, les déductions, les réglages et les fiches clients n’en portent pas : ils sont communs, et une fiche client garde seulement sa boutique d’origine. Le prix de vente suit la ligne de l’appareil ou de l’accessoire, donc sa boutique. Un transfert change la boutique de l’appareil, pas son prix.
 - Le filtre de boutique s’applique automatiquement à chaque requête. Un test vérifie qu’un vendeur de la boutique A ne lit jamais une donnée de la boutique B.
 - Le statut d’un appareil gagne la valeur « en transit ».
@@ -192,8 +195,50 @@ Le vendeur saisit une durée en jours à chaque vente. Zéro signifie sans garan
 ### Caisse
 
 - Chaque encaissement et chaque sortie porte un moyen de paiement. Pour le mobile money : le réseau, le montant et la référence de transaction.
-- Les sorties (achat de stock, dépenses de la boutique) exigent un motif. Le patron peut déclarer pour une boutique des dépenses récurrentes (le loyer ou l’électricité, par exemple) : libellé, montant prévu, rythme, et la case « approuvable par le gérant ». À chaque échéance, la dépense apparaît « à approuver » ; le gérant l’approuve au montant prévu, et l’app l’enregistre comme sortie de caisse, avec le libellé pour motif et le gérant pour auteur. Un autre montant, ou une dépense non déclarée, demande le patron. Chaque approbation est tracée dans le journal d’activité.
+- Les sorties (paiement d’un fournisseur, dépenses de la boutique) exigent un motif. Le paiement d’un fournisseur suit les règles de la section « Fournisseurs ». Le patron peut déclarer pour une boutique des dépenses récurrentes (le loyer ou l’électricité, par exemple) : libellé, montant prévu, rythme, et la case « approuvable par le gérant ». À chaque échéance, la dépense apparaît « à approuver » ; le gérant l’approuve au montant prévu, et l’app l’enregistre comme sortie de caisse, avec le libellé pour motif et le gérant pour auteur. Un autre montant, ou une dépense non déclarée, demande le patron. Chaque approbation est tracée dans le journal d’activité.
 - La clôture de la journée se fait en trois temps. Un vendeur de la boutique compte toujours les espèces et enregistre le montant compté. L’app compare le solde d’espèces calculé et le montant compté, et l’écart est enregistré avec une note. Le gérant ou le patron vérifie ensuite que le comptage est exact, et celui qui a compté ne vérifie pas son propre comptage. Le vendeur clôture la caisse seulement après cette vérification. Une journée clôturée ne se modifie plus sans l’accord du patron.
+
+### Fournisseurs
+
+Le fournisseur est commun à tout le réseau, mais chaque dette, chaque paiement et chaque retour appartient à une boutique, comme une vente. Le détail (approches, actions, reprise, tests) est dans le design de l’étape 6.
+
+Décision du 23 déc. 2026 : le paiement d’un arrivage depuis la caisse (tiroir ou coffre), construit à l’étape 5 avec le total figé de l’arrivage, est conservé. L’étape 6 le transforme en « paiement fournisseur, source caisse » inscrit au grand livre fournisseur et y reprend les paiements déjà enregistrés.
+
+**Fiche fournisseur**
+
+- Commune à toutes les boutiques, jamais supprimée, seulement archivée. Contenu : nom (unique), contact, téléphone et second numéro (facultatifs), ville et adresse, délai de paiement habituel en jours (0 = comptant), garantie habituelle en jours (0 = sans garantie), note libre.
+- Un nom proche d’un fournisseur existant demande une confirmation. Un fournisseur se crée depuis la liste ou directement depuis l’arrivage.
+- Un fournisseur archivé ne se choisit plus pour un nouvel arrivage et garde son historique. L’archivage est refusé tant qu’une boutique lui doit de l’argent ou qu’il lui doit un avoir.
+
+**Achat et dette, à l’arrivage**
+
+- Le fournisseur se choisit dans la liste : il est obligatoire, le texte libre disparaît.
+- Le total de l’arrivage est figé à l’enregistrement : somme des prix d’achat des appareils, plus quantité × prix unitaire des accessoires.
+- Règlement à l’arrivage : payé en entier, payé en partie (montant saisi) ou à crédit. Le montant payé ne dépasse pas le total.
+- Date limite de paiement : date de l’arrivage + délai habituel du fournisseur, modifiable, obligatoire dès qu’il reste quelque chose à payer. Garantie de l’arrivage : garantie habituelle du fournisseur, modifiable ; fin de garantie d’un appareil = date de l’arrivage + garantie.
+- Reste dû d’un arrivage = total − paiements imputés − avoirs imputés ± corrections. Son état se calcule à la lecture : payé, payé en partie, à payer, en retard (date limite dépassée et reste dû > 0). Aucune pénalité ni intérêt fournisseur.
+- Solde d’un fournisseur pour une boutique = somme des restes dus de ses arrivages − avoirs disponibles. Le patron voit aussi le total du réseau.
+- Quand le patron corrige le prix d’achat d’un appareil, la différence corrige le total de son arrivage, avec la trace au journal ; un reste dû négatif devient un avoir disponible.
+
+**Paiements fournisseur**
+
+- Un paiement porte : fournisseur, boutique, montant > 0, date, moyen (espèces ou mobile money avec réseau et référence), source et note facultative.
+- Source « caisse de la boutique » : le paiement crée une sortie de caisse du même montant et du même moyen, avec le motif « Paiement fournisseur {nom} ». Il est refusé si le solde de la caisse dans ce moyen est insuffisant.
+- Source « hors caisse » : argent payé par le patron lui-même. Aucun mouvement de caisse ; la date peut être antérieure. Réservé au patron.
+- Imputation : le paiement règle les arrivages de ce fournisseur dans cette boutique, de la date limite la plus ancienne à la plus récente, sauf si l’auteur choisit un arrivage précis. Un paiement supérieur au solde dû est refusé (pas d’avance au fournisseur en V1).
+- Un paiement ne se modifie ni ne se supprime. Une erreur se corrige par une annulation (patron, motif obligatoire) qui écrit une ligne inverse et, si le paiement venait de la caisse, rentre le montant dans la caisse en cours. Un jeton unique par formulaire empêche un double paiement.
+
+**Retours fournisseur**
+
+1. Ouverture : la boutique choisit les articles à renvoyer, avec un motif obligatoire. Un appareil se choisit par IMEI : il est dans la boutique, en stock, prêt à vendre ou à réparer, et son dernier achat vient de ce fournisseur. Un accessoire se choisit par arrivage : quantité ≤ quantité achetée sur cet arrivage − déjà rendue, et ≤ stock.
+2. Envoi : l’appareil passe au statut « chez le fournisseur » (ni vendable, ni transférable). L’accessoire sort du stock. L’app avertit sans bloquer si la garantie fournisseur est dépassée.
+3. Réponse du fournisseur, ligne par ligne : *avoir* (montant proposé = prix d’achat de la ligne, modifiable à la baisse ; l’appareil passe « rendu au fournisseur ») ; *remplacement* (nouvel IMEI du même modèle et du même état, entré au même prix d’achat et au prix de vente de l’appareil rendu ; aucun argent ne bouge) ; *réparé* (l’appareil revient à son statut d’avant ; des frais facturés s’ajoutent à son coût de réparation et au solde dû) ; *refusé* (l’appareil revient « à réparer »).
+4. Le retour se clôt quand chaque ligne a sa réponse. Un retour encore chez le fournisseur après un délai réglable par le patron (14 jours au départ) apparaît en alerte.
+
+- Un avoir s’impute d’abord sur le reste dû le plus ancien de ce fournisseur dans la boutique ; sinon il reste « avoir disponible ». Le fournisseur peut aussi le rembourser : entrée de caisse « Remboursement fournisseur » ou hors caisse, selon la même règle de source.
+- Un accessoire rendu sort au coût moyen de sa ligne ; l’avoir vaut le prix unitaire de l’arrivage.
+- Pendant un inventaire ouvert, l’envoi et les réponses qui bougent le stock sont refusés, comme un arrivage. Un appareil repris en troc n’a pas de fournisseur et ne se renvoie jamais.
+- Un appareil rendu par un client en SAV et encore sous garantie fournisseur le signale sur sa fiche, avec « Renvoyer au fournisseur ». Rien n’est automatique.
 
 ## Modèle de données
 
@@ -204,7 +249,7 @@ La base compte une vingtaine de tables autour de trois objets : l’appareil sui
 | users, roles, permissions | Comptes avec boutique de rattachement, rôles et droits réglables par utilisateur |
 | customers | Nom, numéro de téléphone, adresse, pièce d’identité (type, numéro, photo), niveau de fiche (simple ou complète), boutique d’origine |
 | phone\_models | Marque, modèle, catégorie (téléphone, tablette, autre) |
-| devices | Un appareil par ligne : modèle, IMEI unique, neuf ou occasion, statut, prix de revient, coût de réparation, prix de vente (vide pour un appareil neuf tant que le patron ne l’a pas enregistré), origine (achat ou troc) |
+| devices | Un appareil par ligne : modèle, IMEI unique, neuf ou occasion, statut, prix de revient, coût de réparation, prix de vente (vide pour un appareil neuf tant que le patron ne l’a pas enregistré), origine (achat ou troc), dernier arrivage (pour le fournisseur et la fin de garantie fournisseur) |
 | products | Accessoires : nom, catégorie, quantité en stock, seuil d’alerte, prix d’achat, prix de vente |
 | stock\_movements | Chaque entrée et sortie de stock : article, quantité, motif, document lié |
 | sales | Client, vendeur, total, remise, statut, garantie en jours, validation par le patron ou le gérant, motif d’annulation |
@@ -221,6 +266,11 @@ La base compte une vingtaine de tables autour de trois objets : l’appareil sui
 | settings | Plafond de remise, acompte minimum, durée maximale d’un crédit, barème des pénalités de retard, délai d’alerte des transferts, autres réglages communs à toutes les boutiques |
 | activity\_logs | Qui a fait quoi, sur quel objet, valeur avant et après |
 | inventories, inventory\_lines | Boutique, date, gérant, article compté (IMEI ou accessoire), quantité attendue et comptée, écart, motif, validation |
+| suppliers | Fiche fournisseur commune : nom, contact, numéros, ville et adresse, délai de paiement et garantie habituels, note, archivage |
+| purchases | Arrivage : fournisseur (et copie de son nom), numéro de facture, date, total figé, date limite de paiement, garantie fournisseur en jours |
+| supplier\_ledger\_entries | Grand livre fournisseur en ajout seul : boutique, fournisseur, arrivage concerné, type (achat, paiement, avoir, correction, frais de réparation, remboursement d’avoir, annulation), montant signé |
+| supplier\_payments | Paiement fournisseur en ajout seul : montant, moyen, réseau et référence mobile money, source (caisse ou hors caisse), date, annulation liée |
+| supplier\_returns, supplier\_return\_lines | Retour fournisseur numéroté par boutique, motif, articles renvoyés avec leur prix d’achat, réponse par ligne (avoir, remplacement, réparé, refusé), montant de l’avoir, appareil de remplacement, frais |
 | after\_sales | SAV : vente et appareil concernés, motif du retour, décision (réparation, échange ou remboursement), coût de réparation, appareil de remplacement, montant remboursé, validée par, date |
 
 **Règles de données**
@@ -254,7 +304,12 @@ Trois rôles existent au départ : patron, gérant et vendeur. Le gérant est d�
 | Valider un SAV (retour sous garantie) | Oui | Oui | Non |
 | Valider les transferts de stock (envoi et réception) | Oui | Oui | Non |
 | Faire et valider un inventaire de stock | Oui | Oui | Non |
+| Créer et modifier les fiches fournisseurs | Oui | Non | Non |
+| Payer un fournisseur depuis la caisse de sa boutique | Oui | Non | Non |
+| Renvoyer un article au fournisseur et noter sa réponse | Oui | Oui | Non |
 | Modifier les paramètres, les déductions et les utilisateurs | Oui | Non | Non |
+
+Droits fournisseurs : tout total, solde, avoir ou paiement fournisseur reste caché sans le droit de voir les prix d’achat et les marges. Un utilisateur qui peut enregistrer un arrivage crée un fournisseur manquant depuis l’arrivage. Payer depuis la caisse avec le droit dédié ne demande pas le droit général de sortie de caisse. Sont réservés au patron : paiement et remboursement d’avoir hors caisse, annulation d’un paiement, archivage d’un fournisseur, retour d’un appareil acheté par une autre boutique.
 
 **Écrans**
 
@@ -269,13 +324,14 @@ L’interface est pensée d’abord pour le téléphone, puis adaptée à l’or
 - Clients : liste, fiche, historique d’achats et de dettes, indicateur de retard dans une autre boutique.
 - Crédits et retards : échéanciers, retards triés, message WhatsApp préparé.
 - Caisse : mouvements du jour, sorties, dépenses récurrentes à approuver, clôture en trois temps (comptage, vérification, puis clôture).
+- Fournisseurs : liste (recherche, solde et retard avec le droit de voir les marges), fiche fournisseur (coordonnées, bouton Appeler et lien WhatsApp, arrivages et reste dû, paiements, avoirs, retours), payer un fournisseur, nouveau retour fournisseur, fiche retour avec la réponse ligne par ligne. Nouvel arrivage avec choix du fournisseur et bloc « Règlement » ; fiche arrivage avec reste dû et état ; fiche appareil avec fournisseur et fin de garantie fournisseur. Accueil : fournisseurs à payer cette semaine, paiements en retard, retours en alerte.
 - Rapports.
 - Paramètres : plafond de remise, acompte minimum, durée maximale d’un crédit, barème des pénalités de retard, délai d’alerte des transferts, déductions du formulaire d’état, utilisateurs et droits.
 - Journal d’activité.
 
 ## Rapports du patron
 
-Quatre rapports répondent aux questions du patron, tous réservés au droit « voir les rapports ». Chacun s’exporte en PDF et en Excel.
+Six rapports répondent aux questions du patron, tous réservés au droit « voir les rapports ». Chacun s’exporte en PDF et en Excel.
 
 | Rapport | Contenu | Filtres |
 | --- | --- | --- |
@@ -283,6 +339,10 @@ Quatre rapports répondent aux questions du patron, tous réservés au droit « 
 | Bénéfice par téléphone | IMEI, modèle, prix de revient (achat ou reprise + réparation), prix de vente, bénéfice | Période, neuf ou occasion, vendeur |
 | Stock et alertes | Appareils par statut, ancienneté en jours, accessoires sous le seuil d’alerte | Statut, catégorie |
 | Trocs et dettes | Liste des trocs (téléphones, prix de reprise, complément), soldes dûs par client, échéances en retard et pénalités | Période, client, statut |
+| Dettes fournisseurs | Solde par fournisseur et par boutique, à payer dans les 7 et 30 jours, en retard avec le nombre de jours, avoirs disponibles | Boutique, fournisseur, état |
+| Achats et qualité par fournisseur | Montant acheté, nombre d’appareils et d’accessoires, appareils rendus et taux de retour, avoirs obtenus, bénéfice des appareils vendus venant de ce fournisseur | Période, boutique, fournisseur, neuf ou occasion |
+
+Le rapport « Bénéfice par téléphone » gagne une colonne et un filtre fournisseur ; dans « Caisse du jour », les paiements fournisseur et les remboursements d’avoir apparaissent comme des lignes à part. Le total du rapport « Dettes fournisseurs » égale la somme du grand livre fournisseur, boutique par boutique et au total. Le tableau de bord regroupé gagne une tuile « À payer aux fournisseurs ».
 
 ## Stack, sécurité, hébergement et sauvegardes
 
@@ -292,7 +352,7 @@ La base technique est Laravel + MySQL sur Hostinger, avec Blade, Alpine.js et Ta
 
 - Laravel (version stable la plus récente que tu utilises déjà), PHP, MySQL.
 - Paquets à vérifier avant usage : spatie/laravel-permission pour les droits, spatie/laravel-activitylog pour le journal, barryvdh/laravel-dompdf pour les PDF, maatwebsite/excel pour les exports.
-- Tests automatiques sur chaque règle de la section « Règles métier » : calcul du prix suggéré, troc refusé si le complément est négatif, troc bloqué pour un compte verrouillé, un téléphone non réparable, une boîte absente ou non conforme ou un crédit chez un tiers, IMEI vendu deux fois, annulation, prix d’un appareil neuf réservé au patron, échéancier, pénalité de retard, imputation d’un paiement, dépense récurrente approuvée par le gérant, clôture de caisse en trois temps.
+- Tests automatiques sur chaque règle de la section « Règles métier » : calcul du prix suggéré, troc refusé si le complément est négatif, troc bloqué pour un compte verrouillé, un téléphone non réparable, une boîte absente ou non conforme ou un crédit chez un tiers, IMEI vendu deux fois, annulation, prix d’un appareil neuf réservé au patron, échéancier, pénalité de retard, imputation d’un paiement, dépense récurrente approuvée par le gérant, clôture de caisse en trois temps, dette fournisseur (total figé, imputation des paiements, avoir), retour fournisseur.
 
 **Fiabilité pendant les coupures**
 
@@ -314,16 +374,17 @@ La base technique est Laravel + MySQL sur Hostinger, avec Blade, Alpine.js et Ta
 
 ## Plan de construction par étapes
 
-Neuf étapes, dans cet ordre, chacune livrée avec ses tests et validée par toi avant de passer à la suivante. Claude Code travaille sur une branche par étape.
+Dix étapes, dans cet ordre, chacune livrée avec ses tests et validée par toi avant de passer à la suivante. Claude Code travaille sur une branche par étape.
 
 1. **Fondations et boutiques.** Projet Laravel, connexion, boutiques, rattachement des utilisateurs, filtre automatique par boutique, rôles et droits, réglages communs, journal d’activité, mise en page pensée pour le téléphone. Fin : le patron crée deux boutiques et un vendeur dans chacune, et chaque vendeur ne voit que sa boutique.
 2. **Catalogue et stock.** Modèles communs, appareils par IMEI, accessoires, mouvements de stock par boutique, fiche appareil. Fin : ajouter un téléphone et un accessoire dans une boutique, puis lire leur historique.
 3. **Transferts de stock.** Création, envoi, statut « en transit », réception, alerte si un transfert reste non reçu après 24 heures, écarts, inventaire de stock validé par le gérant. Fin : un téléphone passe d’une boutique à l’autre en gardant son prix, et son historique le montre, puis un inventaire règle un écart de stock.
 4. **Clients et vente comptant.** Fiches clients, panier, remise plafonnée avec validation du patron ou du gérant, garantie, paiements, reçu thermique et PDF, annulation. Fin : une vente complète imprimée, stock à jour.
 5. **Caisse.** Encaissements, sorties avec motif, dépenses récurrentes prévues et approuvées par le gérant, clôture de la journée en trois temps (comptage par le vendeur, vérification par le gérant ou le patron, clôture par le vendeur), boutique par boutique, SAV sous garantie avec réparation, échange ou remboursement validé par le gérant. Fin : la caisse du jour tombe juste sur des données d’essai, remboursement de SAV compris.
-6. **Troc.** Déductions réglables, formulaire d’état, prix suggéré, assistant en quatre étapes, entrée du téléphone repris, coût de réparation. Fin : un troc de bout en bout, toutes les règles testées.
-7. **Vente à crédit.** Acompte, échéancier sur trois mois au plus au rythme du client, contrat PDF, personne de référence, contrôle des retards dans toutes les boutiques, retards et pénalités, message WhatsApp, paiement d’échéance. Fin : un crédit suivi jusqu’à son dernier paiement.
-8. **Rapports et exports.** Les quatre rapports avec filtre boutique, tableau de bord regroupé, exports PDF et Excel. Fin : chaque chiffre recoupe la caisse et le stock, boutique par boutique et au total.
-9. **Durcissement et mise en service.** Revue de sécurité, test de charge avec des données simulées de plus de dix boutiques, sauvegarde et test de restauration, suppression des données d’essai, fiches boutique complétées par le patron (logo, adresse et numéros de chaque boutique ; le nom Nonké et les couleurs bleu et blanc sont déjà connus), achat du nom de domaine chez Hostinger et branchement à l’application, prise en main. Fin : un essai de deux semaines en parallèle du cahier papier à Abengourou, sans écart, avant l’ouverture des deux autres boutiques de départ.
+6. **Fournisseurs.** Fiches fournisseurs communes, arrivage rattaché à un fournisseur, achat comptant, en partie ou à crédit avec date limite, grand livre fournisseur par boutique, paiements depuis la caisse ou hors caisse, retours fournisseur (avoir, remplacement, réparation), garantie fournisseur sur la fiche appareil, reprise des arrivages déjà saisis. Fin : un arrivage à crédit chez un grossiste, payé en deux fois dont une depuis la caisse, puis un téléphone défectueux renvoyé contre un avoir ; le solde du fournisseur, le stock et la caisse du jour tombent justes.
+7. **Troc.** Déductions réglables, formulaire d’état, prix suggéré, assistant en quatre étapes, entrée du téléphone repris, coût de réparation. Fin : un troc de bout en bout, toutes les règles testées.
+8. **Vente à crédit.** Acompte, échéancier sur trois mois au plus au rythme du client, contrat PDF, personne de référence, contrôle des retards dans toutes les boutiques, retards et pénalités, message WhatsApp, paiement d’échéance. Fin : un crédit suivi jusqu’à son dernier paiement.
+9. **Rapports et exports.** Les six rapports avec filtre boutique, tableau de bord regroupé, exports PDF et Excel. Fin : chaque chiffre recoupe la caisse et le stock, boutique par boutique et au total.
+10. **Durcissement et mise en service.** Revue de sécurité, test de charge avec des données simulées de plus de dix boutiques (arrivages à crédit et paiements fournisseur compris), saisie des fiches fournisseurs réelles avant l’essai, sauvegarde et test de restauration, suppression des données d’essai, fiches boutique complétées par le patron (logo, adresse et numéros de chaque boutique ; le nom Nonké et les couleurs bleu et blanc sont déjà connus), achat du nom de domaine chez Hostinger et branchement à l’application, prise en main. Fin : un essai de deux semaines en parallèle du cahier papier à Abengourou, sans écart, avant l’ouverture des deux autres boutiques de départ.
 
 Le blocage à distance forme un projet à part, à lancer une fois la V1 stable.

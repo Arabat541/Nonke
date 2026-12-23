@@ -83,7 +83,7 @@ export PATH="/c/laragon/bin/php/php-8.3.37-Win32-vs16-x64:/c/laragon/bin/nodejs/
 
 ## Build order
 
-Nine stages, in order, one git branch per stage, each delivered with tests and validated by the owner before the next (see "Plan de construction par étapes" in SPEC.md): 1 foundations & shops → 2 catalog & stock → 3 transfers & inventory → 4 customers & cash sale → 5 cash register & after-sales → 6 trade-in → 7 credit → 8 reports → 9 hardening & go-live. Remote locking, offline mode, auto SMS/WhatsApp, mobile-money APIs and detailed repair tracking are out of V1.
+Ten stages, in order, one git branch per stage, each delivered with tests and validated by the owner before the next (see "Plan de construction par étapes" in SPEC.md): 1 foundations & shops → 2 catalog & stock → 3 transfers & inventory → 4 customers & cash sale → 5 cash register & after-sales → 6 suppliers → 7 trade-in → 8 credit → 9 reports → 10 hardening & go-live. Stage 6 (added 2026-12-22) starts from [docs/superpowers/specs/2026-12-22-etape-6-fournisseurs-cadrage.md](docs/superpowers/specs/2026-12-22-etape-6-fournisseurs-cadrage.md); it keeps stage 5's purchase payment from the cash (`PaySupplier`, `purchases.total`) and turns it into a supplier-ledger payment with source "caisse", migrating existing ones. Remote locking, offline mode, auto SMS/WhatsApp, mobile-money APIs and detailed repair tracking are out of V1.
 
 ## Architecture invariants (cross-cutting, easy to get wrong)
 
