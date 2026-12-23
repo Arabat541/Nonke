@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * Articles renvoyés à un fournisseur. `shop_id` est la boutique qui renvoie ; chaque ligne garde sa facture, qui peut
@@ -50,6 +51,21 @@ class SupplierReturn extends Model
     public function scopeAlert(Builder $query): void
     {
         $query->where('status', SupplierReturnStatus::Envoye)->where('sent_at', '<=', self::alertThreshold());
+    }
+
+    /** Listes : nombre de lignes, et de lignes encore sans réponse. */
+    public function scopeWithPending(Builder $query): void
+    {
+        $query->withCount(['lines', 'lines as pending_count' => fn (Builder $q) => $q->whereNull('outcome')]);
+    }
+
+    /** Le patron ouvre un retour de n'importe quelle boutique, même quand il en consulte une autre (un envoi l'y mène). */
+    public function resolveRouteBindingQuery($query, $value, $field = null)
+    {
+        $query = parent::resolveRouteBindingQuery($query, $value, $field);
+        $user = Auth::user();
+
+        return $user instanceof User && $user->isPatron() ? $query->withoutGlobalScope('shop') : $query;
     }
 
     public function supplier(): BelongsTo

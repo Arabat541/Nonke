@@ -18,6 +18,10 @@
                 {{ $device->sale_price !== null ? fcfa($device->sale_price) : 'Sans prix : ne peut pas être vendu' }}
             </dd>
         </div>
+        @if ($purchase)
+            @if ($showSupplier)<div><dt class="text-slate-500">Fournisseur</dt><dd class="font-medium"><a href="{{ route('fournisseurs.show', $purchase->supplier_id) }}" class="text-primary hover:underline">{{ $purchase->supplierRecord->name }}</a></dd></div>@endif
+            <div><dt class="text-slate-500">Fin de garantie fournisseur</dt><dd class="font-medium text-slate-900 tabular">{{ $purchase->warrantyEndsOn()?->format('d/m/Y') ?? 'Sans garantie' }}@if ($purchase->warrantyEndsOn() && $purchase->warrantyWarning()) <span class="font-normal text-slate-500">(terminée)</span>@endif</dd></div>
+        @endif
         @if ($showCosts)
             <div><dt class="text-slate-500">Prix de revient</dt><dd class="font-medium text-slate-900 tabular">{{ fcfa($device->costPrice()) }}</dd></div>
             @if ($device->sale_price !== null)
@@ -32,6 +36,10 @@
         </a>
     @elseif ($canOpenAfterSale)
         <a href="{{ route('sav.create', ['imei' => $device->imei]) }}" class="btn-secondary mt-4 w-full sm:w-auto"><x-icon name="wrench" class="size-4" /> Ouvrir un SAV</a>
+    @endif
+
+    @if ($canReturn)
+        <a href="{{ route('retours-fournisseur.create', ['imei' => $device->imei, ...(auth()->user()->isPatron() ? ['boutique' => $device->shop_id] : [])]) }}" class="btn-secondary mt-4 w-full sm:w-auto"><x-icon name="truck" class="size-4" /> Renvoyer au fournisseur</a>
     @endif
 
     @if ($canPrice)

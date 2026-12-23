@@ -260,7 +260,7 @@ class SupplierReturnTest extends TestCase
 
         $return = $this->sendBack([$late->imei, $lastDay->imei, $none->imei]);
 
-        $expected = ["{$late->imei} : hors garantie depuis le 22/12/2026", "{$none->imei} : sans garantie fournisseur"];
+        $expected = ["{$late->imei} : garantie terminée le 22/12/2026", "{$none->imei} : sans garantie fournisseur"];
         $this->assertSame($expected, SendSupplierReturn::warnings($return));
 
         // Un accessoire porte son nom ; le patron lit la garantie même s'il consulte une autre boutique que celle de l'achat.

@@ -46,7 +46,7 @@ class ActivityPresenter
         'credit_duree_max_mois' => 'Durée maximale du crédit (mois)', 'penalite_type' => 'Type de pénalité',
         'penalite_valeur' => 'Valeur de la pénalité', 'penalite_rythme' => 'Rythme de la pénalité',
         'penalite_grace_jours' => 'Délai de grâce (jours)', 'penalite_plafond' => 'Plafond de la pénalité (FCFA)',
-        'transfert_alerte_heures' => 'Alerte des transferts (heures)',
+        'transfert_alerte_heures' => 'Alerte des transferts (heures)', 'retour_fournisseur_alerte_jours' => 'Alerte des retours fournisseur (jours)',
         'sale_price' => 'Prix de vente', 'alert_threshold' => "Seuil d'alerte", 'imei' => 'IMEI',
         'phone_model_id' => 'Modèle', 'condition' => 'État', 'storage' => 'Capacité', 'color' => 'Couleur',
         'acquisition_cost' => "Prix d'achat", 'status' => 'Statut', 'archived_at' => 'Archivé le',

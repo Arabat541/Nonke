@@ -88,6 +88,11 @@
                 <legend class="px-1 text-sm font-semibold text-slate-900">Transferts de stock</legend>
                 <x-number-field name="transfert_alerte_heures" label="Alerte si non reçu après" :value="$s['transfert_alerte_heures']" unit="heures" min="1" max="720" class="sm:max-w-xs" />
             </fieldset>
+
+            <fieldset class="rounded-field border border-slate-200 bg-white p-4 sm:p-5">
+                <legend class="px-1 text-sm font-semibold text-slate-900">Retours fournisseur</legend>
+                <x-number-field name="retour_fournisseur_alerte_jours" label="Alerte si sans réponse après" :value="$s['retour_fournisseur_alerte_jours']" unit="jours" min="1" max="365" class="sm:max-w-xs" />
+            </fieldset>
         </div>
 
         <div class="sticky bottom-16 mt-6 flex gap-3 border-t border-slate-200 bg-slate-50 py-3 lg:static lg:border-0 lg:bg-transparent">

@@ -21,7 +21,7 @@ class Navigation
             ['label' => 'Accueil', 'route' => 'dashboard', 'icon' => 'home', 'active' => 'dashboard', 'visible' => true],
             ['label' => 'Vendre', 'route' => 'ventes.create', 'icon' => 'cart', 'active' => 'ventes.create', 'visible' => $user->can('ventes.vendre')],
             ['label' => 'Ventes', 'route' => 'ventes.index', 'icon' => 'receipt', 'active' => 'ventes.index|ventes.show', 'visible' => $user->can('ventes.vendre')],
-            ['label' => 'Stock', 'route' => 'stock.devices', 'icon' => 'box', 'active' => 'stock.*|appareils.*|accessoires-stock.*|arrivages.*', 'visible' => true],
+            ['label' => 'Stock', 'route' => 'stock.devices', 'icon' => 'box', 'active' => 'stock.*|appareils.*|accessoires-stock.*|arrivages.*|retours-fournisseur.*', 'visible' => true],
             ['label' => 'Clients', 'route' => 'clients.index', 'icon' => 'users', 'active' => 'clients.*', 'visible' => $user->can('ventes.vendre')],
             ['label' => 'Caisse', 'route' => 'caisse.index', 'icon' => 'cash', 'active' => 'caisse.*', 'visible' => $user->canAny(CashController::ACCESS)],
             ['label' => 'SAV', 'route' => 'sav.index', 'icon' => 'wrench', 'active' => 'sav.*', 'visible' => $user->can('ventes.vendre')],

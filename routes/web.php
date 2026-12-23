@@ -26,6 +26,7 @@ use App\Http\Controllers\StockTransferController;
 use App\Http\Controllers\SuggestedPriceController;
 use App\Http\Controllers\SupplierController;
 use App\Http\Controllers\SupplierPaymentController;
+use App\Http\Controllers\SupplierReturnController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\UserPermissionController;
 use App\Http\Middleware\EnsureAccountIsUsable;
@@ -91,6 +92,18 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::patch('/fournisseurs/{supplier}/archiver', [SupplierController::class, 'archive'])->name('fournisseurs.archive');
         Route::patch('/fournisseurs/{supplier}/reactiver', [SupplierController::class, 'restore'])->name('fournisseurs.restore');
         Route::patch('/paiements-fournisseur/{payment}/annuler', [SupplierPaymentController::class, 'cancel'])->name('paiements-fournisseur.cancel');
+    });
+
+    // Retours d'articles à un fournisseur. Répondre et annuler : droits contrôlés par les actions.
+    Route::middleware('can:fournisseurs.retourner')->group(function () {
+        Route::get('/retours-fournisseur', [SupplierReturnController::class, 'index'])->name('retours-fournisseur.index');
+        Route::get('/retours-fournisseur/creer', [SupplierReturnController::class, 'create'])->name('retours-fournisseur.create');
+        Route::post('/retours-fournisseur', [SupplierReturnController::class, 'store'])->name('retours-fournisseur.store');
+        Route::get('/retours-fournisseur/imei', [SupplierReturnController::class, 'lookup'])->name('retours-fournisseur.lookup');
+        Route::get('/retours-fournisseur/accessoires', [SupplierReturnController::class, 'accessories'])->name('retours-fournisseur.accessories');
+        Route::get('/retours-fournisseur/{supplierReturn}', [SupplierReturnController::class, 'show'])->name('retours-fournisseur.show');
+        Route::post('/retours-fournisseur/{supplierReturn}/lignes/{line}/reponse', [SupplierReturnController::class, 'answer'])->scopeBindings()->name('retours-fournisseur.answer');
+        Route::patch('/retours-fournisseur/{supplierReturn}/annuler', [SupplierReturnController::class, 'cancel'])->name('retours-fournisseur.cancel');
     });
 
     // Inventaires de stock.

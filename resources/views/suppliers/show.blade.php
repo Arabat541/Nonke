@@ -71,6 +71,19 @@
         </section>
     @endif
 
+    @if ($returns)
+        <section class="mb-6" aria-labelledby="retours">
+            <h2 id="retours" class="mb-3 text-base font-semibold text-slate-900">Retours</h2>
+            @if ($returns->isNotEmpty())
+                @include('supplier-returns._list', ['withSupplier' => false])
+                <div class="mt-4">{{ $returns->links() }}</div>
+            @endif
+            @unless ($supplier->isArchived())
+                <a href="{{ route('retours-fournisseur.create', ['fournisseur' => $supplier->id]) }}" @class(['btn-secondary w-full sm:w-auto', 'mt-3' => $returns->isNotEmpty()])>Nouveau retour</a>
+            @endunless
+        </section>
+    @endif
+
     <h2 class="mb-3 text-base font-semibold text-slate-900">Coordonnées</h2>
     <dl class="divide-y divide-slate-100 rounded-field border border-slate-200 bg-white text-sm">
         @foreach ([

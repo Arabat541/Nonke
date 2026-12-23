@@ -62,6 +62,11 @@ class SupplierReturnLine extends Model
         return $this->belongsTo(Device::class)->withoutGlobalScope('shop');
     }
 
+    public function resolver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'resolved_by');
+    }
+
     public function isDevice(): bool
     {
         return $this->item_type === 'device';

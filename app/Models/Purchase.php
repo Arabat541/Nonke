@@ -121,6 +121,18 @@ class Purchase extends Model
         return $this->warranty_days > 0 ? $this->purchased_on->copy()->addDays($this->warranty_days) : null;
     }
 
+    /** Garantie absente ou terminée à cette date (aujourd'hui par défaut) ; null si elle court, le dernier jour compris. */
+    public function warrantyWarning(?CarbonInterface $on = null): ?string
+    {
+        $end = $this->warrantyEndsOn();
+
+        return match (true) {
+            $end === null => 'sans garantie fournisseur',
+            ($on ?? now())->copy()->startOfDay()->gt($end) => 'garantie terminée le '.$end->format('d/m/Y'),
+            default => null,
+        };
+    }
+
     /** @param  list<SupplierEntryType>  $types  toutes les lignes si vide */
     private static function accountSum(array $types = []): Builder
     {

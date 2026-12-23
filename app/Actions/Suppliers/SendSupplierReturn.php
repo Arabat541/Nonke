@@ -116,11 +116,8 @@ class SendSupplierReturn
     public static function returnable(Purchase $purchase, Product $product): int
     {
         $bought = (int) self::purchaseMovements($purchase, $product)->sum('quantity');
-        $gone = (int) SupplierReturnLine::where('purchase_id', $purchase->id)
-            ->where('item_type', $product->getMorphClass())->where('item_id', $product->id)
-            ->whereHas('supplierReturn', fn ($q) => $q->withoutGlobalScope('shop')->where('status', '!=', SupplierReturnStatus::Annule))
-            ->where(fn ($q) => $q->whereNull('outcome')->orWhere('outcome', SupplierReturnOutcome::Avoir)->orWhere('scrapped', true))
-            ->sum('quantity');
+        $gone = (int) self::goneLines()->where('purchase_id', $purchase->id)
+            ->where('item_type', $product->getMorphClass())->where('item_id', $product->id)->sum('quantity');
 
         return max(0, min($product->quantity, $bought - $gone));
     }
@@ -138,15 +135,63 @@ class SendSupplierReturn
         ])->get();
 
         return $lines->map(function (SupplierReturnLine $line) use ($return) {
-            $end = $line->purchase->warrantyEndsOn();
-            $name = $line->isDevice() ? $line->item->imei : $line->item->accessory->name;
+            $warning = $line->purchase->warrantyWarning($return->sent_at);
 
-            return match (true) {
-                $end === null => "{$name} : sans garantie fournisseur",
-                $return->sent_at->copy()->startOfDay()->gt($end) => "{$name} : hors garantie depuis le ".$end->format('d/m/Y'),
-                default => null,
-            };
+            return $warning ? ($line->isDevice() ? $line->item->imei : $line->item->accessory->name)." : {$warning}" : null;
         })->filter()->values()->all();
+    }
+
+    /**
+     * Pourquoi cet appareil ne peut pas être renvoyé, ou null s'il peut l'être. Même règle pour la saisie d'un IMEI, le bouton
+     * de la fiche appareil et l'envoi. $purchase : sa facture, lue sans le filtre de boutique.
+     */
+    public static function refusal(User $actor, int $shopId, ?Device $device, ?Purchase $purchase, ?int $supplierId = null): ?string
+    {
+        return match (true) {
+            $device?->shop_id !== $shopId => 'IMEI introuvable dans le stock de cette boutique.',
+            ! in_array($device->status, self::RETURNABLE, true) => 'Cet appareil est « '.$device->status->label().' » : il ne peut pas être renvoyé.',
+            $device->origin !== DeviceOrigin::Achat || $device->purchase_id === null => "Cet appareil n'a pas été acheté à un fournisseur.",
+            $purchase === null => "Cet appareil vient de changer d'état. Recommencez.",
+            // Le compte est celui de la boutique qui a acheté : jamais nommée à un gérant.
+            $purchase->shop_id !== $shopId && ! $actor->isPatron() => 'Cet appareil doit être renvoyé par le patron.',
+            $supplierId !== null && $purchase->supplier_id !== $supplierId => "Cet appareil n'a pas été acheté chez ce fournisseur.",
+            default => null,
+        };
+    }
+
+    /**
+     * Accessoires de cette boutique qu'on peut encore renvoyer à ce fournisseur, facture par facture (la plus récente
+     * d'abord), avec la quantité de returnable() : trois requêtes, quel que soit le nombre de factures.
+     *
+     * @return list<array{purchase: Purchase, product: Product, available: int}>
+     */
+    public static function returnableAccessories(int $shopId, int $supplierId): array
+    {
+        $products = Product::withoutGlobalScope('shop')->where('shop_id', $shopId)->where('quantity', '>', 0)->with('accessory')->get()->keyBy('id');
+        $purchases = Purchase::withoutGlobalScope('shop')->where('shop_id', $shopId)->where('supplier_id', $supplierId)
+            ->orderByDesc('purchased_on')->orderByDesc('id')->get()->keyBy('id');
+        $type = (new Product)->getMorphClass();
+
+        $bought = StockMovement::withoutGlobalScope('shop')->where('type', MovementType::Achat)
+            ->where('document_type', (new Purchase)->getMorphClass())->whereIn('document_id', $purchases->keys())
+            ->where('item_type', $type)->whereIn('item_id', $products->keys())
+            ->groupBy('document_id', 'item_id')->toBase()->selectRaw('document_id, item_id, SUM(quantity) AS quantity')->get()->groupBy('document_id');
+        $gone = self::goneLines()->whereIn('purchase_id', $purchases->keys())->where('item_type', $type)
+            ->groupBy('purchase_id', 'item_id')->toBase()->selectRaw('purchase_id, item_id, SUM(quantity) AS quantity')->get()
+            ->mapWithKeys(fn ($row) => ["{$row->purchase_id}-{$row->item_id}" => (int) $row->quantity]);
+
+        return $purchases->flatMap(fn (Purchase $purchase) => $bought->get($purchase->id, collect())->map(fn ($row) => [
+            'purchase' => $purchase,
+            'product' => $products[$row->item_id],
+            'available' => min($products[$row->item_id]->quantity, (int) $row->quantity - $gone->get("{$purchase->id}-{$row->item_id}", 0)),
+        ]))->where('available', '>', 0)->values()->all();
+    }
+
+    /** @return Builder<SupplierReturnLine> lignes dont les pièces ne peuvent plus être renvoyées : en attente, en avoir ou jetées */
+    private static function goneLines(): Builder
+    {
+        return SupplierReturnLine::whereHas('supplierReturn', fn ($q) => $q->withoutGlobalScope('shop')->where('status', '!=', SupplierReturnStatus::Annule))
+            ->where(fn ($q) => $q->whereNull('outcome')->orWhere('outcome', SupplierReturnOutcome::Avoir)->orWhere('scrapped', true));
     }
 
     /** Un jeton d'une autre boutique est refusé : il ne donne jamais son retour. */
@@ -184,27 +229,11 @@ class SendSupplierReturn
      */
     private function sendDevice(User $actor, SupplierReturn $return, Collection $purchases, int $index, string $imei): array
     {
-        $refuse = fn (string $message) => throw new StockRuleViolation(["imeis.$index" => $message]);
-
         $device = Device::withoutGlobalScope('shop')
             ->where('shop_id', $return->shop_id)->where('imei', $imei)->lockForUpdate()->first();
-        if (! $device) {
-            $refuse('IMEI introuvable dans le stock de cette boutique.');
-        }
-        if (! in_array($device->status, self::RETURNABLE, true)) {
-            $refuse('Cet appareil est « '.$device->status->label().' » : il ne peut pas être renvoyé.');
-        }
-        if ($device->origin !== DeviceOrigin::Achat || $device->purchase_id === null) {
-            $refuse("Cet appareil n'a pas été acheté à un fournisseur.");
-        }
-
-        $purchase = $purchases[$device->purchase_id] ?? $refuse("Cet appareil vient de changer d'état. Recommencez.");
-        // Le compte est celui de la boutique qui a acheté : jamais nommée à un gérant.
-        if ($purchase->shop_id !== $return->shop_id && ! $actor->isPatron()) {
-            $refuse('Cet appareil doit être renvoyé par le patron.');
-        }
-        if ($purchase->supplier_id !== $return->supplier_id) {
-            $refuse("Cet appareil n'a pas été acheté chez ce fournisseur.");
+        $purchase = $device?->purchase_id ? $purchases->get($device->purchase_id) : null;
+        if ($refusal = self::refusal($actor, $return->shop_id, $device, $purchase, $return->supplier_id)) {
+            throw new StockRuleViolation(["imeis.$index" => $refusal]);
         }
 
         $previous = $device->status;

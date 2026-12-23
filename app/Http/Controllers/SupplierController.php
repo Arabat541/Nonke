@@ -90,6 +90,9 @@ class SupplierController extends Controller
                 ? SupplierPayment::where('supplier_id', $supplier->id)->with(['cashMovement', 'cancellation', 'user', 'shop'])
                     ->latest('id')->paginate(25, pageName: 'paiements')->withQueryString()
                 : null,
+            'returns' => $user->can('fournisseurs.retourner')
+                ? SupplierReturn::where('supplier_id', $supplier->id)->with('shop')->withPending()->latest('id')->paginate(25, pageName: 'retours')->withQueryString()
+                : null,
         ]);
     }
 

@@ -19,6 +19,7 @@ class SettingsRequest extends FormRequest
             'penalite_grace_jours' => ['required', 'integer', 'min:0', 'max:365'],
             'penalite_plafond' => ['nullable', 'integer', 'min:0'],
             'transfert_alerte_heures' => ['required', 'integer', 'min:1', 'max:720'],
+            'retour_fournisseur_alerte_jours' => ['required', 'integer', 'between:1,365'],
         ];
     }
 
@@ -50,6 +51,7 @@ class SettingsRequest extends FormRequest
             'penalite_grace_jours' => 'délai de grâce',
             'penalite_plafond' => 'plafond de la pénalité',
             'transfert_alerte_heures' => "délai d'alerte des transferts",
+            'retour_fournisseur_alerte_jours' => "délai d'alerte des retours fournisseur",
         ];
     }
 }

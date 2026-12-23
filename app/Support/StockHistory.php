@@ -12,6 +12,7 @@ use App\Models\Purchase;
 use App\Models\Sale;
 use App\Models\StockMovement;
 use App\Models\StockTransfer;
+use App\Models\SupplierReturn;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -48,11 +49,12 @@ class StockHistory
         $linkTransfers = $viewer->can('transferts.valider');
         $linkInventories = $viewer->can('inventaires.faire');
         $linkSales = $viewer->can('ventes.vendre');
+        $linkReturns = $viewer->can('fournisseurs.retourner');
 
         $movements = StockMovement::query()
             ->where('item_type', $item->getMorphClass())->where('item_id', $item->getKey())
             ->with(['document' => fn ($morph) => $morph->morphWith([StockTransfer::class => ['fromShop', 'toShop']])], 'user')->get()
-            ->map(function (StockMovement $m) use ($showCosts, $item, $linkTransfers, $linkInventories, $linkSales) {
+            ->map(function (StockMovement $m) use ($showCosts, $item, $linkTransfers, $linkInventories, $linkSales, $linkReturns) {
                 $parts = [];
                 if ($m->document instanceof Purchase) {
                     $parts[] = $m->document->supplier.($m->document->invoice_number ? ' · facture '.$m->document->invoice_number : '');
@@ -69,6 +71,9 @@ class StockHistory
                 }
                 if ($m->document instanceof Inventory && ! str_starts_with((string) $m->reason, 'Inventaire du')) {
                     $parts[] = 'Inventaire du '.($m->document->validated_at ?? $m->created_at)->format('d/m/Y');
+                }
+                if ($m->document instanceof SupplierReturn && $linkReturns) {
+                    $parts[] = $m->document->number;
                 }
                 if ($m->reason) {
                     $parts[] = $m->reason;
@@ -90,6 +95,7 @@ class StockHistory
                         $m->document instanceof StockTransfer && $linkTransfers => route('transferts.show', $m->document),
                         $m->document instanceof Sale && $linkSales => route('ventes.show', $m->document),
                         $m->document instanceof AfterSale && $linkSales => route('sav.show', $m->document),
+                        $m->document instanceof SupplierReturn && $linkReturns => route('retours-fournisseur.show', $m->document),
                         $m->document instanceof Inventory && $linkInventories => route('inventaires.show', $m->document),
                         default => null,
                     },
