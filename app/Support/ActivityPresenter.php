@@ -11,6 +11,7 @@ use App\Enums\ExpenseRhythm;
 use App\Enums\SupplierPaymentSource;
 use App\Models\PhoneModel;
 use App\Models\Shop;
+use Illuminate\Support\Carbon;
 
 /**
  * Rend lisibles les lignes du journal : libellés français des champs et des valeurs.
@@ -58,6 +59,7 @@ class ActivityPresenter
     private const GAPS = [
         'perdu' => ['perdu', 'perdus'], 'retrouve' => ['retrouvé', 'retrouvés'],
         'ajuste' => ['ajusté', 'ajustés'], 'inconnu' => ['IMEI inconnu', 'IMEI inconnus'],
+        'sorti' => ['sorti sans effet', 'sortis sans effet'], 'non_verifie' => ['non vérifié', 'non vérifiés'],
     ];
 
     private const MONEY = ['sale_price', 'acquisition_cost', 'average_cost'];
@@ -120,7 +122,7 @@ class ActivityPresenter
             return self::afterSaleRows($properties);
         }
 
-        // Paiements ; une fiche créée ou modifiée suit la règle générale, avec les champs avant et après.
+        // Paiements et retours ; une fiche créée ou modifiée suit la règle générale, avec les champs avant et après.
         if ($logName === 'fournisseur' && ! isset($properties['attributes'])) {
             return self::supplierRows($properties);
         }
@@ -292,7 +294,8 @@ class ActivityPresenter
     }
 
     /**
-     * Compte fournisseur : fournisseur, facture, source, lieu, moyen, montant, motif, solde du compte avant et après.
+     * Compte et retours fournisseur : document, articles et leur stock avant et après, paiement, motif, solde du compte.
+     * La réponse du fournisseur (`outcome`) est déjà dans la phrase du journal.
      *
      * @return list<array{label: string, old: string, new: string}>
      */
@@ -306,7 +309,23 @@ class ActivityPresenter
         };
 
         $add('Fournisseur', $properties['supplier'] ?? null);
+        $add('Retour', $properties['number'] ?? null);
         $add('Facture', $properties['invoice_number'] ?? null);
+        // Avant → après seulement si la valeur change : un avoir ou une pièce jetée ne touche pas au stock.
+        $change = fn (string $label, string $before, string $after) => $add($label, $after, $before === $after ? '' : $before);
+        foreach ($properties['devices'] ?? [] as $device) {
+            $change('IMEI '.$device['imei'], self::value('status', $device['status_before']), self::value('status', $device['status_after']));
+        }
+        foreach ($properties['accessories'] ?? [] as $line) {
+            $change("{$line['accessory']} × {$line['quantity']}", $line['stock_before'].' en stock', $line['stock_after'].' en stock');
+        }
+        $add('Pièces jetées', ! empty($properties['scrapped']) ? 'Oui' : null);
+        if ($replacement = $properties['replacement'] ?? null) {
+            $add('Remplaçant', 'IMEI '.$replacement['imei'].' · '.self::value('condition', $replacement['condition']));
+        }
+        if (isset($properties['repair_cost_before'], $properties['repair_cost_after'])) {
+            $change('Coût de réparation', fcfa((int) $properties['repair_cost_before']), fcfa((int) $properties['repair_cost_after']));
+        }
         $add('Source', isset($properties['source']) ? SupplierPaymentSource::tryFrom($properties['source'])?->label() : null);
         $add('Lieu', isset($properties['place']) ? CashPlace::tryFrom($properties['place'])?->label() : null);
         $add('Moyen', isset($properties['bucket']) ? CashBucket::tryFrom($properties['bucket'])?->label() : null);
@@ -333,6 +352,7 @@ class ActivityPresenter
             $key === 'condition' => DeviceCondition::tryFrom((string) $value)?->label() ?? (string) $value,
             $key === 'status' => DeviceStatus::tryFrom((string) $value)?->label() ?? (string) $value,
             in_array($key, ['phone', 'phone2', 'phone_1', 'phone_2'], true) => Phone::format((string) $value),
+            $key === 'archived_at' => Carbon::parse($value)->timezone(config('app.timezone'))->format('d/m/Y H:i'),
             is_array($value) => implode(', ', $value),
             default => (string) $value,
         };

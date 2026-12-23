@@ -96,6 +96,11 @@ class SupplierAnswerTest extends TestCase
         return StockMovement::withoutGlobalScopes()->latest('id')->first();
     }
 
+    private function lastLog(Outcome $outcome): array
+    {
+        return Activity::withoutGlobalScopes()->where('description', 'Réponse du fournisseur : '.$outcome->label())->latest('id')->firstOrFail()->properties->toArray();
+    }
+
     private function assertAllHolds(): void
     {
         $this->assertAccountsHold();
@@ -236,6 +241,10 @@ class SupplierAnswerTest extends TestCase
         $this->assertSame(DeviceStatus::Rendu, $old->fresh()->status);
         $this->assertSame($entries, $this->entries());
         $this->assertSame(SupplierReturnStatus::Clos, $line->supplierReturn()->sole()->status);
+        $log = $this->lastLog(Outcome::Remplacement);
+        $this->assertEquals(['imei' => self::NEW_IMEI, 'condition' => 'occasion'], $log['replacement']);
+        $this->assertEquals([['imei' => $old->imei, 'status_before' => 'retour_fournisseur', 'status_after' => 'rendu']], $log['devices']);
+        $this->assertArrayNotHasKey('amount', $log);
         $this->assertAllHolds();
     }
 
@@ -307,11 +316,16 @@ class SupplierAnswerTest extends TestCase
         $entry = SupplierLedgerEntry::withoutGlobalScopes()->where('type', SupplierEntryType::FraisReparation)->sole();
         $this->assertSame([15000, $line->purchase_id], [$entry->amount, $entry->purchase_id]);
         $this->assertTrue($entry->document->is($line->supplierReturn));
+        $log = $this->lastLog(Outcome::Repare);
+        $this->assertSame([5000, 20000, 15000, 100000, 115000],
+            [$log['repair_cost_before'], $log['repair_cost_after'], $log['amount'], $log['balance_before'], $log['balance_after']]);
+        $this->assertEquals([['imei' => $line->item->imei, 'status_before' => 'retour_fournisseur', 'status_after' => 'pret_a_vendre']], $log['devices']);
 
         $line = $this->sentDevice();
         $entries = $this->entries();
         $this->answer($line, Outcome::Repare, ['repair_fee' => 0]);
         $this->assertSame([DeviceStatus::EnStock, 0], [$this->device($line->item_id)->status, $this->device($line->item_id)->repair_cost]);
+        $this->assertArrayNotHasKey('repair_cost_before', $this->lastLog(Outcome::Repare));
         $this->assertSame($entries, $this->entries());
         $this->assertAllHolds();
     }
@@ -331,6 +345,9 @@ class SupplierAnswerTest extends TestCase
         $this->answer($kept, Outcome::Refuse);
         $this->assertSame(10, $this->product($kept)->quantity);
         $this->assertSame([MovementType::RetourFournisseur, 5], [$this->lastMovement()->type, $this->lastMovement()->quantity]);
+        $log = $this->lastLog(Outcome::Refuse);
+        $this->assertEquals([['accessory' => $kept->item->accessory->name, 'quantity' => 5, 'stock_before' => 5, 'stock_after' => 10]], $log['accessories']);
+        $this->assertArrayNotHasKey('scrapped', $log);
 
         $scrapped = $this->sentAccessory();
         $answer = $this->answer($scrapped, Outcome::Refuse, ['scrapped' => true, 'note' => 'Brûlés']);
@@ -338,6 +355,9 @@ class SupplierAnswerTest extends TestCase
         $this->assertSame(5, $this->product($scrapped)->quantity);
         $this->assertSame([MovementType::Perte, 0, '5 pièces jetées : Brûlés'],
             [$this->lastMovement()->type, $this->lastMovement()->quantity, $this->lastMovement()->reason]);
+        $log = $this->lastLog(Outcome::Refuse);
+        $this->assertSame([true, 'Brûlés'], [$log['scrapped'], $log['note']]);
+        $this->assertEquals([['accessory' => $scrapped->item->accessory->name, 'quantity' => 5, 'stock_before' => 5, 'stock_after' => 5]], $log['accessories']);
         $this->assertAllHolds();
     }
 

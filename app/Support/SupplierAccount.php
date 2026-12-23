@@ -59,8 +59,8 @@ class SupplierAccount
 
     /**
      * Totaux des comptes d'une boutique ou de toutes, groupés par `shop_id` ou `supplier_id` : `due` (reste dû), `late`
-     * (part en retard) et `credit` (avoir disponible). Dette et avoir restent séparés : ceux de deux boutiques ne se
-     * compensent pas.
+     * (part en retard), `soon` (part à payer d'aujourd'hui à J+7) et `credit` (avoir disponible). Dette et avoir
+     * restent séparés : ceux de deux boutiques ne se compensent pas.
      *
      * @return Builder<SupplierLedgerEntry>
      */
@@ -72,6 +72,7 @@ class SupplierAccount
             ->groupBy("e.{$column}")->select("e.{$column}")
             ->selectRaw('SUM(CASE WHEN e.purchase_id IS NOT NULL THEN e.amount ELSE 0 END) AS due')
             ->selectRaw('SUM(CASE WHEN p.due_on < ? THEN e.amount ELSE 0 END) AS late', [today()->toDateString()])
+            ->selectRaw('SUM(CASE WHEN p.due_on BETWEEN ? AND ? THEN e.amount ELSE 0 END) AS soon', [today()->toDateString(), today()->addDays(7)->toDateString()])
             ->selectRaw('-SUM(CASE WHEN e.purchase_id IS NULL THEN e.amount ELSE 0 END) AS credit');
     }
 

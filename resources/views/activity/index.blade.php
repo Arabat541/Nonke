@@ -56,8 +56,9 @@
                             <span class="font-medium">{{ $activity->causer?->name ?? 'Système' }}</span>
                             <span class="text-slate-500">·</span>
                             {{ ActivityPresenter::headline($activity->log_name, $activity->description, $activity->event) }}
-                            @if ($activity->subject && $activity->log_name !== 'reglages')
-                                <span class="text-slate-600">— {{ $activity->subject instanceof \App\Models\Shop ? $activity->subject->displayName() : ($activity->subject instanceof \App\Models\Sale ? $activity->subject->displayNumber() : ($activity->subject->name ?? '')) }}</span>
+                            @php $subject = $activity->log_name === 'reglages' ? null : $activity->subject; @endphp
+                            @if ($name = $subject instanceof \App\Models\Shop ? $subject->displayName() : ($subject instanceof \App\Models\Sale ? $subject->displayNumber() : $subject?->name))
+                                <span class="text-slate-600">— {{ $name }}</span>
                             @endif
                         </p>
                         <p class="tabular text-xs text-slate-500">

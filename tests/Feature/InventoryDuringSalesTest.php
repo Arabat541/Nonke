@@ -12,11 +12,13 @@ use App\Actions\Stock\RecordInventoryCount;
 use App\Actions\Stock\RecordInventoryScan;
 use App\Actions\Stock\ReviewInventory;
 use App\Actions\Stock\ValidateInventory;
+use App\Actions\Suppliers\AnswerSupplierReturnLine;
 use App\Enums\CashBucket;
 use App\Enums\CashPlace;
 use App\Enums\DeviceStatus;
 use App\Enums\MovementType;
 use App\Enums\SaleStatus;
+use App\Enums\SupplierReturnOutcome;
 use App\Exceptions\StockRuleViolation;
 use App\Models\Accessory;
 use App\Models\AfterSale;
@@ -26,23 +28,24 @@ use App\Models\InventoryCount;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\StockMovement;
+use App\Models\SupplierReturn;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use Tests\Feature\Concerns\BuildsSales;
+use Tests\Feature\Concerns\BuildsSupplierReturns;
 use Tests\TestCase;
 
 /** Ventes pendant un inventaire ouvert : la validation corrige ce qui a bougé depuis le comptage. */
 class InventoryDuringSalesTest extends TestCase
 {
-    use BuildsSales, RefreshDatabase;
+    use BuildsSupplierReturns, RefreshDatabase;
 
     private Product $coque;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->setUpSales();
+        $this->setUpSupplierReturns();
         $this->coque = $this->productIn($this->a, null, 10);
     }
 
@@ -552,5 +555,119 @@ class InventoryDuringSalesTest extends TestCase
         $this->assertSame(DeviceStatus::AReparer, $phone->fresh()->status);
         $this->assertSame(0, $this->adjustments());
         $this->assertFalse(StockMovement::withoutGlobalScopes()->where('type', MovementType::Perte)->exists());
+    }
+
+    private function answer(SupplierReturn $return, SupplierReturnOutcome $outcome): void
+    {
+        $this->actAs($this->gerantA);
+        foreach ($return->lines()->orderBy('id')->get() as $line) {
+            app(AnswerSupplierReturnLine::class)->handle($this->gerantA, $line, $outcome, ['idempotency_key' => (string) Str::uuid()]);
+        }
+    }
+
+    private function movements(): int
+    {
+        return StockMovement::withoutGlobalScopes()->count();
+    }
+
+    public function test_appareil_chez_le_fournisseur_lu_est_sorti(): void
+    {
+        [$scanned, $away] = [$this->boughtDevice(), $this->boughtDevice()];
+        // Un premier retour annulé : c'est le numéro du retour en cours qui compte.
+        $this->cancel($this->sendBack([$scanned->imei]));
+        $return = $this->sendBack([$scanned->imei, $away->imei]);
+        $this->assertSame('ABG-R0002', $return->number);
+
+        $inventory = $this->open();
+        $this->countCoques($inventory, 10);
+        $this->scan($inventory, $scanned->imei);
+
+        $lines = $this->review($inventory);
+        $line = $this->line($lines, 'device', $scanned->id);
+        $this->assertSame(['sorti', 'Chez le fournisseur : ABG-R0002', 0, 1, 0],
+            [$line['outcome'], $line['label'], $line['expected'], $line['counted'], $line['difference']]);
+        $this->assertNotContains($away->imei, array_column($lines, 'imei'));
+        $this->assertNotContains('inconnu', array_column($lines, 'outcome'));
+
+        $movements = $this->movements();
+        $this->validate($inventory);
+        $this->assertSame($movements, $this->movements());
+        foreach ([$scanned, $away] as $device) {
+            $this->assertSame(DeviceStatus::RetourFournisseur, $device->fresh()->status);
+        }
+        $this->assertFalse($inventory->lines()->where('imei', $away->imei)->exists());
+
+        // Résultat figé : la réponse du fournisseur, donnée ensuite, ne change pas ce qu'on relit.
+        $this->answer($return, SupplierReturnOutcome::Repare);
+        $this->get(route('inventaires.show', $inventory))->assertOk()
+            ->assertSeeInOrder(['Chez le fournisseur : ABG-R0002', $scanned->imei, 'Sans effet sur le stock']);
+    }
+
+    /** Un avoir reste possible pendant le comptage : l'appareil devient « rendu » sans aucun mouvement de stock. */
+    public function test_avoir_accorde_pendant_l_inventaire(): void
+    {
+        $before = $this->boughtDevice();
+        $after = $this->boughtDevice();
+        $away = $this->boughtDevice();
+        $return = $this->sendBack([$before->imei, $after->imei, $away->imei]);
+
+        $inventory = $this->open();
+        $this->countCoques($inventory, 10);
+        $this->scan($inventory, $before->imei);
+        $this->answer($return, SupplierReturnOutcome::Avoir);
+        $this->scan($inventory, $after->imei);
+
+        $lines = $this->review($inventory);
+        foreach ([$before, $after] as $device) {
+            $line = $this->line($lines, 'device', $device->id);
+            $this->assertSame(['sorti', 'Rendu au fournisseur : ABG-R0001', 0], [$line['outcome'], $line['label'], $line['difference']]);
+        }
+        $this->assertNotContains($away->imei, array_column($lines, 'imei'));
+
+        $movements = $this->movements();
+        $this->validate($inventory);
+        $this->assertSame($movements, $this->movements());
+        foreach ([$before, $after, $away] as $device) {
+            $this->assertSame(DeviceStatus::Rendu, $device->fresh()->status);
+        }
+        $this->assertSame(2, $inventory->lines()->where('outcome', 'sorti')->where('difference', 0)->count());
+        $this->assertSame(0, $inventory->lines()->whereIn('outcome', ['inconnu', 'perdu', 'retrouve', 'non_verifie'])->count());
+    }
+
+    public function test_inventaire_s_ouvre_avec_un_retour_en_cours(): void
+    {
+        $this->sendBack([$this->boughtDevice()->imei]);
+
+        $this->assertTrue($this->open()->isOpen());
+    }
+
+    /** L'appareil d'une autre boutique, chez le fournisseur ou rendu, reste un IMEI inconnu : rien ne dit où il est. */
+    public function test_retour_d_une_autre_boutique_ne_revele_rien(): void
+    {
+        $device = $this->boughtDevice(purchase: ['shop_id' => $this->b->id]);
+        $return = $this->sendBack([$device->imei], actor: $this->gerantB);
+
+        $inventory = $this->open();
+        $this->scan($inventory, $device->imei);
+
+        $line = collect($this->review($inventory))->firstWhere('imei', $device->imei);
+        $this->assertSame(['inconnu', null], [$line['outcome'], $line['item_id']]);
+        $this->get(route('inventaires.review', $inventory))->assertOk()->assertSee($device->imei)
+            ->assertDontSee($return->number)->assertDontSee('Chez le fournisseur')->assertDontSee('Ville Beta');
+    }
+
+    public function test_lien_vers_le_retour_selon_le_droit(): void
+    {
+        $device = $this->boughtDevice();
+        $return = $this->sendBack([$device->imei]);
+        $inventory = $this->open();
+        $this->scan($inventory, $device->imei);
+        $link = 'href="'.route('retours-fournisseur.show', $return).'"';
+
+        $this->get(route('inventaires.review', $inventory))->assertOk()->assertSee($return->number)->assertSee($link, false);
+
+        $this->gerantA->revokePermissionTo('fournisseurs.retourner');
+        $this->actAs($this->gerantA->fresh());
+        $this->get(route('inventaires.review', $inventory))->assertOk()->assertSee('Chez le fournisseur : '.$return->number)->assertDontSee($link, false);
     }
 }

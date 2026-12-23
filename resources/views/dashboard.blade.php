@@ -52,6 +52,28 @@
         </section>
     @endif
 
+    @if ($suppliers['soon'] > 0 || $suppliers['lateCount'] > 0 || $suppliers['returnsAlert'] > 0)
+        <section class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Fournisseurs">
+            @if ($suppliers['soon'] > 0)
+                <a href="{{ route('fournisseurs.index', ['tri' => 'solde']) }}" class="rounded-field border border-amber-200 bg-amber-50 px-4 py-3 text-amber-900 hover:bg-amber-100">
+                    <p class="text-sm">À payer dans les 7 jours</p>
+                    <p class="text-lg font-semibold tabular">{{ fcfa($suppliers['soon']) }}</p>
+                </a>
+            @endif
+            @if ($suppliers['lateCount'] > 0)
+                <a href="{{ route('arrivages.index', ['etat' => 'en_retard']) }}" class="rounded-field border border-red-200 bg-red-50 px-4 py-3 text-red-900 hover:bg-red-100">
+                    <p class="flex flex-wrap items-baseline gap-x-2"><span class="text-sm">Fournisseurs en retard</span> <span class="text-2xl font-semibold tabular">{{ $suppliers['lateCount'] }}</span></p>
+                    <p class="text-sm tabular">{{ fcfa($suppliers['late']) }}</p>
+                </a>
+            @endif
+            @if ($suppliers['returnsAlert'] > 0)
+                <a href="{{ route('retours-fournisseur.index') }}" class="rounded-field border border-red-200 bg-red-50 px-4 py-3 text-red-900 hover:bg-red-100">
+                    <p class="flex flex-wrap items-baseline gap-x-2"><span class="text-sm">Retours fournisseur en alerte</span> <span class="text-2xl font-semibold tabular">{{ $suppliers['returnsAlert'] }}</span></p>
+                </a>
+            @endif
+        </section>
+    @endif
+
     <section class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3" aria-label="Stock">
         <a href="{{ route('stock.devices') }}" class="rounded-field border border-slate-200 bg-white px-4 py-3 hover:bg-slate-50">
             <p class="text-2xl font-semibold text-slate-900 tabular">{{ $stock['devices'] }}</p>

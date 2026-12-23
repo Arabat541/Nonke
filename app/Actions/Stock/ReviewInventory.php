@@ -5,6 +5,7 @@ namespace App\Actions\Stock;
 use App\Enums\DeviceStatus;
 use App\Enums\MovementType;
 use App\Enums\SaleStatus;
+use App\Enums\SupplierReturnStatus;
 use App\Models\Accessory;
 use App\Models\AfterSale;
 use App\Models\Device;
@@ -13,6 +14,8 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\StockMovement;
+use App\Models\SupplierReturn;
+use App\Models\SupplierReturnLine;
 
 /**
  * Compare le comptage au stock actuel de la boutique, sans rien écrire.
@@ -24,6 +27,8 @@ use App\Models\StockMovement;
  * - Appareil perdu de cette boutique, lu : « retrouvé ».
  * - Appareil de cette boutique lu, réservé (même avant l'ouverture) ou vendu pendant l'inventaire (mouvement depuis l'ouverture) : « sorti », sans effet, avec le numéro de la vente.
  * - Remplaçant donné en échange SAV pendant l'inventaire, lu : « sorti » aussi, avec le numéro du SAV.
+ * - Appareil renvoyé au fournisseur par cette boutique, lu : « sorti », avec le numéro du retour. Il peut devenir « rendu »
+ *   pendant l'inventaire, car un avoir n'écrit aucun mouvement. Non lu : absent des lignes, jamais « perdu ».
  * - IMEI lu inconnu, d'une autre boutique, ou vendu sans vente enregistrée : « inconnu », sans effet.
  * - Accessoire de la boutique : compté (0 s'il n'a pas été compté) + mouvements depuis le comptage (`moved`)
  *   contre la quantité en stock. Sans repère (inventaire ouvert avant la mise à jour) : pas de correction.
@@ -36,7 +41,7 @@ class ReviewInventory
 
     /**
      * @return list<array{item_type: string, item_id: ?int, accessory_id: ?int, label: string, imei: ?string,
-     *     expected: int, counted: int, moved: int, difference: int, outcome: string, reason: ?string, unit_cost: int}>
+     *     expected: int, counted: int, moved: int, difference: int, outcome: string, reason: ?string, unit_cost: int, return_id?: int}>
      */
     public function handle(Inventory $inventory): array
     {
@@ -61,12 +66,13 @@ class ReviewInventory
         }
 
         $found = Device::withoutGlobalScope('shop')->with('phoneModel')
-            ->where('shop_id', $inventory->shop_id)->whereIn('status', [DeviceStatus::Perdu, DeviceStatus::Reserve, DeviceStatus::Vendu])
+            ->where('shop_id', $inventory->shop_id)->whereIn('status', [DeviceStatus::Perdu, DeviceStatus::Reserve, DeviceStatus::Vendu, DeviceStatus::RetourFournisseur, DeviceStatus::Rendu])
             ->whereIn('imei', $scans->keys())->get()->keyBy('imei');
 
         $movedFound = $this->movedDeviceIds($inventory, $found->where('status', DeviceStatus::Vendu)->pluck('id')->all());
         $sales = $this->salesOf($inventory, $found->filter(fn ($d) => $d->status === DeviceStatus::Reserve || isset($movedFound[$d->id]))->pluck('id')->all());
         $exchanges = $this->exchangesOf($inventory, array_keys($movedFound));
+        $returns = $this->returnsOf($inventory, $found->whereIn('status', [DeviceStatus::RetourFournisseur, DeviceStatus::Rendu])->pluck('id')->all());
 
         foreach ($scans as $imei => $scan) {
             $device = $found[$imei] ?? null;
@@ -78,6 +84,10 @@ class ReviewInventory
                 // Avant la vente : un remplaçant déjà vendu puis repris garde son ancienne ligne de vente.
                 isset($exchanges[$device?->id]) => ['label' => 'Échangé en SAV : '.$exchanges[$device->id]] + $this->deviceLine($device, 1, 'sorti'),
                 $sale !== null => ['label' => 'Vendu ou réservé : '.$sale->displayNumber()] + $this->deviceLine($device, 1, 'sorti'),
+                isset($returns[$device?->id]) => [
+                    'label' => $device->status->label().' : '.$returns[$device->id]->number,
+                    'return_id' => $returns[$device->id]->id,
+                ] + $this->deviceLine($device, 1, 'sorti'),
                 default => ['item_type' => 'imei', 'item_id' => null, 'accessory_id' => null, 'label' => 'IMEI inconnu dans le stock de cette boutique',
                     'imei' => $imei, 'expected' => 0, 'counted' => 1, 'moved' => 0, 'difference' => 1, 'outcome' => 'inconnu', 'reason' => null, 'unit_cost' => 0],
             };
@@ -192,6 +202,23 @@ class ReviewInventory
 
         return AfterSale::withoutGlobalScopes()->where('shop_id', $inventory->shop_id)->whereIn('id', $exits->pluck('document_id'))
             ->pluck('number', 'replacement_device_id')->all();
+    }
+
+    /**
+     * Dernier retour fournisseur, non annulé, de chaque appareil, même boutique : pas de fuite.
+     *
+     * @param  list<int>  $deviceIds  appareils chez le fournisseur ou rendus
+     * @return array<int, SupplierReturn> indexé par id d'appareil
+     */
+    private function returnsOf(Inventory $inventory, array $deviceIds): array
+    {
+        if ($deviceIds === []) {
+            return [];
+        }
+
+        return SupplierReturnLine::with('supplierReturn')->where('item_type', 'device')->whereIn('item_id', $deviceIds)
+            ->whereHas('supplierReturn', fn ($q) => $q->where('shop_id', $inventory->shop_id)->where('status', '!=', SupplierReturnStatus::Annule))
+            ->orderBy('id')->get()->keyBy('item_id')->map->supplierReturn->all();
     }
 
     /**
