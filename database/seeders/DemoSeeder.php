@@ -12,6 +12,9 @@ use App\Actions\Cash\CloseCash;
 use App\Actions\Cash\CountCash;
 use App\Actions\Cash\ReviewCashCount;
 use App\Actions\CreateUser;
+use App\Actions\Credits\RecordCredit;
+use App\Actions\Credits\RecordCreditPayment;
+use App\Actions\Credits\SignCredit;
 use App\Actions\Sales\CancelSale;
 use App\Actions\Sales\RecordSale;
 use App\Actions\Stock\FinishDeviceRepair;
@@ -35,7 +38,9 @@ use App\Enums\ExpenseRhythm;
 use App\Enums\SupplierPaymentSource;
 use App\Enums\SupplierReturnOutcome;
 use App\Models\Accessory;
+use App\Models\CreditPlan;
 use App\Models\Customer;
+use App\Models\CustomerIdentity;
 use App\Models\DeductionRule;
 use App\Models\Device;
 use App\Models\PhoneModel;
@@ -50,6 +55,7 @@ use App\Support\TradeInForm;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use RuntimeException;
 
@@ -59,7 +65,8 @@ use RuntimeException;
  * dans la première boutique : une caisse clôturée avant-hier, une caisse comptée à vérifier, deux dépenses récurrentes
  * (une approuvée, une à approuver par le patron), un arrivage partiellement payé, un SAV par décision,
  * trois fournisseurs avec une facture payée comptant, une en retard, un retour clos par un avoir et un retour en cours,
- * les déductions du troc, deux trocs payés (un ancien téléphone à réparer, l'autre réparé et en vente) et un troc à valider. Mot de passe de tous les comptes : « password ».
+ * les déductions du troc, deux trocs payés (un ancien téléphone à réparer, l'autre réparé et en vente) et un troc à valider ;
+ * des crédits : un soldé, un en retard et un en cours dans la seconde boutique, un à signer dans la première. Mot de passe de tous les comptes : « password ».
  *
  *   php artisan migrate:fresh --seed && php artisan db:seed --class=DemoSeeder
  */
@@ -105,7 +112,75 @@ class DemoSeeder extends Seeder
         $this->seedSuppliers($patron, $recordPurchase, $shopIds[0]);
         $this->seedTradeIns($patron, $recordPurchase, $shopIds[0]);
         $this->seedCashAndAfterSales($patron, $recordPurchase, $shopIds[0]);
+        $this->seedCredits($patron, $recordPurchase, $shopIds);
         Carbon::setTestNow();
+        Auth::logout();
+    }
+
+    /**
+     * Étape 8, par les actions. Dans la seconde boutique : un crédit soldé en avance, un en retard avec sa pénalité, un
+     * hebdomadaire à jour. Dans la première, daté d'aujourd'hui : un crédit préparé, contrat à faire signer.
+     *
+     * @param  list<int>  $shopIds
+     */
+    private function seedCredits(User $patron, RecordPurchase $recordPurchase, array $shopIds): void
+    {
+        $today = Carbon::now()->addDay()->setTime(8, 0);
+        $model = PhoneModel::where('name', 'Galaxy A15')->value('id');
+        $supplier = Supplier::where('name', 'Grossiste Adjamé')->value('id');
+
+        $prepare = function (int $n, int $shopId, Carbon $date, string $name, array $terms) use ($patron, $recordPurchase, $model, $supplier): CreditPlan {
+            Carbon::setTestNow($date);
+            $this->actAs($patron);
+            $imei = (string) (352099500000000 + $n);
+            $recordPurchase->handle($patron, [
+                'shop_id' => $shopId, 'supplier_id' => $supplier, 'invoice_number' => 'F-CR'.$n,
+                'purchased_on' => now()->toDateString(), 'idempotency_key' => (string) Str::uuid(), 'accessories' => [],
+                'devices' => [['phone_model_id' => $model, 'imei' => $imei, 'condition' => 'neuf', 'acquisition_cost' => 100000,
+                    'sale_price' => 150000, 'storage' => '128 Go', 'color' => 'Bleu']],
+                'settlement' => ['mode' => 'entier', 'source' => 'banque', 'reference' => 'VIR-CR'.$n],
+            ]);
+            $customer = Customer::create(['name' => $name, 'phone' => '050505051'.$n, 'address' => 'Quartier Dioulakro', 'origin_shop_id' => $shopId]);
+            CustomerIdentity::create(['shop_id' => $shopId, 'customer_id' => $customer->id, 'type' => 'cni', 'number' => 'CI00000000'.$n,
+                'issued_on' => now()->subYears(2)->toDateString(), 'expires_on' => now()->addYears(8)->toDateString(),
+                'photo_path' => $this->demoPhoto("boutiques/{$shopId}/identites/demo-{$n}.png"), 'user_id' => $patron->id]);
+
+            $seller = User::where('shop_id', $shopId)->whereHas('roles', fn ($q) => $q->where('name', 'vendeur'))->firstOrFail();
+            $this->actAs($seller);
+
+            return app(RecordCredit::class)->handle($seller, $terms + [
+                'shop_id' => $shopId, 'idempotency_key' => (string) Str::uuid(), 'customer_id' => $customer->id, 'imei' => $imei,
+                'warranty_days' => 90, 'discount' => 0, 'accessories' => [], 'deposit' => 60000, 'rhythm' => 'mensuel', 'installment_amount' => 30000,
+                'reference_name' => 'Kouamé Adjoua', 'reference_phone' => '0505050520', 'reference_link' => 'Sœur',
+            ]);
+        };
+        $sign = fn (CreditPlan $plan) => app(SignCredit::class)->handle(Auth::user(), $plan, [['method' => 'especes', 'amount' => $plan->deposit]],
+            [$this->demoPhoto("boutiques/{$plan->shop_id}/contrats/demo-{$plan->id}.png")]);
+        $pay = function (CreditPlan $plan, Carbon $date, int $amount): void {
+            Carbon::setTestNow($date);
+            app(RecordCreditPayment::class)->handle(Auth::user(), $plan, $amount, [['method' => 'especes', 'amount' => $amount]], (string) Str::uuid());
+        };
+
+        $settled = $sign($prepare(1, $shopIds[1], $today->copy()->subDays(65), 'Yao Estelle', []));
+        $pay($settled, $today->copy()->subDays(50), 90000);
+
+        $sign($prepare(2, $shopIds[1], $today->copy()->subDays(45), 'Bamba Issouf', []));
+
+        $weekly = $sign($prepare(3, $shopIds[1], $today->copy()->subDays(17), 'N\'Guessan Paul', ['rhythm' => 'hebdomadaire', 'installment_amount' => 10000]));
+        $pay($weekly, $today->copy()->subDays(10), 10000);
+        $pay($weekly, $today->copy()->subDays(3), 10000);
+
+        $prepare(4, $shopIds[0], $today, 'Coulibaly Salimata', []);
+    }
+
+    /** Image vide à la place d'une vraie photo ; rien n'est écrit pendant les tests. */
+    private function demoPhoto(string $path): string
+    {
+        if (! app()->runningUnitTests()) {
+            Storage::disk('local')->put($path, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+        }
+
+        return $path;
     }
 
     /**

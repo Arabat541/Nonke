@@ -5,6 +5,8 @@ namespace App\Enums;
 enum CashMovementType: string
 {
     case Vente = 'vente';
+    case Acompte = 'acompte';
+    case Echeance = 'echeance';
     case Remboursement = 'remboursement';
     case ComplementSav = 'complement_sav';
     case Fournisseur = 'fournisseur';
@@ -26,6 +28,8 @@ enum CashMovementType: string
     {
         return match ($this) {
             self::Vente => 'Vente',
+            self::Acompte => 'Acompte de crédit',
+            self::Echeance => 'Échéance de crédit',
             self::Remboursement => 'Remboursement',
             self::ComplementSav => 'Complément SAV',
             self::Fournisseur => 'Paiement fournisseur',

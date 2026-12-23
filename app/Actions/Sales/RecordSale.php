@@ -8,10 +8,8 @@ use App\Enums\DeviceStatus;
 use App\Enums\PaymentKind;
 use App\Enums\SaleStatus;
 use App\Exceptions\StockRuleViolation;
-use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
-use App\Support\DiscountSplit;
 use App\Support\Imei;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
@@ -120,24 +118,9 @@ class RecordSale
             'idempotency_key' => $data['idempotency_key'],
         ]);
 
-        $shares = DiscountSplit::split($lineTotals, $discount);
-        foreach ($lines as $key => $line) {
-            $item = $sale->items()->create([
-                'item_type' => $line['model']->getMorphClass(),
-                'item_id' => $line['model']->id,
-                'quantity' => $line['quantity'],
-                'unit_price' => $line['unit_price'],
-                'discount_share' => $shares[$key],
-                'line_total' => $lineTotals[$key] - $shares[$key],
-                'unit_cost' => $line['unit_cost'],
-                'previous_status' => $line['previous_status'],
-                'label' => $line['label'],
-            ]);
-
-            $this->takeOut($actor, $sale, $item,
-                $paidNow ? DeviceStatus::Vendu : DeviceStatus::Reserve,
-                $paidNow ? null : 'Vente en attente de validation');
-        }
+        $this->addLines($actor, $sale, $lines, $discount,
+            $paidNow ? DeviceStatus::Vendu : DeviceStatus::Reserve,
+            $paidNow ? null : 'Vente en attente de validation');
 
         if ($paidNow) {
             $this->assignNumber($sale);
@@ -174,54 +157,5 @@ class RecordSale
         }
 
         return $seen;
-    }
-
-    /** @return list<array{product_id: int, quantity: int}> */
-    private function checkAccessories(array $accessories): array
-    {
-        $clean = [];
-        $seen = [];
-        foreach (array_values($accessories) as $index => $line) {
-            $productId = (int) ($line['product_id'] ?? 0);
-            $quantity = $line['quantity'] ?? null;
-
-            if (! is_numeric($quantity) || (int) $quantity != $quantity || (int) $quantity < 1) {
-                throw new StockRuleViolation(["accessories.$index.quantity" => 'La quantité doit être au moins 1.']);
-            }
-            if (in_array($productId, $seen, true)) {
-                throw new StockRuleViolation(["accessories.$index.product_id" => 'Cet accessoire est déjà dans le panier.']);
-            }
-            $seen[] = $productId;
-            $clean[] = ['product_id' => $productId, 'quantity' => (int) $quantity];
-        }
-
-        return $clean;
-    }
-
-    private function productLine(int $shopId, int $index, array $line): array
-    {
-        $product = Product::withoutGlobalScope('shop')
-            ->where('shop_id', $shopId)->whereKey($line['product_id'])->lockForUpdate()->first();
-
-        if (! $product) {
-            throw new StockRuleViolation(["accessories.$index.product_id" => 'Accessoire introuvable dans le stock de cette boutique.']);
-        }
-        if ($product->sale_price === null) {
-            throw new StockRuleViolation(["accessories.$index.product_id" => 'Prix de vente à enregistrer avant la vente.']);
-        }
-        if ($line['quantity'] > $product->quantity) {
-            throw new StockRuleViolation(["accessories.$index.quantity" => "Il n'en reste que {$product->quantity} en stock."]);
-        }
-
-        $product->loadMissing('accessory');
-
-        return [
-            'model' => $product,
-            'quantity' => $line['quantity'],
-            'unit_price' => $product->sale_price,
-            'unit_cost' => $product->average_cost,
-            'previous_status' => null,
-            'label' => $product->accessory->name,
-        ];
     }
 }

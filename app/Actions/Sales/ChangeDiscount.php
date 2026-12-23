@@ -7,7 +7,6 @@ use App\Enums\SaleStatus;
 use App\Exceptions\StockRuleViolation;
 use App\Models\Sale;
 use App\Models\User;
-use App\Support\DiscountSplit;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
@@ -24,7 +23,8 @@ class ChangeDiscount
         return $actor->can('ventes.vendre')
             && ($actor->isPatron() || $actor->shop_id === $sale->shop_id)
             && in_array($sale->status, [SaleStatus::EnAttente, SaleStatus::Refusee], true)
-            && ! $sale->isTradeIn(); // un troc se négocie sur le prix de reprise (ChangeTradeInPrice)
+            && ! $sale->isTradeIn() // un troc se négocie sur le prix de reprise (ChangeTradeInPrice)
+            && ! $sale->isCredit(); // la remise change l'échéancier (ChangeCreditTerms)
     }
 
     public function handle(User $actor, Sale $sale, int $discount): Sale
@@ -55,17 +55,7 @@ class ChangeDiscount
             $selfValidated = $discount > $cap && $actor->can('remises.valider');
             $collectable = $discount <= $cap || $selfValidated;
 
-            $items = $sale->items()->get();
-            $lineTotals = $items->map(fn ($i) => $i->unit_price * $i->quantity)->all();
-            $shares = DiscountSplit::split($lineTotals, $discount);
-            foreach ($items as $key => $item) {
-                $item->discount_share = $shares[$key];
-                $item->line_total = $lineTotals[$key] - $shares[$key];
-                $item->save();
-            }
-
-            $sale->discount = $discount;
-            $sale->total = $sale->subtotal - $discount;
+            $this->resplitDiscount($sale, $discount);
             $sale->discount_by = $discount > 0 ? $actor->id : null;
             $sale->status = $collectable ? SaleStatus::AEncaisser : SaleStatus::EnAttente;
             $sale->validated_by = $selfValidated ? $actor->id : null;

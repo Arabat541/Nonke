@@ -34,6 +34,7 @@ class SaleWorkflowController extends Controller
 
         return $this->done($sale, match (true) {
             $sale->isTradeIn() => $accept ? 'Prix de reprise accepté : le troc peut être encaissé.' : 'Prix de reprise refusé.',
+            $sale->isCredit() => $accept ? 'Remise acceptée.' : 'Remise refusée.',
             default => $accept ? 'Remise acceptée : la vente peut être encaissée.' : 'Remise refusée.',
         });
     }
@@ -77,7 +78,7 @@ class SaleWorkflowController extends Controller
 
         $sale = $this->run(fn () => $action->handle($request->user(), $sale));
 
-        return $this->done($sale, 'Vente abandonnée : les articles sont de retour en stock.');
+        return $this->done($sale, ($sale->isCredit() ? 'Crédit abandonné' : 'Vente abandonnée').' : les articles sont de retour en stock.');
     }
 
     public function cancel(Request $request, Sale $sale, CancelSale $action): RedirectResponse
@@ -95,7 +96,7 @@ class SaleWorkflowController extends Controller
 
         $sale = $this->run(fn () => $action->handle($request->user(), $sale, (string) ($data['reason'] ?? ''), $place));
 
-        return $this->done($sale, $sale->isTradeIn() ? 'Troc annulé : rendez au client son ancien téléphone et son complément.' : 'Vente annulée : les articles sont de retour en stock.');
+        return $this->done($sale, $sale->isTradeIn() ? 'Troc annulé : rendez au client son ancien téléphone et son complément.' : ($sale->isCredit() ? 'Crédit annulé : rendez au client tout ce qu\'il a versé.' : 'Vente annulée : les articles sont de retour en stock.'));
     }
 
     private function run(callable $fn): Sale
@@ -109,6 +110,9 @@ class SaleWorkflowController extends Controller
 
     private function done(Sale $sale, string $message): RedirectResponse
     {
-        return redirect()->route('ventes.show', $sale)->with('status', $message);
+        // Un crédit se suit sur sa fiche ; seule une vente payée ou annulée se lit sur la fiche vente.
+        $url = $sale->isCredit() && $sale->number === null ? route('credits.show', $sale->creditPlan) : route('ventes.show', $sale);
+
+        return redirect($url)->with('status', $message);
     }
 }

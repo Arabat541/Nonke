@@ -135,7 +135,7 @@ class SaleController extends Controller
     {
         $tab = array_key_exists((string) $request->query('onglet'), self::TABS) ? $request->query('onglet') : 'jour';
         $filters = $request->validate([
-            'type' => ['nullable', 'in:vente,troc'],
+            'type' => ['nullable', 'in:vente,troc,credit'],
             'statut' => ['nullable', 'string', 'in:'.implode(',', array_column(SaleStatus::cases(), 'value'))],
             'du' => ['nullable', 'date'],
             'au' => ['nullable', 'date'],
@@ -146,8 +146,12 @@ class SaleController extends Controller
         }
 
         $sales = Sale::query()
-            ->with(['customer', 'seller', 'shop', 'tradeIn'])->withCount('items')
-            ->when($filters['type'] ?? null, fn ($q, $type) => $type === 'troc' ? $q->has('tradeIn') : $q->doesntHave('tradeIn'))
+            ->with(['customer', 'seller', 'shop', 'tradeIn', 'creditPlan.installments'])->withCount('items')
+            ->when($filters['type'] ?? null, fn ($q, $type) => match ($type) {
+                'troc' => $q->has('tradeIn'),
+                'credit' => $q->has('creditPlan'),
+                default => $q->doesntHave('tradeIn')->doesntHave('creditPlan'),
+            })
             ->when($tab === 'jour', fn ($q) => $q->where('status', SaleStatus::Payee)->whereBetween('paid_at', [now()->startOfDay(), now()->endOfDay()]))
             ->when($tab === 'attente', fn ($q) => $q->whereIn('status', [SaleStatus::EnAttente, SaleStatus::Refusee, SaleStatus::AEncaisser]))
             ->when($tab === 'toutes' && ! empty($filters['statut']), fn ($q) => $q->where('status', $filters['statut']))
@@ -164,7 +168,7 @@ class SaleController extends Controller
 
     public function show(Request $request, Sale $sale): View
     {
-        $sale->load(['customer', 'seller', 'discountAuthor', 'validator', 'items.afterSale', 'payments.user', 'tradeIn.checks', 'tradeIn.declaredTo']);
+        $sale->load(['customer', 'seller', 'discountAuthor', 'validator', 'items.afterSale', 'payments.user', 'tradeIn.checks', 'tradeIn.declaredTo', 'creditPlan.installments']);
 
         $deviceIds = $sale->items->where('item_type', 'device')->pluck('item_id');
         $visibleDevices = Device::whereIn('id', $deviceIds)->pluck('id')->all();

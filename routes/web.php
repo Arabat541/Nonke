@@ -7,7 +7,11 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\CashController;
 use App\Http\Controllers\CashOperationController;
 use App\Http\Controllers\CatalogController;
+use App\Http\Controllers\CreditController;
+use App\Http\Controllers\CreditDocumentController;
+use App\Http\Controllers\CreditWorkflowController;
 use App\Http\Controllers\CustomerController;
+use App\Http\Controllers\CustomerIdentityController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DeductionRuleController;
 use App\Http\Controllers\DeviceController;
@@ -157,6 +161,36 @@ Route::middleware(['auth', EnsureAccountIsUsable::class])->group(function () {
         Route::post('/ventes/{sale}/encaissement', [SaleWorkflowController::class, 'collect'])->name('ventes.collect');
         Route::patch('/ventes/{sale}/abandon', [SaleWorkflowController::class, 'abandon'])->name('ventes.abandon');
         Route::patch('/ventes/{sale}/annulation', [SaleWorkflowController::class, 'cancel'])->name('ventes.cancel');
+    });
+
+    // Crédits : lire, encaisser et relancer avec ventes.vendre ; le reste est contrôlé par allowed() ou réservé ici.
+    Route::middleware('can:ventes.vendre')->group(function () {
+        Route::middleware('can:credits.creer')->group(function () {
+            Route::get('/credits/nouveau', [CreditController::class, 'create'])->name('credits.create');
+            Route::post('/credits', [CreditController::class, 'store'])->name('credits.store');
+            Route::get('/clients/{customer}/credit', [CustomerIdentityController::class, 'status'])->name('clients.credit');
+            Route::post('/clients/{customer}/pieces', [CustomerIdentityController::class, 'store'])->name('clients.pieces.store');
+            Route::get('/pieces/{identity}/photo', [CustomerIdentityController::class, 'photo'])->name('pieces.photo');
+            Route::get('/credits/{creditPlan}/contrat', [CreditDocumentController::class, 'contract'])->name('credits.contract');
+            Route::get('/credits/{creditPlan}/contrat-signe/{index}', [CreditDocumentController::class, 'signedPhoto'])->whereNumber('index')->name('credits.signed-photo');
+        });
+        Route::get('/credits', [CreditController::class, 'index'])->name('credits.index');
+        Route::get('/credits/{creditPlan}', [CreditController::class, 'show'])->name('credits.show');
+        Route::get('/credits/{creditPlan}/modifier', [CreditController::class, 'edit'])->name('credits.edit');
+        Route::patch('/credits/{creditPlan}', [CreditController::class, 'update'])->name('credits.update');
+        Route::post('/credits/{creditPlan}/accord', [CreditWorkflowController::class, 'review'])->name('credits.review');
+        Route::post('/credits/{creditPlan}/contrat-du-jour', [CreditWorkflowController::class, 'refresh'])->name('credits.refresh');
+        Route::post('/credits/{creditPlan}/signature', [CreditWorkflowController::class, 'sign'])->name('credits.sign');
+        Route::post('/credits/{creditPlan}/paiements', [CreditWorkflowController::class, 'pay'])->name('credits.pay');
+        Route::patch('/credits/{creditPlan}/retractation', [CreditWorkflowController::class, 'withdraw'])->name('credits.withdraw');
+        Route::post('/credits/{creditPlan}/mise-en-demeure', [CreditWorkflowController::class, 'notice'])->name('credits.notice');
+        Route::get('/credits/{creditPlan}/attestation', [CreditDocumentController::class, 'settled'])->name('credits.settled');
+        Route::scopeBindings()->group(function () {
+            Route::patch('/credits/{creditPlan}/paiements/{creditPayment}/annulation', [CreditWorkflowController::class, 'cancelPayment'])->name('credits.payments.cancel');
+            Route::get('/credits/{creditPlan}/paiements/{creditPayment}/ticket', [CreditDocumentController::class, 'ticket'])->name('credits.payments.ticket');
+            Route::get('/credits/{creditPlan}/paiements/{creditPayment}/pdf', [CreditDocumentController::class, 'pdf'])->name('credits.payments.pdf');
+            Route::patch('/credits/{creditPlan}/echeances/{installment}/penalite', [CreditWorkflowController::class, 'waive'])->name('credits.waive');
+        });
     });
 
     // SAV : lecture et ouverture avec ventes.vendre ; décisions contrôlées par allowed() (sav.valider).

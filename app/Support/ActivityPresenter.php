@@ -31,6 +31,7 @@ class ActivityPresenter
         'transfert' => 'Transferts',
         'inventaire' => 'Inventaires',
         'vente' => 'Ventes',
+        'credit' => 'Crédits',
         'client' => 'Clients',
         'caisse' => 'Caisse',
         'sav' => 'SAV',
@@ -47,6 +48,11 @@ class ActivityPresenter
         'credit_duree_max_mois' => 'Durée maximale du crédit (mois)', 'penalite_type' => 'Type de pénalité',
         'penalite_valeur' => 'Valeur de la pénalité', 'penalite_rythme' => 'Rythme de la pénalité',
         'penalite_grace_jours' => 'Délai de grâce (jours)', 'penalite_plafond' => 'Plafond de la pénalité (FCFA)',
+        'credit_retractation_jours' => 'Délai de rétractation (jours)', 'credit_defaut_jours' => 'Défaut après (jours de retard)',
+        'credit_mise_en_demeure_jours' => 'Délai de mise en demeure (jours)', 'credit_restitution_jours' => 'Délai de restitution (jours)',
+        'credit_conservation_ans' => 'Conservation des données (ans)', 'credit_contact_donnees' => 'Contact données personnelles',
+        'credit_artci_numero' => 'Numéro ARTCI', 'rccm' => 'Numéro RCCM', 'tax_number' => 'Compte contribuable',
+        'mobile_money_phone' => 'Numéro mobile money',
         'transfert_alerte_heures' => 'Alerte des transferts (heures)', 'retour_fournisseur_alerte_jours' => 'Alerte des retours fournisseur (jours)',
         'sale_price' => 'Prix de vente', 'alert_threshold' => "Seuil d'alerte", 'imei' => 'IMEI',
         'phone_model_id' => 'Modèle', 'condition' => 'État', 'storage' => 'Capacité', 'color' => 'Couleur',
@@ -113,6 +119,10 @@ class ActivityPresenter
 
         if ($logName === 'vente') {
             return self::saleRows($properties);
+        }
+
+        if ($logName === 'credit') {
+            return self::creditRows($properties);
         }
 
         if ($logName === 'caisse') {
@@ -196,6 +206,39 @@ class ActivityPresenter
         $add('Motif', $properties['reason'] ?? null);
         $add('Note', $properties['note'] ?? null);
         $add('Remboursé', isset($properties['refunded']) ? fcfa((int) $properties['refunded']) : null);
+
+        return $rows;
+    }
+
+    /**
+     * Crédits : contrat, prix et acompte (avant → après si le contrat est refait), paiement, pénalité réduite, motif.
+     *
+     * @return list<array{label: string, old: string, new: string}>
+     */
+    private static function creditRows(array $properties): array
+    {
+        $rows = [];
+        $add = function (string $label, ?string $value, string $old = '') use (&$rows): void {
+            if ($value !== null && $value !== '') {
+                $rows[] = ['label' => $label, 'old' => $old === $value ? '' : $old, 'new' => $value];
+            }
+        };
+        $money = fn (string $key) => isset($properties[$key]) ? fcfa((int) $properties[$key]) : null;
+
+        $add('Client', $properties['customer'] ?? null);
+        $add('Contrat', $properties['number'] ?? null);
+        $add('Prix total', $money('total'), $money('total_before') ?? '');
+        $add('Acompte', $money('deposit'), $money('deposit_before') ?? '');
+        $add('Reçu', $properties['receipt'] ?? null);
+        $add('Montant', $money('amount'));
+        $add('Dont pénalité', ! empty($properties['penalty']) ? $money('penalty') : null);
+        $add('Reste à payer', $money('balance'));
+        if (isset($properties['position'])) {
+            $add("Pénalité de l'échéance {$properties['position']}", $money('after'), $money('before') ?? '');
+        }
+        $add('Lieu', isset($properties['place']) ? CashPlace::tryFrom($properties['place'])?->label() : null);
+        $add('Motif', $properties['reason'] ?? null);
+        $add('Note', $properties['note'] ?? null);
 
         return $rows;
     }
@@ -360,7 +403,7 @@ class ActivityPresenter
             $key === 'phone_model_id' => PhoneModel::find($value)?->label() ?? "#$value",
             $key === 'condition' => DeviceCondition::tryFrom((string) $value)?->label() ?? (string) $value,
             $key === 'status' => DeviceStatus::tryFrom((string) $value)?->label() ?? (string) $value,
-            in_array($key, ['phone', 'phone2', 'phone_1', 'phone_2'], true) => Phone::format((string) $value),
+            in_array($key, ['phone', 'phone2', 'phone_1', 'phone_2', 'mobile_money_phone'], true) => Phone::format((string) $value),
             $key === 'archived_at' => Carbon::parse($value)->timezone(config('app.timezone'))->format('d/m/Y H:i'),
             is_array($value) => implode(', ', $value),
             default => (string) $value,

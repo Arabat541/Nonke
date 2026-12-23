@@ -18,6 +18,14 @@ class SettingsRequest extends FormRequest
             'penalite_rythme' => ['required', Rule::in(['jour', 'semaine', 'mois'])],
             'penalite_grace_jours' => ['required', 'integer', 'min:0', 'max:365'],
             'penalite_plafond' => ['nullable', 'integer', 'min:0'],
+            // La loi fixe 3 à 7 jours après une remise immédiate.
+            'credit_retractation_jours' => ['required', 'integer', 'between:3,7'],
+            'credit_defaut_jours' => ['required', 'integer', 'between:1,90'],
+            'credit_mise_en_demeure_jours' => ['required', 'integer', 'between:1,90'],
+            'credit_restitution_jours' => ['required', 'integer', 'between:1,90'],
+            'credit_conservation_ans' => ['required', 'integer', 'between:1,30'],
+            'credit_contact_donnees' => ['nullable', 'string', 'max:150'],
+            'credit_artci_numero' => ['nullable', 'string', 'max:60'],
             'transfert_alerte_heures' => ['required', 'integer', 'min:1', 'max:720'],
             'retour_fournisseur_alerte_jours' => ['required', 'integer', 'between:1,365'],
         ];
@@ -31,7 +39,7 @@ class SettingsRequest extends FormRequest
     public function typed(): array
     {
         return collect($this->validated())->map(function ($value, $key) {
-            if (in_array($key, ['penalite_type', 'penalite_rythme'], true)) {
+            if (in_array($key, ['penalite_type', 'penalite_rythme', 'credit_contact_donnees', 'credit_artci_numero'], true)) {
                 return $value;
             }
 
@@ -50,6 +58,13 @@ class SettingsRequest extends FormRequest
             'penalite_rythme' => 'rythme de la pénalité',
             'penalite_grace_jours' => 'délai de grâce',
             'penalite_plafond' => 'plafond de la pénalité',
+            'credit_retractation_jours' => 'délai de rétractation',
+            'credit_defaut_jours' => 'retard avant défaut',
+            'credit_mise_en_demeure_jours' => 'délai de mise en demeure',
+            'credit_restitution_jours' => 'délai de restitution',
+            'credit_conservation_ans' => 'durée de conservation',
+            'credit_contact_donnees' => 'contact pour les données',
+            'credit_artci_numero' => 'numéro ARTCI',
             'transfert_alerte_heures' => "délai d'alerte des transferts",
             'retour_fournisseur_alerte_jours' => "délai d'alerte des retours fournisseur",
         ];

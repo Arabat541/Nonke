@@ -1,3 +1,4 @@
+@php $credit = $sale->creditPlan; @endphp
 {{-- Contenu commun au ticket et au PDF : aucun coût, aucune marge. --}}
 <div class="center">
     <div class="shop">{{ $shop->name }}</div>
@@ -5,7 +6,7 @@
     @if ($shop->phone_1 || $shop->phone_2)<div>{{ collect([$shop->phone_1, $shop->phone_2])->filter()->map(fn ($p) => \App\Support\Phone::format($p))->implode(' / ') }}</div>@endif
 </div>
 
-<div class="center title">Reçu {{ $sale->number }}@if ($sale->tradeIn) · Troc @endif</div>
+<div class="center title">Reçu {{ $sale->number }}@if ($sale->tradeIn) · Troc @elseif ($credit) · Crédit {{ $credit->number }}@endif</div>
 @if ($sale->status === \App\Enums\SaleStatus::Annulee)
     <div class="center cancelled">ANNULÉE</div>
     @if ($sale->cancellation_reason)<div class="center">Motif : {{ $sale->cancellation_reason }}</div>@endif
@@ -55,6 +56,14 @@
         </tr>
     @endforeach
 </table>
+
+@if ($credit)
+<table class="totals">
+    <tr><td>Acompte payé</td><td class="right">{{ fcfa($credit->deposit) }}</td></tr>
+    <tr class="total"><td>Reste à payer</td><td class="right">{{ fcfa($sale->total - $credit->deposit) }}</td></tr>
+    <tr><td>Première échéance</td><td class="right">{{ $credit->contract['installments'][0]['due_on'] }} · {{ fcfa($credit->contract['installments'][0]['amount']) }}</td></tr>
+</table>
+@endif
 
 <div class="center warranty">
     @if ($sale->warranty_days > 0)

@@ -160,6 +160,9 @@
             @php $refundable = $afterSale->refundableAmount(); @endphp
             <section class="rounded-field border border-slate-200 bg-white p-4">
                 <h2 class="mb-1 text-base font-semibold text-slate-900">{{ $isTrade ? 'Rendre l\'ancien téléphone et '.fcfa($refundable) : 'Rembourser '.fcfa($refundable) }}</h2>
+                @if ($afterSale->sale->isCredit())
+                    <p class="mb-3 text-sm text-slate-600">Vente à crédit : on rend ce que le client a versé sur le prix, moins les accessoires qu'il garde. Les pénalités payées ne sont pas rendues et le crédit s'arrête.</p>
+                @endif
                 @if ($isTrade)
                     <p class="mb-3 text-sm text-slate-600">Si le client le souhaite : il reprend son ancien téléphone (IMEI {{ $returnable->imei }}) avec le complément payé. L'appareil du SAV revient en stock « à réparer ».</p>
                 @else

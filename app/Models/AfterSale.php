@@ -113,10 +113,17 @@ class AfterSale extends Model
 
     /**
      * Ce que le client a payé pour l'appareil d'origine (remise déduite ; pour un troc, le complément seul), plus les
-     * compléments des échanges précédents.
+     * compléments des échanges précédents. À crédit : ce qui a été versé sur le prix (sans les pénalités) et les compléments,
+     * moins les accessoires que le client garde.
      */
     public function refundableAmount(): int
     {
+        if ($plan = $this->sale->creditPlan) {
+            $kept = (int) $this->sale->items()->whereKeyNot($this->sale_item_id)->whereNull('returned_at')->sum('line_total');
+
+            return max(0, $plan->principalPaid() + $this->previousComplements() - $kept);
+        }
+
         return ($this->sale->isTradeIn() ? $this->sale->amountDue() : $this->saleItem->line_total) + $this->previousComplements();
     }
 

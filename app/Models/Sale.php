@@ -93,6 +93,17 @@ class Sale extends Model
         return $this->tradeIn !== null;
     }
 
+    /** Contrat de crédit, si cette vente est à crédit. Hors portée boutique : qui voit la vente voit son crédit. */
+    public function creditPlan(): HasOne
+    {
+        return $this->hasOne(CreditPlan::class)->withoutGlobalScope('shop');
+    }
+
+    public function isCredit(): bool
+    {
+        return $this->creditPlan !== null;
+    }
+
     /** Ce que le client paie : le total, moins le prix de reprise d'un troc. */
     public function amountDue(): int
     {

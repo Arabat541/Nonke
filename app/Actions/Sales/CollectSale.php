@@ -4,11 +4,9 @@ namespace App\Actions\Sales;
 
 use App\Actions\Sales\Concerns\WritesSaleStock;
 use App\Actions\TradeIns\Concerns\MovesTradedDevice;
-use App\Enums\DeviceStatus;
 use App\Enums\PaymentKind;
 use App\Enums\SaleStatus;
 use App\Exceptions\StockRuleViolation;
-use App\Models\Device;
 use App\Models\Sale;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -23,7 +21,8 @@ class CollectSale
     {
         return $actor->can('ventes.vendre')
             && ($actor->isPatron() || $actor->shop_id === $sale->shop_id)
-            && $sale->status === SaleStatus::AEncaisser;
+            && $sale->status === SaleStatus::AEncaisser
+            && ! $sale->isCredit(); // un crédit se signe (SignCredit)
     }
 
     /** @param  list<array<string, mixed>>  $payments */
@@ -50,16 +49,7 @@ class CollectSale
 
             $parts = $this->checkPayments($sale->amountDue(), $payments);
 
-            foreach ($sale->items()->get() as $item) {
-                if ($item->isDevice()) {
-                    $device = Device::withoutGlobalScope('shop')->lockForUpdate()->findOrFail($item->item_id);
-                    if ($device->status !== DeviceStatus::Reserve) {
-                        throw new StockRuleViolation(['sale' => "L'appareil {$device->imei} n'est plus réservé pour cette vente."]);
-                    }
-                    $device->status = DeviceStatus::Vendu;
-                    $device->save();
-                }
-            }
+            $this->handOver($sale);
 
             if ($sale->isTradeIn()) {
                 $this->enterTraded($actor, $sale, 'sale');

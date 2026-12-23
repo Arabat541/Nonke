@@ -25,6 +25,13 @@ class Settings
         'penalite_rythme' => 'mois',
         'penalite_grace_jours' => 2,
         'penalite_plafond' => null,
+        'credit_retractation_jours' => 3,
+        'credit_defaut_jours' => 15,
+        'credit_mise_en_demeure_jours' => 7,
+        'credit_restitution_jours' => 7,
+        'credit_conservation_ans' => 5,
+        'credit_contact_donnees' => null,
+        'credit_artci_numero' => null,
         'transfert_alerte_heures' => 24,
         'retour_fournisseur_alerte_jours' => 14,
     ];
@@ -33,7 +40,8 @@ class Settings
     {
         $all = $this->all();
 
-        return array_key_exists($key, $all) ? $all[$key] : $default;
+        // Un réglage ajouté par une mise à jour vaut sa valeur de départ tant qu'il n'est pas enregistré.
+        return array_key_exists($key, $all) ? $all[$key] : $default ?? self::DEFAULTS[$key] ?? null;
     }
 
     /**

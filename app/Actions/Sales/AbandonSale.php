@@ -2,7 +2,9 @@
 
 namespace App\Actions\Sales;
 
+use App\Actions\Credits\Concerns\WritesCredit;
 use App\Actions\Sales\Concerns\WritesSaleStock;
+use App\Enums\CreditState;
 use App\Enums\SaleStatus;
 use App\Exceptions\StockRuleViolation;
 use App\Models\Sale;
@@ -13,7 +15,7 @@ use Illuminate\Support\Facades\DB;
 /** Abandonne une vente non encaissée : les articles réservés retournent en stock. */
 class AbandonSale
 {
-    use WritesSaleStock;
+    use WritesCredit, WritesSaleStock;
 
     public static function allowed(User $actor, Sale $sale): bool
     {
@@ -42,6 +44,10 @@ class AbandonSale
             $sale->abandoned_by = $actor->id;
             $sale->abandoned_at = now();
             $sale->save();
+
+            if ($sale->isCredit()) {
+                $this->endCredit($actor, $this->lockPlan($sale->creditPlan), CreditState::Abandonne);
+            }
 
             $this->logSale($actor, $sale, 'Vente abandonnée', ['abandoned_by' => $actor->id]);
 

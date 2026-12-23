@@ -5,6 +5,7 @@ namespace App\Actions\Stock\Concerns;
 use App\Enums\DeviceOrigin;
 use App\Enums\DeviceStatus;
 use App\Exceptions\StockRuleViolation;
+use App\Models\CreditPlan;
 use App\Models\Device;
 use App\Models\Shop;
 use App\Models\User;
@@ -48,6 +49,12 @@ trait EntersDevice
         if ($device && ! in_array($device->status, DeviceStatus::reopenable(), true)) {
             $where = $actor->isPatron() ? ' à '.Shop::find($device->shop_id)?->displayName() : '';
             throw new StockRuleViolation([$errorKey => "Cet IMEI est déjà en stock{$where}."]);
+        }
+
+        // Vendu à crédit et pas encore soldé : il garantit la dette, dans toutes les boutiques.
+        if ($device && $plan = CreditPlan::unpaidOn($device)) {
+            $where = $actor->isPatron() ? ' à '.Shop::find($plan->shop_id)?->displayName()." ({$plan->number})" : '';
+            throw new StockRuleViolation([$errorKey => "Cet appareil a été vendu à crédit{$where} et n'est pas encore soldé : il ne peut pas être repris."]);
         }
 
         return $device;

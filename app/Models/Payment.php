@@ -17,7 +17,7 @@ class Payment extends Model
 
     public const UPDATED_AT = null;
 
-    protected $fillable = ['shop_id', 'sale_id', 'after_sale_id', 'kind', 'method', 'network', 'reference', 'amount', 'user_id'];
+    protected $fillable = ['shop_id', 'sale_id', 'after_sale_id', 'credit_payment_id', 'kind', 'method', 'network', 'reference', 'amount', 'user_id'];
 
     protected function casts(): array
     {

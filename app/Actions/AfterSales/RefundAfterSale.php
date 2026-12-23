@@ -5,11 +5,13 @@ namespace App\Actions\AfterSales;
 use App\Actions\AfterSales\Concerns\DecidesAfterSale;
 use App\Actions\AfterSales\Concerns\ReturnsDevice;
 use App\Actions\Cash\Concerns\ChecksCashEntry;
+use App\Actions\Credits\Concerns\WritesCredit;
 use App\Actions\TradeIns\Concerns\MovesTradedDevice;
 use App\Enums\AfterSaleDecision;
 use App\Enums\AfterSaleStatus;
 use App\Enums\CashBucket;
 use App\Enums\CashPlace;
+use App\Enums\CreditState;
 use App\Enums\PaymentKind;
 use App\Models\AfterSale;
 use App\Models\Payment;
@@ -23,11 +25,13 @@ use Illuminate\Support\Facades\DB;
  * remplaçant), jamais saisi à la main ; pris dans le tiroir ou le coffre (règle du solde). L'appareil revient en
  * stock « à réparer » ; les autres lignes de la vente restent vendues.
  *
+ * Crédit : on rend ce qui a été versé sur le prix, moins les accessoires gardés ; les échéances restantes ne sont plus dues.
+ *
  * Troc : on rend l'ancien téléphone avec le complément, seulement s'il est encore en boutique ; sinon aucun argent ne sort.
  */
 class RefundAfterSale
 {
-    use ChecksCashEntry, DecidesAfterSale, MovesTradedDevice, ReturnsDevice;
+    use ChecksCashEntry, DecidesAfterSale, MovesTradedDevice, ReturnsDevice, WritesCredit;
 
     public static function allowed(User $actor, AfterSale $afterSale, ?CashPlace $place = null): bool
     {
@@ -46,6 +50,7 @@ class RefundAfterSale
 
         return DB::transaction(function () use ($actor, $afterSale, $place, $bucket, $reference) {
             $afterSale = $this->lockAfterSale($afterSale, AfterSaleStatus::Ouvert);
+            $plan = $afterSale->sale->isCredit() ? $this->lockPlan($afterSale->sale->creditPlan) : null;
             $returned = $this->lockReturnedDevice($afterSale);
 
             $givenBack = $afterSale->sale->isTradeIn()
@@ -53,7 +58,7 @@ class RefundAfterSale
 
             $amount = $afterSale->refundableAmount();
 
-            // Ligne offerte (remise de 100 %) : rien à rendre, l'appareil revient quand même en stock.
+            // Ligne offerte, ou crédit qui a payé moins que ses accessoires : rien à rendre, l'appareil revient quand même en stock.
             if ($amount > 0) {
                 $payment = Payment::create([
                     'shop_id' => $afterSale->shop_id,
@@ -80,6 +85,10 @@ class RefundAfterSale
             $afterSale->closed_by = $actor->id;
             $afterSale->closed_at = now();
             $afterSale->save();
+
+            if ($plan) {
+                $this->endCredit($actor, $plan, CreditState::Rembourse, ['amount' => $amount]);
+            }
 
             $this->logAfterSale($actor, $afterSale, $givenBack ? 'Ancien téléphone rendu au client' : 'SAV remboursé', [
                 ...($givenBack ? ['traded_imei' => $givenBack->imei] : []),

@@ -1,5 +1,5 @@
 <x-layouts.app title="Ventes">
-    <x-page-header title="Ventes" subtitle="Ventes au comptant et trocs de la boutique.">
+    <x-page-header title="Ventes" subtitle="Ventes au comptant, trocs et crédits de la boutique.">
         <x-slot:actions>
             <a href="{{ route('ventes.create') }}" class="btn-primary px-3 sm:px-5" aria-label="Nouvelle vente"><x-icon name="plus" /><span class="hidden sm:inline">Nouvelle vente</span></a>
         </x-slot:actions>
@@ -18,7 +18,7 @@
             <div>
                 <label for="f-type" class="field-label">Type</label>
                 <select id="f-type" name="type" class="field-input">
-                    @foreach (['' => 'Tous', 'vente' => 'Ventes', 'troc' => 'Trocs'] as $value => $label)
+                    @foreach (['' => 'Tous', 'vente' => 'Ventes', 'troc' => 'Trocs', 'credit' => 'Crédits'] as $value => $label)
                         <option value="{{ $value }}" @selected(($filters['type'] ?? '') === $value)>{{ $label }}</option>
                     @endforeach
                 </select>

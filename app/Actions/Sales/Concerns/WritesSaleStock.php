@@ -2,6 +2,7 @@
 
 namespace App\Actions\Sales\Concerns;
 
+use App\Enums\CashMovementType;
 use App\Enums\CashPlace;
 use App\Enums\DeviceStatus;
 use App\Enums\MobileNetwork;
@@ -18,6 +19,7 @@ use App\Models\Shop;
 use App\Models\StockMovement;
 use App\Models\User;
 use App\Support\Cash;
+use App\Support\DiscountSplit;
 use App\Support\PaymentParts;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +34,49 @@ use Illuminate\Support\Facades\DB;
  */
 trait WritesSaleStock
 {
+    /**
+     * Lignes d'une nouvelle vente (prix et coût copiés, remise répartie), sorties du stock.
+     *
+     * @param  list<array<string, mixed>>  $lines  voir ChecksSaleInput::deviceLine() et productLine()
+     */
+    protected function addLines(User $actor, Sale $sale, array $lines, int $discount, DeviceStatus $deviceStatus, ?string $reason): void
+    {
+        $totals = array_map(fn (array $l) => $l['unit_price'] * $l['quantity'], $lines);
+        $shares = DiscountSplit::split($totals, $discount);
+
+        foreach ($lines as $key => $line) {
+            $item = $sale->items()->create([
+                'item_type' => $line['model']->getMorphClass(),
+                'item_id' => $line['model']->id,
+                'quantity' => $line['quantity'],
+                'unit_price' => $line['unit_price'],
+                'discount_share' => $shares[$key],
+                'line_total' => $totals[$key] - $shares[$key],
+                'unit_cost' => $line['unit_cost'],
+                'previous_status' => $line['previous_status'],
+                'label' => $line['label'],
+            ]);
+
+            $this->takeOut($actor, $sale, $item, $deviceStatus, $reason);
+        }
+    }
+
+    /** Nouvelle remise d'une vente en attente : répartie sur les lignes, total recalculé. La vente reste à enregistrer. */
+    protected function resplitDiscount(Sale $sale, int $discount): void
+    {
+        $items = $sale->items()->get();
+        $totals = $items->map(fn (SaleItem $i) => $i->unit_price * $i->quantity)->all();
+        $shares = DiscountSplit::split($totals, $discount);
+        foreach ($items as $key => $item) {
+            $item->discount_share = $shares[$key];
+            $item->line_total = $totals[$key] - $shares[$key];
+            $item->save();
+        }
+
+        $sale->discount = $discount;
+        $sale->total = $sale->subtotal - $discount;
+    }
+
     /** Sort une ligne du stock : l'appareil prend le statut donné, l'accessoire perd la quantité vendue. */
     protected function takeOut(User $actor, Sale $sale, SaleItem $item, DeviceStatus $deviceStatus, ?string $reason): void
     {
@@ -46,6 +91,19 @@ trait WritesSaleStock
         }
 
         $this->saleMovement($actor, $sale, $item, MovementType::Vente, -$item->quantity, $reason);
+    }
+
+    /** Vente encaissée ou crédit signé : les appareils réservés par cette vente sont remis au client. */
+    protected function handOver(Sale $sale): void
+    {
+        foreach ($sale->items()->get()->filter->isDevice() as $item) {
+            $device = Device::withoutGlobalScope('shop')->lockForUpdate()->findOrFail($item->item_id);
+            if ($device->status !== DeviceStatus::Reserve) {
+                throw new StockRuleViolation(['sale' => "L'appareil {$device->imei} n'est plus réservé pour cette vente."]);
+            }
+            $device->status = DeviceStatus::Vendu;
+            $device->save();
+        }
     }
 
     /** Remet en stock les lignes (abandon, annulation), sauf celles déjà rendues en SAV (revenues par le SAV). */
@@ -124,12 +182,13 @@ trait WritesSaleStock
      *
      * @param  list<array{method: PaymentMethod, network: ?MobileNetwork, reference: ?string, amount: int}>  $parts
      */
-    protected function writePayments(User $actor, Sale $sale, array $parts, PaymentKind $kind, CashPlace $place = CashPlace::Tiroir): void
+    protected function writePayments(User $actor, Sale $sale, array $parts, PaymentKind $kind, CashPlace $place = CashPlace::Tiroir, ?CashMovementType $type = null, ?int $creditPaymentId = null): void
     {
         foreach ($parts as $part) {
             $payment = Payment::create([
                 'shop_id' => $sale->shop_id,
                 'sale_id' => $sale->id,
+                'credit_payment_id' => $creditPaymentId,
                 'kind' => $kind,
                 'method' => $part['method'],
                 'network' => $part['network'],
@@ -137,7 +196,7 @@ trait WritesSaleStock
                 'amount' => $part['amount'],
                 'user_id' => $actor->id,
             ]);
-            Cash::recordPayment($payment, $place);
+            Cash::recordPayment($payment, $place, $type);
         }
     }
 

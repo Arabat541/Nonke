@@ -25,6 +25,16 @@
     </fieldset>
 
     <fieldset class="rounded-field border border-slate-200 bg-white p-4 sm:p-5">
+        <legend class="px-1 text-sm font-semibold text-slate-900">Contrat de crédit</legend>
+        <p class="mb-3 text-sm text-slate-600">Imprimé sur les contrats. Une ligne vide n'apparaît pas : complétez-les avant le premier vrai contrat.</p>
+        <div class="grid gap-4 sm:grid-cols-2">
+            <x-field name="rccm" label="Numéro RCCM" :value="$shop->rccm" maxlength="60" />
+            <x-field name="tax_number" label="Compte contribuable" :value="$shop->tax_number" maxlength="60" />
+            <x-field name="mobile_money_phone" label="Numéro mobile money de la boutique" type="tel" inputmode="tel" :value="$shop->mobile_money_phone" />
+        </div>
+    </fieldset>
+
+    <fieldset class="rounded-field border border-slate-200 bg-white p-4 sm:p-5">
         <legend class="px-1 text-sm font-semibold text-slate-900">Logo</legend>
         @if ($shop->logo_path)
             <img src="{{ Storage::disk('public')->url($shop->logo_path) }}" alt="Logo actuel" class="mb-3 h-16 w-auto rounded border border-slate-200">
