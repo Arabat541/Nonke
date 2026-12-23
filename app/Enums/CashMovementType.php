@@ -39,9 +39,13 @@ enum CashMovementType: string
         };
     }
 
-    /** Lignes qui rendent un solde exact quel qu'en soit le signe : la règle du solde ne s'y applique pas. */
+    /**
+     * Lignes qui rendent un solde exact quel qu'en soit le signe, et versement au coffre d'une clôture (il emporte
+     * exactement le compté vérifié, même si un ajustement après le comptage a fait passer le tiroir sous 0) :
+     * la règle du solde ne s'y applique pas.
+     */
     public function bypassesBalance(): bool
     {
-        return in_array($this, [self::EcartCloture, self::EcartCollecte, self::Ajustement], true);
+        return in_array($this, [self::EcartCloture, self::VersCoffre, self::EcartCollecte, self::Ajustement], true);
     }
 }

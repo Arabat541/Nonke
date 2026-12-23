@@ -7,6 +7,7 @@ use App\Enums\CashBucket;
 use App\Enums\CashClosingStatus;
 use App\Enums\CashMovementType;
 use App\Enums\CashPlace;
+use App\Models\Activity;
 use App\Models\CashClosing;
 use App\Models\CashCollection;
 use App\Models\CashMovement;
@@ -15,6 +16,7 @@ use App\Support\ActivityPresenter;
 use App\Support\Navigation;
 use App\Support\ShopContext;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\Feature\Concerns\BuildsCash;
 use Tests\TestCase;
 
@@ -123,6 +125,48 @@ class CashScreenTest extends TestCase
         $this->assertSame(1, CashClosing::count());
     }
 
+    public function test_note_de_plus_de_255_caracteres_refusee_sans_erreur_serveur(): void
+    {
+        $this->cashIn($this->a, CashPlace::Tiroir, CashBucket::Especes, 20000);
+        $long = str_repeat('a', 256);
+
+        $this->actAs($this->vendeurA);
+        $this->get('/caisse/comptage')->assertOk();
+        $this->post('/caisse/comptage', ['counted' => ['especes' => '19000'], 'note' => $long])->assertSessionHasErrors('note');
+        $this->assertSame(0, CashClosing::count());
+
+        $closing = $this->countA(['especes' => 20000]);
+        $this->actAs($this->gerantA);
+        $this->get(route('caisse.review', $closing))->assertOk()->assertSee('maxlength="255"', false)->assertDontSee('maxlength="500"', false);
+        $this->post(route('caisse.review', $closing), ['decision' => 'recompter', 'note' => $long])->assertSessionHasErrors('note');
+        $this->assertSame(CashClosingStatus::Comptee, $closing->fresh()->status);
+
+        $this->actAs($this->patron);
+        $this->withSession([ShopContext::SESSION_KEY => $this->a->id]);
+        $this->get('/caisse/collecte')->assertOk()->assertSee('maxlength="255"', false)->assertDontSee('maxlength="500"', false);
+        $this->post('/caisse/collecte', ['collected' => ['especes' => '0'], 'note' => $long, 'idempotency_key' => (string) Str::uuid()])
+            ->assertSessionHasErrors('note');
+    }
+
+    public function test_double_validation_du_comptage_renvoie_a_la_fiche(): void
+    {
+        $this->cashIn($this->a, CashPlace::Tiroir, CashBucket::Especes, 20000);
+        $closing = $this->countA(['especes' => 20000]);
+
+        $this->actAs($this->gerantA);
+        $this->get(route('caisse.review', $closing))->assertOk()->assertSee('sending', false);
+        $this->post(route('caisse.review', $closing), ['decision' => 'valider'])->assertRedirect(route('caisse.closings.show', $closing));
+        $this->post(route('caisse.review', $closing), ['decision' => 'valider'])
+            ->assertRedirect(route('caisse.closings.show', $closing))
+            ->assertSessionHas('status', 'Ce comptage est déjà vérifié.');
+        $this->assertSame(CashClosingStatus::Verifiee, $closing->fresh()->status);
+        $this->assertSame(1, Activity::where('log_name', 'caisse')->where('description', 'Caisse vérifiée')->count());
+
+        // Sans le droit de vérifier : toujours refusé.
+        $this->actAs($this->vendeurA);
+        $this->post(route('caisse.review', $closing), ['decision' => 'valider'])->assertForbidden();
+    }
+
     public function test_montants_invalides_refuses(): void
     {
         $this->actAs($this->vendeurA);
@@ -135,7 +179,7 @@ class CashScreenTest extends TestCase
         $this->cashIn($this->a, CashPlace::Tiroir, CashBucket::Wave, 10000);
         $this->actAs($this->patron);
         $this->withSession([ShopContext::SESSION_KEY => $this->a->id]);
-        $expense = ['place' => 'tiroir', 'bucket' => 'wave', 'amount' => '1000', 'reason' => 'Crédit téléphone', 'reference' => ''];
+        $expense = ['place' => 'tiroir', 'bucket' => 'wave', 'amount' => '1000', 'reason' => 'Crédit téléphone', 'reference' => '', 'idempotency_key' => (string) Str::uuid()];
         $this->post('/caisse/depense', $expense)->assertSessionHasErrors('reference');
         $this->post('/caisse/depense', ['amount' => '12.5', 'reference' => 'W-1'] + $expense)->assertSessionHasErrors('amount');
         $this->post('/caisse/depense', ['bucket' => 'bitcoin'] + $expense)->assertSessionHasErrors('bucket');
@@ -217,20 +261,20 @@ class CashScreenTest extends TestCase
         $this->get('/caisse/ajustement')->assertOk()->assertSee('name="amount"', false);
         $this->get('/caisse/depense')->assertOk()->assertSee('name="reference"', false)->assertSee('value="coffre"', false);
 
-        $this->post('/caisse/ajustement', ['place' => 'coffre', 'bucket' => 'especes', 'amount' => '100000', 'reason' => ''])
+        $this->post('/caisse/ajustement', ['place' => 'coffre', 'bucket' => 'especes', 'amount' => '100000', 'reason' => '', 'idempotency_key' => (string) Str::uuid()])
             ->assertSessionHasErrors('reason');
-        $this->post('/caisse/ajustement', ['place' => 'coffre', 'bucket' => 'especes', 'amount' => '100000', 'reason' => 'Fonds de départ'])
+        $this->post('/caisse/ajustement', ['place' => 'coffre', 'bucket' => 'especes', 'amount' => '100000', 'reason' => 'Fonds de départ', 'idempotency_key' => (string) Str::uuid()])
             ->assertRedirect(route('caisse.index'));
         $this->assertSame(100000, $this->safe($this->a)['especes']);
 
-        $this->post('/caisse/coffre-vers-tiroir', ['bucket' => 'especes', 'amount' => '200000'])->assertSessionHasErrors('amount');
-        $this->post('/caisse/coffre-vers-tiroir', ['bucket' => 'especes', 'amount' => '20000', 'reason' => 'Monnaie'])
+        $this->post('/caisse/coffre-vers-tiroir', ['bucket' => 'especes', 'amount' => '200000', 'idempotency_key' => (string) Str::uuid()])->assertSessionHasErrors('amount');
+        $this->post('/caisse/coffre-vers-tiroir', ['bucket' => 'especes', 'amount' => '20000', 'reason' => 'Monnaie', 'idempotency_key' => (string) Str::uuid()])
             ->assertRedirect(route('caisse.index'));
         $this->assertSame(20000, $this->drawer($this->a)['especes']);
 
         $this->get('/caisse/collecte')->assertOk()->assertSee(fcfa(80000));
-        $this->post('/caisse/collecte', ['collected' => ['especes' => '79000']])->assertSessionHasErrors('note');
-        $this->post('/caisse/collecte', ['collected' => ['especes' => '79000'], 'note' => 'Billet manquant'])
+        $this->post('/caisse/collecte', ['collected' => ['especes' => '79000'], 'idempotency_key' => (string) Str::uuid()])->assertSessionHasErrors('note');
+        $this->post('/caisse/collecte', ['collected' => ['especes' => '79000'], 'note' => 'Billet manquant', 'idempotency_key' => (string) Str::uuid()])
             ->assertRedirect(route('caisse.index'));
         $this->assertSame(0, $this->safe($this->a)['especes']);
         $this->assertSame(1, CashCollection::count());

@@ -10,7 +10,6 @@ use App\Enums\CashPlace;
 use App\Models\User;
 use App\Support\Cash;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\DB;
 
 /** Passage d'argent du coffre au tiroir : une sortie du coffre et l'entrée correspondante dans le tiroir. */
 class MoveSafeToDrawer
@@ -22,7 +21,8 @@ class MoveSafeToDrawer
         return $actor->can('caisse.coffre') && self::reachesShop($actor, $shopId);
     }
 
-    public function handle(User $actor, int $shopId, CashBucket $bucket, mixed $amount, ?string $reason, ?string $reference): void
+    /** Un jeton déjà utilisé (porté par la sortie du coffre) ne réécrit rien. */
+    public function handle(User $actor, int $shopId, CashBucket $bucket, mixed $amount, ?string $reason, ?string $reference, ?string $idempotencyKey = null): void
     {
         if (! self::allowed($actor, $shopId)) {
             throw new AuthorizationException;
@@ -32,15 +32,15 @@ class MoveSafeToDrawer
         $reference = $this->referenceFor($bucket, $reference);
         $reason = $reason !== null && trim($reason) !== '' ? mb_substr(trim($reason), 0, 255) : null;
 
-        DB::transaction(function () use ($actor, $shopId, $bucket, $amount, $reason, $reference) {
-            $this->lockShop($shopId);
-
-            Cash::write($shopId, CashPlace::Coffre, $bucket, -$amount, CashMovementType::DepuisCoffre, $actor, null, $reason, $reference);
+        $this->onceInShopTransaction($shopId, $idempotencyKey, $this->movementWithKey(...), function () use ($actor, $shopId, $bucket, $amount, $reason, $reference, $idempotencyKey) {
+            $out = Cash::write($shopId, CashPlace::Coffre, $bucket, -$amount, CashMovementType::DepuisCoffre, $actor, null, $reason, $reference, $idempotencyKey);
             Cash::write($shopId, CashPlace::Tiroir, $bucket, $amount, CashMovementType::VersTiroir, $actor, null, $reason, $reference);
 
             $this->logCash($actor, null, $shopId, 'Argent passé du coffre au tiroir', [
                 'place' => CashPlace::Coffre->value, 'bucket' => $bucket->value, 'amount' => $amount, 'reason' => $reason,
             ]);
+
+            return $out;
         });
     }
 }

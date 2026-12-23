@@ -28,8 +28,11 @@ class CashAmountsRequest extends FormRequest
         $buckets = array_column(CashBucket::cases(), 'value');
         $rules = [
             $key => ['required', 'array:'.implode(',', $buckets)],
-            'note' => ['nullable', 'string', 'max:500'],
+            'note' => ['nullable', 'string', 'max:255'],
         ];
+        if ($key === 'collected') {
+            $rules['idempotency_key'] = ['required', 'uuid'];
+        }
         foreach ($buckets as $bucket) {
             $rules["$key.$bucket"] = [$bucket === CashBucket::Especes->value ? 'required' : 'nullable', 'integer', 'min:0'];
         }

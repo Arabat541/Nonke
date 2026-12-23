@@ -51,7 +51,7 @@ class CashOperationController extends Controller
             throw ValidationException::withMessages(['place' => "Vous n'avez pas le droit de sortir de l'argent du coffre."]);
         }
 
-        $this->run(fn () => $action->handle($user, $shopId, $place, CashBucket::from($data['bucket']), $data['amount'], $data['reason'] ?? null, $data['reference'] ?? null));
+        $this->run(fn () => $action->handle($user, $shopId, $place, CashBucket::from($data['bucket']), $data['amount'], $data['reason'] ?? null, $data['reference'] ?? null, $data['idempotency_key']));
 
         return redirect()->route('caisse.index')->with('status', 'Dépense enregistrée.');
     }
@@ -77,7 +77,7 @@ class CashOperationController extends Controller
             'reason' => ['nullable', 'string', 'max:255'],
         ], [], $this->attributes());
 
-        $this->run(fn () => $action->handle($request->user(), $shopId, CashBucket::from($data['bucket']), $data['amount'], $data['reason'] ?? null, $data['reference'] ?? null));
+        $this->run(fn () => $action->handle($request->user(), $shopId, CashBucket::from($data['bucket']), $data['amount'], $data['reason'] ?? null, $data['reference'] ?? null, $data['idempotency_key']));
 
         return redirect()->route('caisse.index')->with('status', 'Argent passé du coffre au tiroir.');
     }
@@ -101,7 +101,7 @@ class CashOperationController extends Controller
         $shopId = $this->requireShop($context);
         abort_unless(CollectSafe::allowed($request->user(), $shopId), 403);
 
-        $this->run(fn () => $action->handle($request->user(), $shopId, $request->amounts(), $request->validated()['note'] ?? null));
+        $this->run(fn () => $action->handle($request->user(), $shopId, $request->amounts(), $request->validated()['note'] ?? null, $request->validated()['idempotency_key']));
 
         return redirect()->route('caisse.index')->with('status', 'Collecte enregistrée : le coffre est vidé.');
     }
@@ -124,9 +124,10 @@ class CashOperationController extends Controller
             'bucket' => ['required', Rule::enum(CashBucket::class)],
             'amount' => ['required', 'integer', 'not_in:0'],
             'reason' => ['nullable', 'string', 'max:255'],
+            'idempotency_key' => ['required', 'uuid'],
         ], [], $this->attributes());
 
-        $this->run(fn () => $action->handle($request->user(), $shopId, CashPlace::from($data['place']), CashBucket::from($data['bucket']), $data['amount'], $data['reason'] ?? null));
+        $this->run(fn () => $action->handle($request->user(), $shopId, CashPlace::from($data['place']), CashBucket::from($data['bucket']), $data['amount'], $data['reason'] ?? null, $data['idempotency_key']));
 
         return redirect()->route('caisse.index')->with('status', 'Ajustement enregistré.');
     }
@@ -137,6 +138,7 @@ class CashOperationController extends Controller
         return [
             'bucket' => ['required', Rule::enum(CashBucket::class)],
             'reference' => ['nullable', 'string', 'max:100'],
+            'idempotency_key' => ['required', 'uuid'],
         ];
     }
 

@@ -12,7 +12,6 @@ use App\Models\CashMovement;
 use App\Models\User;
 use App\Support\Cash;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\DB;
 
 /** Ajustement du patron : corrige un solde, dans un sens ou dans l'autre (peut le rendre négatif), avec un motif. */
 class AdjustCash
@@ -24,7 +23,8 @@ class AdjustCash
         return $actor->can('caisse.ajuster') && self::reachesShop($actor, $shopId);
     }
 
-    public function handle(User $actor, int $shopId, CashPlace $place, CashBucket $bucket, mixed $signedAmount, ?string $reason): CashMovement
+    /** Un jeton déjà utilisé renvoie la ligne existante sans rien écrire. */
+    public function handle(User $actor, int $shopId, CashPlace $place, CashBucket $bucket, mixed $signedAmount, ?string $reason, ?string $idempotencyKey = null): CashMovement
     {
         if (! self::allowed($actor, $shopId)) {
             throw new AuthorizationException;
@@ -36,10 +36,8 @@ class AdjustCash
         $signedAmount = (int) $signedAmount;
         $reason = $this->requiredReason($reason);
 
-        return DB::transaction(function () use ($actor, $shopId, $place, $bucket, $signedAmount, $reason) {
-            $this->lockShop($shopId);
-
-            $movement = Cash::write($shopId, $place, $bucket, $signedAmount, CashMovementType::Ajustement, $actor, null, $reason);
+        return $this->onceInShopTransaction($shopId, $idempotencyKey, $this->movementWithKey(...), function () use ($actor, $shopId, $place, $bucket, $signedAmount, $reason, $idempotencyKey) {
+            $movement = Cash::write($shopId, $place, $bucket, $signedAmount, CashMovementType::Ajustement, $actor, null, $reason, null, $idempotencyKey);
 
             $this->logCash($actor, $movement, $shopId, 'Caisse ajustée', [
                 'place' => $place->value, 'bucket' => $bucket->value, 'amount' => $signedAmount, 'reason' => $reason,

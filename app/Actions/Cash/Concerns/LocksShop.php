@@ -2,9 +2,12 @@
 
 namespace App\Actions\Cash\Concerns;
 
+use App\Models\CashMovement;
 use App\Models\Shop;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
 
 /** Verrou de la boutique (premier ordre de toute transaction qui écrit dans la caisse) et journal `caisse`. */
 trait LocksShop
@@ -12,6 +15,41 @@ trait LocksShop
     protected function lockShop(int $shopId): Shop
     {
         return Shop::whereKey($shopId)->lockForUpdate()->firstOrFail();
+    }
+
+    /**
+     * Transaction qui verrouille d'abord la boutique, jouée une seule fois par jeton : un jeton déjà utilisé renvoie
+     * ce que $existing retrouve, sans rien écrire. Relu sous le verrou et après un conflit d'unicité (envoi simultané).
+     *
+     * @param  callable(string): mixed  $existing
+     * @param  callable(): mixed  $write
+     */
+    protected function onceInShopTransaction(int $shopId, ?string $key, callable $existing, callable $write): mixed
+    {
+        $find = fn () => $key === null ? null : $existing($key);
+
+        if ($found = $find()) {
+            return $found;
+        }
+
+        try {
+            return DB::transaction(function () use ($shopId, $find, $write) {
+                $this->lockShop($shopId);
+
+                return $find() ?? $write();
+            });
+        } catch (QueryException $e) {
+            if ($found = $find()) {
+                return $found;
+            }
+
+            throw $e;
+        }
+    }
+
+    protected function movementWithKey(string $key): ?CashMovement
+    {
+        return CashMovement::withoutGlobalScopes()->where('idempotency_key', $key)->first();
     }
 
     protected function logCash(User $actor, ?Model $subject, int $shopId, string $description, array $properties = []): void

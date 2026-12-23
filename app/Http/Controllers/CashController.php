@@ -150,15 +150,23 @@ class CashController extends Controller
 
     public function review(Request $request, CashClosing $closing, ReviewCashCount $action): RedirectResponse
     {
-        abort_unless(ReviewCashCount::allowed($request->user(), $closing), 403);
+        $user = $request->user();
+        // Double appui : le comptage n'est plus à vérifier, on montre la fiche plutôt qu'un refus.
+        if ($closing->status !== CashClosingStatus::Comptee && $user->can('caisse.verifier')) {
+            $done = in_array($closing->status, [CashClosingStatus::Verifiee, CashClosingStatus::Cloturee], true);
+
+            return redirect()->route('caisse.closings.show', $closing)
+                ->with('status', $done ? 'Ce comptage est déjà vérifié.' : "Ce comptage n'est plus à vérifier.");
+        }
+        abort_unless(ReviewCashCount::allowed($user, $closing), 403);
         $data = $request->validate([
             'decision' => ['required', 'in:valider,recompter'],
-            'note' => ['nullable', 'string', 'max:500'],
+            'note' => ['nullable', 'string', 'max:255'],
         ]);
 
         $approve = $data['decision'] === 'valider';
         try {
-            $action->handle($request->user(), $closing, $approve, $data['note'] ?? null);
+            $action->handle($user, $closing, $approve, $data['note'] ?? null);
         } catch (StockRuleViolation $e) {
             throw ValidationException::withMessages($e->errors);
         }

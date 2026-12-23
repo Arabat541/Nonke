@@ -60,7 +60,7 @@ class Cash
 
     /**
      * Écrit une ligne. Une sortie (montant négatif) qui ferait passer la poche sous 0 est refusée, sauf pour
-     * les écarts et les ajustements. Le solde est relu ici, sous le verrou de la boutique pris par l'appelant.
+     * les écarts, les ajustements et le versement au coffre d'une clôture (CashMovementType::bypassesBalance). Le solde est relu ici, sous le verrou de la boutique pris par l'appelant.
      */
     public static function write(
         int $shopId,

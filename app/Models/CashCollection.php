@@ -14,7 +14,7 @@ class CashCollection extends Model
 
     public const UPDATED_AT = null;
 
-    protected $fillable = ['shop_id', 'expected', 'collected', 'note', 'user_id'];
+    protected $fillable = ['shop_id', 'expected', 'collected', 'note', 'user_id', 'idempotency_key'];
 
     protected function casts(): array
     {

@@ -26,7 +26,7 @@
             @if ($errors->has('note') || old('note'))
                 <div>
                     <label for="f-note" class="field-label">Note sur l'écart</label>
-                    <textarea id="f-note" name="note" rows="2" maxlength="500" class="field-input" required>{{ old('note') }}</textarea>
+                    <textarea id="f-note" name="note" rows="2" maxlength="255" class="field-input" required>{{ old('note') }}</textarea>
                 </div>
             @endif
 

@@ -7,6 +7,7 @@
         @include('cash._errors')
         <form method="POST" action="{{ route('caisse.expense.store') }}" class="space-y-4 rounded-field border border-slate-200 bg-white p-4" x-data="{ sending: false }" @submit="sending = true">
             @csrf
+            @include('cash._idempotency')
             <div>
                 <label for="f-place" class="field-label">Payée depuis</label>
                 <select id="f-place" name="place" class="field-input" required>

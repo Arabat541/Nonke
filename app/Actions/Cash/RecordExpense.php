@@ -11,7 +11,6 @@ use App\Models\CashMovement;
 use App\Models\User;
 use App\Support\Cash;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\DB;
 
 /** Dépense libre payée avec l'argent du tiroir ou du coffre (le coffre demande en plus `caisse.coffre`). */
 class RecordExpense
@@ -25,7 +24,8 @@ class RecordExpense
             && self::reachesShop($actor, $shopId);
     }
 
-    public function handle(User $actor, int $shopId, CashPlace $place, CashBucket $bucket, mixed $amount, ?string $reason, ?string $reference): CashMovement
+    /** Un jeton déjà utilisé renvoie la ligne existante sans rien écrire. */
+    public function handle(User $actor, int $shopId, CashPlace $place, CashBucket $bucket, mixed $amount, ?string $reason, ?string $reference, ?string $idempotencyKey = null): CashMovement
     {
         if (! self::allowed($actor, $shopId, $place)) {
             throw new AuthorizationException;
@@ -35,10 +35,8 @@ class RecordExpense
         $reason = $this->requiredReason($reason);
         $reference = $this->referenceFor($bucket, $reference);
 
-        return DB::transaction(function () use ($actor, $shopId, $place, $bucket, $amount, $reason, $reference) {
-            $this->lockShop($shopId);
-
-            $movement = Cash::write($shopId, $place, $bucket, -$amount, CashMovementType::Depense, $actor, null, $reason, $reference);
+        return $this->onceInShopTransaction($shopId, $idempotencyKey, $this->movementWithKey(...), function () use ($actor, $shopId, $place, $bucket, $amount, $reason, $reference, $idempotencyKey) {
+            $movement = Cash::write($shopId, $place, $bucket, -$amount, CashMovementType::Depense, $actor, null, $reason, $reference, $idempotencyKey);
 
             $this->logCash($actor, $movement, $shopId, 'Dépense enregistrée', [
                 'place' => $place->value, 'bucket' => $bucket->value, 'amount' => $amount, 'reason' => $reason,

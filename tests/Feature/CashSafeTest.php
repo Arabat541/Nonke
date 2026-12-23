@@ -13,8 +13,10 @@ use App\Exceptions\StockRuleViolation;
 use App\Models\Activity;
 use App\Models\CashCollection;
 use App\Models\CashMovement;
+use App\Support\ShopContext;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Tests\Feature\Concerns\BuildsCash;
 use Tests\TestCase;
 
@@ -161,5 +163,95 @@ class CashSafeTest extends TestCase
 
         $this->expectException(AuthorizationException::class);
         app(AdjustCash::class)->handle($this->gerantA, $this->a->id, CashPlace::Tiroir, CashBucket::Especes, 100, 'x');
+    }
+
+    public function test_depense_rejouee_avec_le_meme_jeton_ecrit_une_fois(): void
+    {
+        $this->cashIn($this->a, CashPlace::Tiroir, CashBucket::Especes, 10000);
+        $key = (string) Str::uuid();
+
+        $first = app(RecordExpense::class)->handle($this->patron, $this->a->id, CashPlace::Tiroir, CashBucket::Especes, 3000, 'Café', null, $key);
+        $again = app(RecordExpense::class)->handle($this->patron, $this->a->id, CashPlace::Tiroir, CashBucket::Especes, 3000, 'Café', null, $key);
+
+        $this->assertSame($first->id, $again->id);
+        $this->assertSame(1, CashMovement::where('type', CashMovementType::Depense)->count());
+        $this->assertSame(7000, $this->drawer($this->a)['especes']);
+        $this->assertSame(1, Activity::where('log_name', 'caisse')->where('description', 'Dépense enregistrée')->count());
+    }
+
+    public function test_passage_coffre_rejoue_avec_le_meme_jeton_ecrit_une_fois(): void
+    {
+        $this->cashIn($this->a, CashPlace::Coffre, CashBucket::Especes, 50000);
+        $key = (string) Str::uuid();
+
+        app(MoveSafeToDrawer::class)->handle($this->gerantA, $this->a->id, CashBucket::Especes, 20000, 'Monnaie', null, $key);
+        app(MoveSafeToDrawer::class)->handle($this->gerantA, $this->a->id, CashBucket::Especes, 20000, 'Monnaie', null, $key);
+
+        $this->assertSame(30000, $this->safe($this->a)['especes']);
+        $this->assertSame(20000, $this->drawer($this->a)['especes']);
+        $this->assertSame(1, CashMovement::where('type', CashMovementType::VersTiroir)->count());
+    }
+
+    public function test_ajustement_rejoue_avec_le_meme_jeton_ecrit_une_fois(): void
+    {
+        $key = (string) Str::uuid();
+
+        $first = app(AdjustCash::class)->handle($this->patron, $this->a->id, CashPlace::Coffre, CashBucket::Especes, 100000, 'Fonds de départ', $key);
+        $again = app(AdjustCash::class)->handle($this->patron, $this->a->id, CashPlace::Coffre, CashBucket::Especes, 100000, 'Fonds de départ', $key);
+
+        $this->assertSame($first->id, $again->id);
+        $this->assertSame(100000, $this->safe($this->a)['especes']);
+    }
+
+    public function test_collecte_rejouee_avec_le_meme_jeton_ecrit_une_fois(): void
+    {
+        $this->cashIn($this->a, CashPlace::Coffre, CashBucket::Especes, 100000);
+        $key = (string) Str::uuid();
+
+        $first = app(CollectSafe::class)->handle($this->patron, $this->a->id, ['especes' => 98000], 'Billet manquant', $key);
+        $again = app(CollectSafe::class)->handle($this->patron, $this->a->id, ['especes' => 98000], 'Billet manquant', $key);
+
+        $this->assertSame($first->id, $again->id);
+        $this->assertSame(1, CashCollection::count());
+        $this->assertSame(1, CashMovement::where('type', CashMovementType::EcartCollecte)->count());
+        $this->assertSame(0, $this->safe($this->a)['especes']);
+    }
+
+    public function test_collecte_refusee_quand_le_coffre_est_vide(): void
+    {
+        try {
+            app(CollectSafe::class)->handle($this->patron, $this->a->id, ['especes' => 0], null);
+            $this->fail('Collecte d\'un coffre vide acceptée.');
+        } catch (StockRuleViolation $e) {
+            $this->assertArrayHasKey('collected', $e->errors);
+        }
+
+        $this->assertSame(0, CashCollection::count());
+        $this->assertSame(0, CashMovement::count());
+    }
+
+    public function test_les_saisies_de_l_ecran_portent_un_jeton(): void
+    {
+        $this->cashIn($this->a, CashPlace::Coffre, CashBucket::Especes, 100000);
+        $this->actAs($this->patron);
+        $this->withSession([ShopContext::SESSION_KEY => $this->a->id]);
+
+        foreach (['/caisse/depense', '/caisse/coffre-vers-tiroir', '/caisse/collecte', '/caisse/ajustement'] as $url) {
+            $this->get($url)->assertOk()->assertSee('name="idempotency_key"', false);
+        }
+
+        $this->post('/caisse/depense', ['place' => 'coffre', 'bucket' => 'especes', 'amount' => '1000', 'reason' => 'Café'])
+            ->assertSessionHasErrors('idempotency_key');
+
+        $key = (string) Str::uuid();
+        $expense = ['place' => 'coffre', 'bucket' => 'especes', 'amount' => '1000', 'reason' => 'Café', 'idempotency_key' => $key];
+        $this->post('/caisse/depense', $expense)->assertRedirect(route('caisse.index'));
+        $this->post('/caisse/depense', $expense)->assertRedirect(route('caisse.index'));
+        $this->assertSame(99000, $this->safe($this->a)['especes']);
+
+        $collect = ['collected' => ['especes' => '99000'], 'idempotency_key' => (string) Str::uuid()];
+        $this->post('/caisse/collecte', $collect)->assertRedirect(route('caisse.index'));
+        $this->post('/caisse/collecte', $collect)->assertRedirect(route('caisse.index'));
+        $this->assertSame(1, CashCollection::count());
     }
 }

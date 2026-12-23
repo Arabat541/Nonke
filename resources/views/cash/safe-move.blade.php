@@ -11,6 +11,7 @@
         </p>
         <form method="POST" action="{{ route('caisse.safe-move.store') }}" class="space-y-4 rounded-field border border-slate-200 bg-white p-4" x-data="{ sending: false }" @submit="sending = true">
             @csrf
+            @include('cash._idempotency')
             @include('cash._entry')
             <x-number-field name="amount" label="Montant" unit="FCFA" />
             <x-field name="reason" label="Motif" maxlength="255" autocomplete="off" />

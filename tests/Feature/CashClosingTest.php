@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Cash\AdjustCash;
 use App\Actions\Cash\CloseCash;
 use App\Actions\Cash\CountCash;
 use App\Actions\Cash\ReviewCashCount;
@@ -247,6 +248,21 @@ class CashClosingTest extends TestCase
 
         $this->assertSame(10000, $this->drawer($this->a)['especes']);
         $this->assertSame(100000, $this->safe($this->a)['especes']);
+    }
+
+    public function test_ajustement_negatif_apres_le_comptage_n_empeche_pas_la_cloture(): void
+    {
+        $this->paidSale(100000);
+        $closing = $this->review($this->countCash(['especes' => 100000]), true);
+
+        $this->actAs($this->patron);
+        app(AdjustCash::class)->handle($this->patron, $this->a->id, CashPlace::Tiroir, CashBucket::Especes, -5000, 'Erreur de saisie');
+
+        $this->close($closing);
+
+        $this->assertSame(CashClosingStatus::Cloturee, $closing->fresh()->status);
+        $this->assertSame(100000, $this->safe($this->a)['especes']);
+        $this->assertSame(-5000, $this->drawer($this->a)['especes']);
     }
 
     public function test_cloturer_deux_fois_est_sans_effet(): void

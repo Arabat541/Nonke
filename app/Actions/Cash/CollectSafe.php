@@ -12,11 +12,10 @@ use App\Models\CashCollection;
 use App\Models\User;
 use App\Support\Cash;
 use Illuminate\Auth\Access\AuthorizationException;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Collecte du coffre par le patron : il emporte l'argent, la caisse enregistre l'écart entre l'attendu (solde du
- * coffre) et le collecté, par poche, puis vide le coffre. Un écart exige une note.
+ * coffre) et le collecté, par poche, puis vide le coffre. Un écart exige une note ; un coffre vide ne se collecte pas.
  */
 class CollectSafe
 {
@@ -27,8 +26,12 @@ class CollectSafe
         return $actor->can('caisse.collecter') && self::reachesShop($actor, $shopId);
     }
 
-    /** @param  array<string, mixed>  $collected  montant collecté par poche (clés CashBucket ; absent = 0) */
-    public function handle(User $actor, int $shopId, array $collected, ?string $note): CashCollection
+    /**
+     * Un jeton déjà utilisé renvoie la collecte existante sans rien écrire.
+     *
+     * @param  array<string, mixed>  $collected  montant collecté par poche (clés CashBucket ; absent = 0)
+     */
+    public function handle(User $actor, int $shopId, array $collected, ?string $note, ?string $idempotencyKey = null): CashCollection
     {
         if (! self::allowed($actor, $shopId)) {
             throw new AuthorizationException;
@@ -37,9 +40,9 @@ class CollectSafe
         $collected = $this->cleanCollected($collected);
         $note = $note !== null && trim($note) !== '' ? mb_substr(trim($note), 0, 255) : null;
 
-        return DB::transaction(function () use ($actor, $shopId, $collected, $note) {
-            $this->lockShop($shopId);
+        $existing = fn (string $key) => CashCollection::withoutGlobalScopes()->where('idempotency_key', $key)->first();
 
+        return $this->onceInShopTransaction($shopId, $idempotencyKey, $existing, function () use ($actor, $shopId, $collected, $note, $idempotencyKey) {
             $balances = Cash::balances($shopId, CashPlace::Coffre);
             $expected = $amounts = $differences = [];
             foreach (CashBucket::cases() as $bucket) {
@@ -52,12 +55,16 @@ class CollectSafe
                 $differences[$key] = $collected[$key] - $balances[$key];
             }
 
+            if ($amounts === []) {
+                throw new StockRuleViolation(['collected' => 'Le coffre est vide : il n\'y a rien à collecter.']);
+            }
             if ($note === null && array_filter($differences)) {
                 throw new StockRuleViolation(['note' => "Le collecté ne correspond pas à l'attendu : expliquez l'écart dans une note."]);
             }
 
             $collection = CashCollection::create([
                 'shop_id' => $shopId, 'expected' => $expected, 'collected' => $amounts, 'note' => $note, 'user_id' => $actor->id,
+                'idempotency_key' => $idempotencyKey,
             ]);
 
             foreach ($amounts as $key => $count) {
