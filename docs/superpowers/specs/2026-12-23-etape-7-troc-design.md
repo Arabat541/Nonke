@@ -13,12 +13,13 @@ Le troc est le cœur de l'app. Le vendeur, debout devant le client, doit en une 
 1. **SAV d'un téléphone obtenu en troc** (23 déc. 2026). La boutique ne donne pas d'argent. Elle répare le téléphone à ses frais, ou le remplace par un autre identique à celui choisi lors du troc. Si l'ancien téléphone du client est encore en boutique et que le client le souhaite, on le lui rend **avec son complément**.
 2. **Un troc n'est jamais à crédit** (23 déc. 2026). Le complément se paie en entier, tout de suite, en un ou plusieurs moyens. Pas d'acompte, à cette étape comme aux suivantes. Remplace « acompte possible » dans la SPEC.
 3. **Ancien téléphone parti : jamais d'argent** (23 déc. 2026). Le client prend un autre téléphone, en annulation comme en SAV. Le complément ne se rend qu'avec l'ancien téléphone.
-4. Les règles de la SPEC : prix suggéré, plafond, quatre cas bloquants, complément jamais négatif, un seul reçu.
+4. **La réparation d'un téléphone repris se paie depuis le tiroir ou le coffre** (23 déc. 2026), jamais « hors caisse ».
+5. Les règles de la SPEC : prix suggéré, plafond, quatre cas bloquants, complément jamais négatif, un seul reçu.
 
 ## À confirmer en validant ce document
 
 1. **Quel autre téléphone** : l'identique sans rien payer ; à défaut, un autre au moins aussi cher, le client payant la différence (règle de l'étape 5). Jamais un moins cher, puisque la différence ne se rend pas.
-2. **Réparation d'atelier** : son coût sort du tiroir ou du coffre, comme une réparation SAV, sinon la caisse ne tombe pas juste. Le patron peut aussi noter « hors caisse ». Droit : « Saisir un coût de réparation », au patron seul par défaut (tableau de la SPEC).
+2. **Qui saisit la réparation** : droit « Saisir un coût de réparation », au patron seul par défaut (tableau de la SPEC).
 3. **Un vendeur peut ajouter un modèle au catalogue pendant un troc**, car le client apporte souvent un modèle que la boutique ne vend pas. Aujourd'hui, seuls le patron et ceux qui achètent du stock le peuvent.
 4. **Déductions à 0 F au départ.** C'est au patron de saisir ses montants ; tant qu'ils sont tous à 0, le prix suggéré égale la valeur de départ et l'écran le signale.
 
@@ -97,9 +98,9 @@ Si l'ancien téléphone est parti, l'écran l'indique et ne propose que réparer
 
 ### Fin de réparation
 
-- Sur la fiche d'un appareil `a_reparer`, quelle que soit son origine (`reparations.saisir_cout`, dans sa boutique) : coût ≥ 0, payé depuis le tiroir, le coffre (`caisse.coffre`) ou hors caisse (patron), note facultative. 0 = sans réparation.
+- Sur la fiche d'un appareil `a_reparer`, quelle que soit son origine (`reparations.saisir_cout`, dans sa boutique) : coût ≥ 0, payé depuis le tiroir ou le coffre (`caisse.coffre`), note facultative. 0 = sans réparation.
 - Le coût s'ajoute à `repair_cost` ; l'appareil passe `pret_a_vendre` et garde son prix de vente s'il en a un.
-- Document `device_repairs` en ajout seul (sert à la trace, au jeton et aux rapports de l'étape 9). Un coût pris en caisse écrit une ligne de caisse `reparation`, soumise à la règle du solde.
+- Document `device_repairs` en ajout seul (sert à la trace, au jeton et aux rapports de l'étape 9). Un coût > 0 écrit une ligne de caisse `reparation`, soumise à la règle du solde.
 - Une erreur se corrige par le patron : `repair_cost` s'ajoute aux champs de « Corriger la fiche » ; la caisse se corrige par un ajustement.
 
 ### Inventaire, verrous, jetons
@@ -113,7 +114,7 @@ Si l'ancien téléphone est parti, l'écran l'indique et ne propose que réparer
 - `deduction_rules` (commune) : `point`, `answer` (`leger`, `grave`), `amount` ≥ 0 ; unique (`point`, `answer`). La liste des points est dans le code ; les lignes manquantes se créent à 0 sans écraser les autres.
 - `trade_ins` (`BelongsToShop`) : `sale_id` unique, `device_id` (vide jusqu'à l'encaissement), `phone_model_id`, `imei`, `storage`, `color`, `label`, `starting_value`, `deductions`, `suggested_price`, `final_price`, `declared_at`, `declared_to`, `previous_status`, `returned_at`. Jamais supprimée. Validation et refus restent sur la vente.
 - `trade_in_checks` : `trade_in_id`, `point`, `answer`, `deduction` ; les points bloquants y figurent aussi, avec leur réponse.
-- `device_repairs` (`BelongsToShop`) : `device_id`, `cost`, `place` (vide = hors caisse), `method`, `network`, `reference`, `note`, `user_id`, `idempotency_key`.
+- `device_repairs` (`BelongsToShop`) : `device_id`, `cost`, `place` (vide si coût 0), `method`, `network`, `reference`, `note`, `user_id`, `idempotency_key`.
 - Statut `rendu_client`, mouvement `troc_rendu`, type de caisse `reparation`.
 
 ## Droits et journal
