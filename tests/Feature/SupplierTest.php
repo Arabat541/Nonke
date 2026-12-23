@@ -261,4 +261,28 @@ class SupplierTest extends TestCase
         $this->assertSame(['fournisseurs.payer'], $supplierRights($acheteur));
         $this->assertSame([], $supplierRights($this->vendeur));
     }
+
+    /** Un champ envoyé en tableau est refusé par la validation, et le formulaire se réaffiche. */
+    public function test_champs_en_tableau_refuses(): void
+    {
+        $supplier = Supplier::factory()->create(['name' => 'Zed Mobile']);
+        $fields = ['name', 'contact_name', 'phone', 'phone2', 'city', 'address', 'note', 'payment_terms_days', 'warranty_days'];
+        $bad = array_fill_keys($fields, ['x']) + ['confirm_similar' => ['1']];
+        $this->actingAs($this->patron);
+
+        $this->from('/fournisseurs/creer')->post('/fournisseurs', $bad)->assertRedirect('/fournisseurs/creer')->assertSessionHasErrors($fields);
+        $this->get('/fournisseurs/creer')->assertOk();
+        $edit = route('fournisseurs.edit', $supplier);
+        $this->from($edit)->put(route('fournisseurs.update', $supplier), $bad)->assertRedirect($edit)->assertSessionHasErrors($fields);
+        $this->get($edit)->assertOk();
+        $this->postJson('/fournisseurs', $bad)->assertUnprocessable()->assertJsonValidationErrors($fields);
+        $this->assertSame(['Zed Mobile'], Supplier::pluck('name')->all());
+    }
+
+    public function test_recherche_en_tableau_ignoree(): void
+    {
+        Supplier::factory()->create(['name' => 'Zed Mobile']);
+
+        $this->actingAs($this->patron)->get('/fournisseurs?q[]=abc')->assertOk()->assertSee('Zed Mobile');
+    }
 }

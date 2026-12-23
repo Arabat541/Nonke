@@ -25,7 +25,7 @@ class SupplierController extends Controller
     {
         abort_unless(SupplierAccess::seesSuppliers($request->user()), 403);
 
-        $q = trim((string) $request->query('q'));
+        $q = is_string($request->query('q')) ? trim($request->query('q')) : '';
         $digits = Phone::normalize($q);
         $escaped = addcslashes($q, '%_\\');
 

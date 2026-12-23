@@ -37,7 +37,7 @@
     </dl>
 
     @if ($entries->isNotEmpty())
-        <h2 class="mb-3 text-base font-semibold text-slate-900">{{ $isCancellation ? 'Factures de nouveau dues' : 'Factures réglées' }}</h2>
+        <h2 class="mb-3 text-base font-semibold text-slate-900">{{ $isCancellation ? 'Factures concernées' : 'Factures réglées' }}</h2>
         <ul class="mb-6 divide-y divide-slate-100 rounded-field border border-slate-200 bg-white text-sm">
             @foreach ($entries as $entry)
                 <li>

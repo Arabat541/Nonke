@@ -35,7 +35,12 @@ class AnswerSupplierReturnLine
 
     public static function allowed(User $actor, SupplierReturnLine $line): bool
     {
-        return $line->isPending() && self::permits($actor, $line);
+        if (! $line->isPending()) {
+            return false;
+        }
+
+        // Écran : la facture chargée avec la liste évite une requête par ligne. handle() relit toujours la base.
+        return self::permits($actor, $line, $line->relationLoaded('purchase') ? $line->purchase?->shop_id : self::buyer($line));
     }
 
     /**
@@ -46,7 +51,7 @@ class AnswerSupplierReturnLine
      */
     public function handle(User $actor, SupplierReturnLine $line, SupplierReturnOutcome $outcome, array $data): SupplierReturnLine
     {
-        if (! self::permits($actor, $line)) {
+        if (! self::permits($actor, $line, self::buyer($line))) {
             throw new AuthorizationException;
         }
 
@@ -59,19 +64,24 @@ class AnswerSupplierReturnLine
     }
 
     /** Même droit que l'envoi ; patron seul si une autre boutique a acheté l'article. */
-    private static function permits(User $actor, SupplierReturnLine $line): bool
+    private static function permits(User $actor, SupplierReturnLine $line, ?int $buyerShopId): bool
     {
         $shopId = $line->supplierReturn->shop_id;
 
-        return SendSupplierReturn::allowed($actor, $shopId)
-            && ($actor->isPatron() || $line->purchase()->withoutGlobalScope('shop')->where('shop_id', $shopId)->exists());
+        return SendSupplierReturn::allowed($actor, $shopId) && ($actor->isPatron() || $buyerShopId === $shopId);
+    }
+
+    /** Boutique qui a acheté l'article, lue en base. */
+    private static function buyer(SupplierReturnLine $line): ?int
+    {
+        return $line->purchase()->withoutGlobalScope('shop')->value('shop_id');
     }
 
     /** Un jeton d'une autre boutique est refusé : il ne donne jamais sa réponse. */
     private function existing(User $actor, string $key): ?SupplierReturnLine
     {
         $line = SupplierReturnLine::where('idempotency_key', $key)->first();
-        if ($line && ! self::permits($actor, $line)) {
+        if ($line && ! self::permits($actor, $line, self::buyer($line))) {
             throw new AuthorizationException;
         }
 
@@ -117,7 +127,7 @@ class AnswerSupplierReturnLine
             $return->update(['status' => SupplierReturnStatus::Clos, 'closed_by' => $actor->id, 'closed_at' => now()]);
         }
 
-        $this->logAnswer($actor, $return, $supplier, $answer, $before, $balance, SupplierAccount::balance($purchase->supplier_id, $purchase->shop_id));
+        $this->logAnswer($actor, $return, $supplier, $answer, $before, $purchase->shop_id, $balance, SupplierAccount::balance($purchase->supplier_id, $purchase->shop_id));
 
         return $answer;
     }
@@ -285,7 +295,7 @@ class AnswerSupplierReturnLine
             : ['quantity' => $item->quantity];
     }
 
-    private function logAnswer(User $actor, SupplierReturn $return, Supplier $supplier, SupplierReturnLine $answer, array $before, int $balanceBefore, int $balanceAfter): void
+    private function logAnswer(User $actor, SupplierReturn $return, Supplier $supplier, SupplierReturnLine $answer, array $before, int $accountShopId, int $balanceBefore, int $balanceAfter): void
     {
         $item = $answer->item()->first();
         $after = $this->itemState($answer);
@@ -311,6 +321,8 @@ class AnswerSupplierReturnLine
         if ($balanceBefore !== $balanceAfter) {
             $properties += [
                 'amount' => $answer->credit_amount ?? $answer->repair_fee,
+                // Boutique qui a acheté : pas toujours celle de l'entrée du journal, qui renvoie.
+                'account_shop_id' => $accountShopId,
                 'balance_before' => $balanceBefore, 'balance_after' => $balanceAfter,
             ];
         }

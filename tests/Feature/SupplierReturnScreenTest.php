@@ -543,4 +543,21 @@ class SupplierReturnScreenTest extends TestCase
         $page = $this->get($urls[0])->viewData('returns');
         $this->assertSame([25, 26], [$page->count(), $page->total()]);
     }
+
+    public function test_fiche_nombre_de_requetes_constant_pour_un_gerant(): void
+    {
+        $count = function (int $devices): int {
+            $return = $this->sendBack(array_map(fn () => $this->boughtDevice()->imei, range(1, $devices)));
+            $this->actAs($this->gerantA);
+            DB::flushQueryLog();
+            DB::enableQueryLog();
+            $this->page($return)->assertSee('En attente');
+            DB::disableQueryLog();
+
+            return count(DB::getQueryLog());
+        };
+        $count(1); // remplit le cache des droits et des réglages
+
+        $this->assertSame($count(2), $count(8));
+    }
 }

@@ -480,4 +480,12 @@ class SupplierCorrectionTest extends TestCase
         ])->assertSessionHasErrors(['acquisition_cost' => 'La correction dépasse le montant de la facture.']);
         $this->assertSame(100000, $device->fresh()->acquisition_cost);
     }
+
+    public function test_journal_nomme_une_facture_sans_numero(): void
+    {
+        $purchase = $this->purchaseOf($this->grossiste, 200000);
+        $this->correctCost($this->deviceOf($purchase), 150000);
+
+        $this->assertSame("Sans numéro (n° {$purchase->id})", $this->journal('Compte corrigé')['Facture']['new']);
+    }
 }

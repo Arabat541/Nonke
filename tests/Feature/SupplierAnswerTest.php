@@ -23,9 +23,11 @@ use App\Models\StockMovement;
 use App\Models\SupplierLedgerEntry;
 use App\Models\SupplierReturnLine;
 use App\Models\User;
+use App\Support\ActivityPresenter;
 use App\Support\SupplierAccount;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Feature\Concerns\BuildsSupplierReturns;
@@ -543,5 +545,34 @@ class SupplierAnswerTest extends TestCase
         $this->openInventory($this->a);
         $this->assertSame(Outcome::Repare, $this->answer($fromB, Outcome::Repare, ['repair_fee' => 1000], $this->patron)->outcome);
         $this->assertAllHolds();
+    }
+
+    /** Article acheté par A, renvoyé par B : l'entrée est celle de B, le solde celui de A, et le journal le dit. */
+    public function test_journal_dit_de_quelle_boutique_est_le_compte(): void
+    {
+        $rows = function (): Collection {
+            $log = Activity::withoutGlobalScopes()->where('description', 'Réponse du fournisseur : Avoir')->latest('id')->first();
+
+            return collect(ActivityPresenter::changes('fournisseur', $log->properties->all(), $log->shop_id))->keyBy('label');
+        };
+        $moved = $this->boughtDevice();
+        $this->transferToB($moved->imei);
+        $line = $this->sendBack([$moved->imei], actor: $this->patron, overrides: ['shop_id' => $this->b->id])->lines()->sole();
+        $this->answer($line, Outcome::Avoir, actor: $this->patron);
+
+        $label = 'Solde du compte de '.$this->a->displayName();
+        $this->assertSame(fcfa(0), $rows()[$label]['new']);
+        $this->actAs($this->patron);
+        $this->get('/journal')->assertOk()->assertSee($label);
+
+        // Une ancienne entrée, sans la boutique du compte, se lit toujours.
+        $log = Activity::withoutGlobalScopes()->where('description', 'Réponse du fournisseur : Avoir')->sole();
+        DB::table('activity_log')->where('id', $log->id)->update(['properties' => json_encode($log->properties->except('account_shop_id'))]);
+        $this->assertSame(fcfa(0), $rows()['Solde du compte']['new']);
+        $this->get('/journal')->assertOk()->assertSee('Solde du compte')->assertDontSee($label);
+
+        // Même boutique : rien à préciser.
+        $this->answer($this->sentDevice(), Outcome::Avoir);
+        $this->assertTrue($rows()->has('Solde du compte'));
     }
 }

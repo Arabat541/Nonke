@@ -27,7 +27,7 @@
                                 :value="$supplier->warranty_days" hint="0 : sans garantie." />
                 <div class="sm:col-span-2">
                     <label for="f-note" class="field-label">Note<span class="font-normal text-slate-500"> (facultatif)</span></label>
-                    <textarea id="f-note" name="note" rows="3" maxlength="2000" class="field-input">{{ old('note', $supplier->note) }}</textarea>
+                    <textarea id="f-note" name="note" rows="3" maxlength="2000" class="field-input">{{ is_array(old('note')) ? '' : old('note', $supplier->note) }}</textarea>
                     @error('note')<p class="field-error">{{ $message }}</p>@enderror
                 </div>
             </div>

@@ -83,10 +83,11 @@ class ActivityPresenter
 
     /**
      * Lignes « champ : avant → après ». Pour les droits, liste des droits ajoutés et retirés.
+     * $shopId : boutique de l'entrée ; le compte fournisseur d'une autre boutique est alors nommé.
      *
      * @return list<array{label: string, old: string, new: string}>
      */
-    public static function changes(?string $logName, array $properties): array
+    public static function changes(?string $logName, array $properties, ?int $shopId = null): array
     {
         $old = $properties['old'] ?? [];
         $new = $properties['attributes'] ?? [];
@@ -124,7 +125,7 @@ class ActivityPresenter
 
         // Paiements et retours ; une fiche créée ou modifiée suit la règle générale, avec les champs avant et après.
         if ($logName === 'fournisseur' && ! isset($properties['attributes'])) {
-            return self::supplierRows($properties);
+            return self::supplierRows($properties, $shopId);
         }
 
         $rows = [];
@@ -299,7 +300,7 @@ class ActivityPresenter
      *
      * @return list<array{label: string, old: string, new: string}>
      */
-    private static function supplierRows(array $properties): array
+    private static function supplierRows(array $properties, ?int $shopId): array
     {
         $rows = [];
         $add = function (string $label, ?string $value, string $old = '') use (&$rows): void {
@@ -335,7 +336,9 @@ class ActivityPresenter
         $add('Motif', $properties['reason'] ?? null);
         $add('Note', $properties['note'] ?? null);
         if (isset($properties['balance_before'], $properties['balance_after'])) {
-            $add('Solde du compte', fcfa((int) $properties['balance_after']), fcfa((int) $properties['balance_before']));
+            // Les entrées d'avant cette clé n'ont pas la boutique du compte.
+            $account = $properties['account_shop_id'] ?? $shopId;
+            $add('Solde du compte'.($account !== $shopId ? ' de '.self::value('shop_id', $account) : ''), fcfa((int) $properties['balance_after']), fcfa((int) $properties['balance_before']));
         }
 
         return $rows;

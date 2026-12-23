@@ -29,7 +29,7 @@ trait WritesSupplierCorrection
         $entry = SupplierAccount::charge($purchase, SupplierEntryType::Correction, $amount, $purchase, $actor, $reason, $key);
 
         $this->logSupplier($actor, $purchase, 'Compte corrigé', [
-            'supplier' => $purchase->supplierRecord->name, 'invoice_number' => $purchase->invoice_number,
+            'supplier' => $purchase->supplierRecord->name, 'invoice_number' => $purchase->displayNumber(),
             'amount' => $amount, 'reason' => $reason,
             'balance_before' => $before, 'balance_after' => $before + $amount,
         ]);
