@@ -158,7 +158,7 @@ Le troc est le cœur de l’app : un seul écran fait sortir un téléphone, ent
 4. L’app calcule le prix de reprise suggéré : valeur de départ moins la somme des déductions du formulaire. Le résultat ne descend pas sous zéro.
 5. Vendeur et client négocient. Le vendeur saisit le prix de reprise final. S’il dépasse le prix suggéré de plus du plafond de remise (5 % au départ), le troc reste en attente jusqu’à la validation du patron ou du gérant de la boutique.
 6. Complément à payer = prix de vente du téléphone cédé − prix de reprise final. S’il est négatif, l’app refuse le troc : la boutique ne rend pas d’argent.
-7. Le client paie le complément (espèces, mobile money, acompte possible). À la validation, le téléphone cédé sort du stock et le téléphone repris y entre au statut « à réparer », avec son prix de reprise comme prix de revient.
+7. Le client paie le complément en entier (espèces, mobile money, en un ou plusieurs moyens). Un troc n’est jamais à crédit et n’accepte pas d’acompte (décision du 23 déc. 2026). À la validation, le téléphone cédé sort du stock et le téléphone repris y entre au statut « à réparer », avec son prix de reprise comme prix de revient.
 8. L’app imprime un seul reçu : les deux IMEI, le prix de reprise, le complément payé, le client, sa déclaration de provenance et la garantie.
 9. Quand le téléphone repris est réparé, un utilisateur autorisé saisit le coût de réparation. Il s’ajoute au prix de revient et le statut passe à « prêt à vendre ». Un appareil sans réparation passe directement à ce statut.
 

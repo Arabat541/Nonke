@@ -11,21 +11,21 @@ Le troc est le cœur de l'app. Le vendeur, debout devant le client, doit en une 
 ## Décisions du patron
 
 1. **SAV d'un téléphone obtenu en troc** (23 déc. 2026). La boutique ne donne pas d'argent. Elle répare le téléphone à ses frais, ou le remplace par un autre identique à celui choisi lors du troc. Si l'ancien téléphone du client est encore en boutique et que le client le souhaite, on le lui rend **avec son complément**.
-2. Les règles de la SPEC : prix suggéré, plafond, quatre cas bloquants, complément jamais négatif, un seul reçu.
+2. **Un troc n'est jamais à crédit** (23 déc. 2026). Le complément se paie en entier, tout de suite, en un ou plusieurs moyens. Pas d'acompte, à cette étape comme aux suivantes. Remplace « acompte possible » dans la SPEC.
+3. Les règles de la SPEC : prix suggéré, plafond, quatre cas bloquants, complément jamais négatif, un seul reçu.
 
 ## À confirmer en validant ce document
 
-1. **Complément payé en entier**, en un ou plusieurs moyens. La SPEC écrit « acompte possible », mais l'étape 4 a décidé que l'acompte n'existe que dans le crédit. Un troc avec acompte viendra donc à l'étape 8.
-2. **Annulation d'un troc** (patron) : on rend le complément et l'ancien téléphone. Si l'ancien téléphone n'est plus en boutique, l'annulation est refusée.
-3. **SAV sans téléphone identique en stock** : la règle de l'étape 5 reste possible, c'est-à-dire un autre modèle au moins aussi cher, le client payant la différence.
-4. **Réparation d'atelier** : son coût sort du tiroir ou du coffre, comme une réparation SAV, sinon la caisse ne tombe pas juste. Le patron peut aussi noter « hors caisse ». Droit : « Saisir un coût de réparation », au patron seul par défaut (tableau de la SPEC).
-5. **Un vendeur peut ajouter un modèle au catalogue pendant un troc**, car le client apporte souvent un modèle que la boutique ne vend pas. Aujourd'hui, seuls le patron et ceux qui achètent du stock le peuvent.
-6. **Déductions à 0 F au départ.** C'est au patron de saisir ses montants ; tant qu'ils sont tous à 0, le prix suggéré égale la valeur de départ et l'écran le signale.
+1. **Annulation d'un troc** (patron) : on rend le complément et l'ancien téléphone. Si l'ancien téléphone n'est plus en boutique, l'annulation est refusée.
+2. **SAV sans téléphone identique en stock** : la règle de l'étape 5 reste possible, c'est-à-dire un autre modèle au moins aussi cher, le client payant la différence.
+3. **Réparation d'atelier** : son coût sort du tiroir ou du coffre, comme une réparation SAV, sinon la caisse ne tombe pas juste. Le patron peut aussi noter « hors caisse ». Droit : « Saisir un coût de réparation », au patron seul par défaut (tableau de la SPEC).
+4. **Un vendeur peut ajouter un modèle au catalogue pendant un troc**, car le client apporte souvent un modèle que la boutique ne vend pas. Aujourd'hui, seuls le patron et ceux qui achètent du stock le peuvent.
+5. **Déductions à 0 F au départ.** C'est au patron de saisir ses montants ; tant qu'ils sont tous à 0, le prix suggéré égale la valeur de départ et l'écran le signale.
 
 ## Objectifs, non-objectifs, anti-objectifs
 
 - **Objectifs** : déductions réglables ; assistant en quatre étapes ; prix suggéré ; attente de validation au-dessus du plafond ; entrée du téléphone repris ; reçu unique ; annulation et SAV d'un troc ; fin de réparation, qui débloque aussi les appareils « à réparer » venus d'un SAV ou d'un fournisseur ; un test par règle.
-- **Non-objectifs** : troc à crédit ou avec acompte (étape 8) ; rapport des trocs (étape 9) ; accessoires, second téléphone ou remise dans un troc (vente séparée ; la négociation porte sur le prix de reprise) ; suivi détaillé des réparations ; vérification officielle de l'IMEI ; photo du téléphone ou d'une pièce d'identité.
+- **Non-objectifs** : troc à crédit ou avec acompte (jamais, décision 2) ; rapport des trocs (étape 9) ; accessoires, second téléphone ou remise dans un troc (vente séparée ; la négociation porte sur le prix de reprise) ; suivi détaillé des réparations ; vérification officielle de l'IMEI ; photo du téléphone ou d'une pièce d'identité.
 - **Anti-objectifs** : un téléphone repris entré deux fois en stock ; un troc bloquant enregistré ; un prix de reprise au-dessus du plafond encaissé sans validation ; de l'argent rendu au-delà du complément ; un ancien téléphone rendu alors qu'il a été revendu ; un paiement sans sa ligne de caisse.
 
 ## Approches considérées
