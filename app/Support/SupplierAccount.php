@@ -7,6 +7,7 @@ use App\Exceptions\StockRuleViolation;
 use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Models\SupplierLedgerEntry;
+use App\Models\SupplierPayment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -68,6 +69,7 @@ class SupplierAccount
     /**
      * Ligne sur une facture (montant signé), puis imputation des avoirs. Une correction ou des frais qui rouvrent
      * une facture soldée lui donnent une nouvelle date limite, pour ne pas naître « en retard ».
+     * Le jeton est seulement enregistré : l'action cherche elle-même un rejeu (LocksShop::onceInShopTransaction).
      */
     public static function charge(
         Purchase $purchase,
@@ -108,6 +110,19 @@ class SupplierAccount
         self::rebalance($shopId, $supplierId, $actor);
 
         return $entry;
+    }
+
+    /**
+     * Annule les lignes d'un paiement ou d'un avoir remboursé : l'inverse de chacune, sur la même facture, puis une seule
+     * imputation. La date limite des factures rouvertes ne change pas.
+     */
+    public static function reverse(SupplierPayment $payment, SupplierPayment $cancellation, ?User $actor): void
+    {
+        foreach ($payment->ledgerEntries()->withoutGlobalScopes()->orderBy('id')->get() as $entry) {
+            self::write($entry->shop_id, $entry->supplier_id, $entry->purchase_id, SupplierEntryType::Annulation, -$entry->amount, $cancellation, $actor);
+        }
+
+        self::rebalance($payment->shop_id, $payment->supplier_id, $actor);
     }
 
     /** Règle d'imputation unique : après elle, un compte n'a jamais un reste dû et un avoir disponible ensemble. */

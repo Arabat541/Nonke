@@ -11,6 +11,7 @@ use App\Models\Concerns\BelongsToShop;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use LogicException;
@@ -61,6 +62,12 @@ class SupplierPayment extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /** Annulation de ce paiement, dans la même boutique ; une seule possible (index unique). */
+    public function cancellation(): HasOne
+    {
+        return $this->hasOne(self::class, 'cancels_id')->withoutGlobalScope('shop');
     }
 
     /** Lignes du compte écrites par ce paiement : une par facture réglée. */

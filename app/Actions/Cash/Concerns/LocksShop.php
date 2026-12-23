@@ -17,6 +17,12 @@ trait LocksShop
         return Shop::whereKey($shopId)->lockForUpdate()->firstOrFail();
     }
 
+    /** Plusieurs boutiques, toujours par id croissant : deux actions croisées ne se bloquent jamais. */
+    protected function lockShops(int ...$shopIds): void
+    {
+        Shop::whereIn('id', array_unique($shopIds))->orderBy('id')->lockForUpdate()->get();
+    }
+
     /**
      * Transaction qui verrouille d'abord la boutique, jouée une seule fois par jeton : un jeton déjà utilisé renvoie
      * ce que $existing retrouve, sans rien écrire. Relu sous le verrou et après un conflit d'unicité (envoi simultané).

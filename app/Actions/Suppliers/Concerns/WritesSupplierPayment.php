@@ -19,10 +19,10 @@ use App\Support\Cash;
 use App\Support\SupplierAccount;
 use Illuminate\Database\Eloquent\Collection;
 
-/** Écriture d'un paiement fournisseur : document, ligne de caisse s'il en vient, une ligne de compte par facture réglée. */
+/** Écriture d'un paiement fournisseur, de son annulation ou d'un avoir remboursé : document, et ligne de caisse s'il en vient. */
 trait WritesSupplierPayment
 {
-    use ChecksCashEntry, LocksShop;
+    use ChecksCashEntry, LocksShop, LogsSupplier;
 
     /**
      * À appeler dans une transaction qui a verrouillé la boutique, droits déjà vérifiés, montant, référence et date
@@ -43,10 +43,6 @@ trait WritesSupplierPayment
         ?Purchase $purchase,
         ?string $key,
     ): SupplierPayment {
-        if ($source === SupplierPaymentSource::Caisse && $place === null) {
-            throw new StockRuleViolation(['place' => 'Choisissez le tiroir ou le coffre.']);
-        }
-
         $before = SupplierAccount::balance($supplier->id, $shopId);
         $targets = $this->paymentTargets($supplier, $shopId, $purchase);
         $due = (int) $targets->sum('due');
@@ -54,24 +50,13 @@ trait WritesSupplierPayment
             throw new StockRuleViolation(['amount' => 'Reste à payer : '.fcfa($due).'.']);
         }
 
-        $payment = SupplierPayment::create([
-            'shop_id' => $shopId,
-            'supplier_id' => $supplier->id,
+        $payment = $this->writeDocument($actor, $supplier, $shopId, $source, $place, $bucket, -$amount, CashMovementType::Fournisseur, "Paiement fournisseur {$supplier->name}", [
             'kind' => SupplierPaymentKind::Paiement,
-            'source' => $source,
-            'method' => $bucket->method(),
-            'network' => $bucket->network(),
             'reference' => $reference,
-            'amount' => $amount,
             'paid_on' => $paidOn,
             'note' => $note,
-            'user_id' => $actor->id,
             'idempotency_key' => $key,
         ]);
-
-        if ($source === SupplierPaymentSource::Caisse) {
-            Cash::write($shopId, $place, $bucket, -$amount, CashMovementType::Fournisseur, $actor, $payment, mb_substr("Paiement fournisseur {$supplier->name}", 0, 255), $reference);
-        }
 
         $left = $amount;
         foreach ($targets as $target) {
@@ -93,6 +78,60 @@ trait WritesSupplierPayment
         return $payment;
     }
 
+    /**
+     * Le document et, s'il vient de la caisse, sa seule ligne de caisse. $signed : effet sur la caisse
+     * (− l'argent sort, + il rentre) ; le document garde le montant positif. Les lignes du compte restent à l'appelant.
+     *
+     * @param  array<string, mixed>  $attributes  kind, reference, paid_on, note, idempotency_key, cancels_id
+     */
+    protected function writeDocument(
+        User $actor,
+        Supplier $supplier,
+        int $shopId,
+        SupplierPaymentSource $source,
+        ?CashPlace $place,
+        CashBucket $bucket,
+        int $signed,
+        CashMovementType $type,
+        string $reason,
+        array $attributes,
+    ): SupplierPayment {
+        if ($source === SupplierPaymentSource::Caisse && $place === null) {
+            throw new StockRuleViolation(['place' => 'Choisissez le tiroir ou le coffre.']);
+        }
+
+        $payment = SupplierPayment::create($attributes + [
+            'shop_id' => $shopId,
+            'supplier_id' => $supplier->id,
+            'source' => $source,
+            'method' => $bucket->method(),
+            'network' => $bucket->network(),
+            'amount' => abs($signed),
+            'user_id' => $actor->id,
+        ]);
+
+        if ($source === SupplierPaymentSource::Caisse) {
+            Cash::write($shopId, $place, $bucket, $signed, $type, $actor, $payment, mb_substr($reason, 0, 255), $payment->reference);
+        }
+
+        return $payment;
+    }
+
+    protected function paymentWithKey(string $key): ?SupplierPayment
+    {
+        return SupplierPayment::withoutGlobalScopes()->where('idempotency_key', $key)->first();
+    }
+
+    protected function noteFor(?string $note): ?string
+    {
+        $note = trim((string) $note);
+        if (mb_strlen($note) > 255) {
+            throw new StockRuleViolation(['note' => 'La note ne doit pas dépasser 255 caractères.']);
+        }
+
+        return $note === '' ? null : $note;
+    }
+
     /** Caisse : toujours aujourd'hui. Hors caisse : aujourd'hui par défaut, jamais dans le futur. */
     protected function paymentDate(SupplierPaymentSource $source, ?string $paidOn): string
     {
@@ -109,14 +148,6 @@ trait WritesSupplierPayment
         }
 
         return $paidOn;
-    }
-
-    /** Journal `fournisseur`, dans la boutique du compte. */
-    protected function logSupplier(User $actor, SupplierPayment $payment, string $description, array $properties): void
-    {
-        activity('fournisseur')->performedOn($payment)->causedBy($actor)->withProperties($properties)
-            ->tap(fn ($activity) => $activity->shop_id = $payment->shop_id)
-            ->log($description);
     }
 
     /** @return Collection<int, Purchase> factures à régler, avec leur reste dans `due` */

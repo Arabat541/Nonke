@@ -6,7 +6,6 @@ use App\Actions\Suppliers\Concerns\WritesSupplierPayment;
 use App\Enums\CashBucket;
 use App\Enums\CashPlace;
 use App\Enums\SupplierPaymentSource;
-use App\Exceptions\StockRuleViolation;
 use App\Models\Purchase;
 use App\Models\Supplier;
 use App\Models\SupplierPayment;
@@ -51,15 +50,12 @@ class RecordSupplierPayment
         $amount = $this->positiveAmount($amount);
         $reference = $this->referenceFor($bucket, $reference);
         $paidOn = $this->paymentDate($source, $paidOn);
-        $note = trim((string) $note) ?: null;
-        if (mb_strlen((string) $note) > 255) {
-            throw new StockRuleViolation(['note' => 'La note ne doit pas dépasser 255 caractères.']);
-        }
+        $note = $this->noteFor($note);
 
         return $this->onceInShopTransaction(
             $shopId,
             $key,
-            fn (string $key) => SupplierPayment::withoutGlobalScopes()->where('idempotency_key', $key)->first(),
+            $this->paymentWithKey(...),
             fn () => $this->writePayment($actor, $supplier, $shopId, $source, $place, $bucket, $amount, $reference, $paidOn, $note, $purchase, $key),
         );
     }

@@ -292,7 +292,7 @@ class ActivityPresenter
     }
 
     /**
-     * Compte fournisseur : fournisseur, source, lieu, moyen, montant, solde du compte avant et après.
+     * Compte fournisseur : fournisseur, facture, source, lieu, moyen, montant, motif, solde du compte avant et après.
      *
      * @return list<array{label: string, old: string, new: string}>
      */
@@ -306,12 +306,14 @@ class ActivityPresenter
         };
 
         $add('Fournisseur', $properties['supplier'] ?? null);
-        $add('Payé avec', isset($properties['source']) ? SupplierPaymentSource::tryFrom($properties['source'])?->label() : null);
+        $add('Facture', $properties['invoice_number'] ?? null);
+        $add('Source', isset($properties['source']) ? SupplierPaymentSource::tryFrom($properties['source'])?->label() : null);
         $add('Lieu', isset($properties['place']) ? CashPlace::tryFrom($properties['place'])?->label() : null);
         $add('Moyen', isset($properties['bucket']) ? CashBucket::tryFrom($properties['bucket'])?->label() : null);
         $add('Référence', $properties['reference'] ?? null);
         $add('Montant', isset($properties['amount']) ? fcfa((int) $properties['amount']) : null);
         $add('Date du paiement', isset($properties['paid_on']) ? date('d/m/Y', strtotime($properties['paid_on'])) : null);
+        $add('Motif', $properties['reason'] ?? null);
         $add('Note', $properties['note'] ?? null);
         if (isset($properties['balance_before'], $properties['balance_after'])) {
             $add('Solde du compte', fcfa((int) $properties['balance_after']), fcfa((int) $properties['balance_before']));
