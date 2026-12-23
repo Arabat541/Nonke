@@ -200,6 +200,49 @@ class CreditPaymentTest extends TestCase
         $this->assertNotNull($plan->fresh()->formal_notice_at);
     }
 
+    public function test_defaut_d_un_credit_court_apres_sa_derniere_date(): void
+    {
+        $this->travelTo('2026-12-23 11:00:00');
+        $plan = $this->signCredit($this->prepareCredit($this->creditDevice($this->a), ['installment_amount' => 45000]));
+        $this->assertLessThan(CreditPlan::DEFAULT_INSTALLMENTS, $plan->installments->count());
+        $last = $plan->installments->max('due_on');
+
+        // Dernière date non passée : en retard de plus de quinze jours, mais pas en défaut.
+        $this->travelTo($last->setTime(10, 0));
+        $this->assertGreaterThan(15, $plan->fresh()->daysLate());
+        $this->assertFalse($plan->fresh()->isInDefault());
+
+        $this->travelTo($last->addDay()->setTime(10, 0));
+        $this->assertTrue($plan->fresh()->isInDefault());
+        $this->actAs($this->gerantA);
+        $plan = app(RecordFormalNotice::class)->handle($this->gerantA, $plan);
+        $message = CreditMessages::notice($plan);
+        $this->assertStringContainsString('tout le solde restant dû', $message);
+        $this->assertStringNotContainsString('restitution', $message);
+        $this->get(route('credits.show', $plan))->assertOk()->assertSee('Client en défaut')->assertDontSee('ne reprend pas le téléphone');
+        $this->get(route('dashboard'))->assertOk()->assertViewHas('credits', fn (array $c) => $c['inDefault'] >= 1);
+
+        // Délai terminé : l'écran rappelle ce que la boutique peut faire.
+        $this->travel(8)->days();
+        $this->get(route('credits.show', $plan))->assertSee('ne reprend pas le téléphone');
+
+        // Tout payé : plus de défaut.
+        $this->payCredit($plan, $plan->fresh()->overdueAmount());
+        $this->assertFalse($plan->fresh()->isInDefault());
+    }
+
+    public function test_un_paiement_unique_attend_aussi_quinze_jours(): void
+    {
+        $this->travelTo('2026-12-23 11:00:00');
+        $plan = $this->signCredit($this->prepareCredit($this->creditDevice($this->a), ['installment_amount' => 90000]));
+        $this->assertCount(1, $plan->installments);
+        $due = $plan->installments->first()->due_on;
+        $this->travelTo($due->addDays(14)->setTime(10, 0));
+        $this->assertFalse($plan->fresh()->isInDefault());
+        $this->travelTo($due->addDays(15)->setTime(10, 0));
+        $this->assertTrue($plan->fresh()->isInDefault());
+    }
+
     public function test_defaut_journalier_attend_quinze_jours(): void
     {
         $this->travelTo('2026-12-23 11:00:00');

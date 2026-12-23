@@ -43,7 +43,7 @@ class CreditMessages
 
         return "MISE EN DEMEURE\n{$plan->customer->name},\nMalgré nos rappels, les échéances suivantes de votre contrat {$plan->number} ne sont pas payées :\n"
             .self::overdueLines($plan)."\nVous devez payer ".self::money($plan->overdueAmount())." au plus tard le {$end->format('d/m/Y')}. "
-            ."Passé cette date, la boutique pourra demander la restitution du téléphone et le paiement du solde, comme prévu au contrat.\n{$plan->shop->displayName()}";
+            ."Passé cette date, la boutique pourra exiger le paiement de tout le solde restant dû et saisir le juge compétent, comme prévu au contrat.\n{$plan->shop->displayName()}";
     }
 
     private static function overdueLines(CreditPlan $plan): string

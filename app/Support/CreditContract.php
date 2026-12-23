@@ -57,7 +57,6 @@ class CreditContract
             'max_months' => (int) $settings->get('credit_duree_max_mois'),
             'penalty' => $plan->penaltyTerms(),
             'default_days' => $plan->default_days, 'notice_days' => $plan->notice_days,
-            'return_days' => (int) $settings->get('credit_restitution_jours'),
             'warranty_days' => $sale->warranty_days,
             'warranty_ends_on' => $sale->warranty_days > 0 ? $plan->issued_on->addDays($sale->warranty_days)->format('d/m/Y') : null,
             'keep_years' => (int) $settings->get('credit_conservation_ans'),

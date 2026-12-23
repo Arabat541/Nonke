@@ -43,6 +43,9 @@ class CreditDocumentTest extends TestCase
             $this->assertStringContainsString($text, $html);
         }
         $this->assertSame(2, substr_count($html, 'Annexe 3. Demande'));
+        // Défaut de paiement : la somme due se recouvre, le téléphone ne se reprend pas.
+        $this->assertStringContainsString('Le Vendeur ne reprend pas le téléphone pour défaut de paiement', $html);
+        $this->assertStringNotContainsString('restitution', $html);
         // Champs vides : la mention disparaît. La clause de blocage n'est pas imprimée.
         foreach (['ARTCI', 'compte contribuable', 'Wave) au numéro', 'Blocage à distance', '[', 'ne dépasse pas 0'] as $text) {
             $this->assertStringNotContainsString($text, substr($html, strpos($html, '</style>')));

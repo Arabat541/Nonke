@@ -103,19 +103,10 @@
     <p>La pénalité ne porte jamais sur le solde total du crédit. Le Vendeur peut la réduire ou l'annuler. Aucun frais de relance ou de recouvrement n'est facturé à l'Acheteur.</p>
     <p>En cas de retard, le Vendeur peut contacter l'Acheteur par appel, SMS ou WhatsApp, puis la personne de référence pour le joindre. Il ne communique pas le montant de la dette à la personne de référence.</p>
 
-    <h2>Article 10. Défaut de paiement et reprise du téléphone</h2>
-    <p>L'Acheteur est en défaut de paiement lorsqu'au moins trois (3) échéances consécutives restent impayées et que le retard atteint au moins {{ $days($c['default_days']) }}. Le Vendeur lui adresse alors une mise en demeure écrite (lettre, SMS ou WhatsApp) de payer sous {{ $days($c['notice_days']) }}.</p>
-    <p>Si la mise en demeure reste sans effet, le Vendeur peut, au choix :</p>
-    <ol>
-        <li>exiger le paiement de tout le solde restant dû ;</li>
-        <li>ou demander la restitution du téléphone. L'Acheteur le rapporte à la boutique dans un délai de {{ $days($c['return_days']) }}. À défaut d'accord, le Vendeur saisit le juge compétent. Il ne reprend jamais le téléphone par la force.</li>
-    </ol>
-    <p>En cas de restitution, la valeur du téléphone au jour de la reprise est estimée de façon contradictoire, en présence de l'Acheteur, avec le formulaire d'état que la boutique utilise pour les trocs. Cette valeur est déduite du solde restant dû :</p>
-    <ul>
-        <li>si elle est supérieure au solde, le Vendeur rembourse la différence à l'Acheteur ;</li>
-        <li>si elle est inférieure, l'Acheteur reste redevable de la différence.</li>
-    </ul>
-    <p>Les sommes déjà versées ne sont jamais confisquées en bloc.</p>
+    <h2>Article 10. Défaut de paiement et recouvrement</h2>
+    <p>L'Acheteur est en défaut de paiement lorsque le retard atteint au moins {{ $days($c['default_days']) }} et qu'au moins trois (3) échéances consécutives restent impayées, ou que la dernière date de l'échéancier est passée sans que le prix soit payé en entier. Le Vendeur lui adresse alors une mise en demeure écrite (lettre, SMS ou WhatsApp) de payer sous {{ $days($c['notice_days']) }}.</p>
+    <p>Si la mise en demeure reste sans effet, le Vendeur peut exiger le paiement de tout le solde restant dû et des pénalités de l'article 9. Il cherche d'abord un accord amiable avec l'Acheteur. À défaut d'accord, il saisit le juge compétent et recouvre sa créance par les voies prévues par la loi.</p>
+    <p>Le Vendeur ne reprend pas le téléphone pour défaut de paiement : l'Acheteur le garde et reste redevable des sommes dues. Tout ce qu'il a déjà versé reste déduit de sa dette.</p>
 
     <h2>Article 11. Garantie et service après-vente</h2>
     @if ($c['warranty_ends_on'])

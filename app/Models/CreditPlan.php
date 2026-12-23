@@ -23,7 +23,7 @@ class CreditPlan extends Model
 {
     use BelongsToShop;
 
-    /** Échéances consécutives impayées à partir desquelles un crédit peut être en défaut (loi, article 10 du contrat). */
+    /** Échéances consécutives impayées à partir desquelles un crédit peut être en défaut avant sa dernière date (article 10 du contrat). */
     public const DEFAULT_INSTALLMENTS = 3;
 
     protected $fillable = [
@@ -197,10 +197,17 @@ class CreditPlan extends Model
         return (int) $this->overdue()->sum(fn (Installment $i) => $i->remaining() + $this->penaltyOf($i));
     }
 
-    /** Un paiement règle la plus ancienne d'abord : les échéances en retard se suivent toujours. */
+    /**
+     * Trois échéances impayées de suite, ou la dernière date du contrat passée (un crédit d'une ou deux échéances n'en aura
+     * jamais trois) ; dans les deux cas, le délai de retard est atteint. Un paiement règle la plus ancienne d'abord : les
+     * échéances en retard se suivent toujours.
+     */
     public function isInDefault(): bool
     {
-        return $this->overdue()->count() >= self::DEFAULT_INSTALLMENTS && $this->daysLate() >= (int) $this->default_days;
+        $overdue = $this->overdue();
+
+        return $overdue->isNotEmpty() && $this->daysLate() >= (int) $this->default_days
+            && ($overdue->count() >= self::DEFAULT_INSTALLMENTS || today()->gt($this->installments->max('due_on')));
     }
 
     /** Fin du délai laissé par la mise en demeure ; null si aucune n'a été envoyée pour le retard actuel. */

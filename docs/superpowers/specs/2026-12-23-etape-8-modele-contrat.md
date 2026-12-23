@@ -4,7 +4,7 @@
 
 Ce modèle sert de base au contrat PDF que Nonké imprimera à chaque vente à crédit (étape 8 de la SPEC). Il suit les règles déjà décidées : acompte d’au moins 40 %, crédit de trois mois au plus, pénalité de 1 % par mois commencé après 2 jours de grâce.
 
-**À faire relire avant la mise en service.** Ce texte n’est pas un avis juridique. Fais-le relire par un juriste ou un notaire ivoirien, surtout les clauses de pénalités, de reprise de l’appareil et de rétractation. Les textes de loi cités viennent de sources en ligne non officielles, sauf la décision de la BCEAO, et doivent être vérifiés au Journal officiel.
+**À faire relire avant la mise en service.** Ce texte n’est pas un avis juridique. Fais-le relire par un juriste ou un notaire ivoirien, surtout les clauses de pénalités, de défaut de paiement et de rétractation. Les textes de loi cités viennent de sources en ligne non officielles, sauf la décision de la BCEAO, et doivent être vérifiés au Journal officiel.
 
 **Comment le lire.** Les champs entre crochets, comme \[NOM\_CLIENT\], sont remplis par Nonké. Les passages marqués *(option)* dépendent d’un choix à faire, listé à la fin du document. Le contrat s’imprime en deux exemplaires : un pour le client, un pour la boutique.
 
@@ -92,21 +92,13 @@ La pénalité ne porte jamais sur le solde total du crédit. Le Vendeur peut la 
 
 En cas de retard, le Vendeur peut contacter l’Acheteur par appel, SMS ou WhatsApp, puis la personne de référence pour le joindre. Il ne communique pas le montant de la dette à la personne de référence.
 
-### Article 10. Défaut de paiement et reprise du téléphone
+### Article 10. Défaut de paiement et recouvrement
 
-L’Acheteur est en défaut de paiement lorsqu’au moins trois (3) échéances consécutives restent impayées *(option : et que le retard atteint au moins \[JOURS\_RETARD\_DEFAUT\] jours)*. Le Vendeur lui adresse alors une mise en demeure écrite (lettre, SMS ou WhatsApp) de payer sous \[DELAI\_MISE\_EN\_DEMEURE\] jours.
+L’Acheteur est en défaut de paiement lorsque le retard atteint au moins \[JOURS\_RETARD\_DEFAUT\] jours et qu’au moins trois (3) échéances consécutives restent impayées, ou que la dernière date de l’échéancier est passée sans que le prix soit payé en entier. Le Vendeur lui adresse alors une mise en demeure écrite (lettre, SMS ou WhatsApp) de payer sous \[DELAI\_MISE\_EN\_DEMEURE\] jours.
 
-Si la mise en demeure reste sans effet, le Vendeur peut, au choix :
+Si la mise en demeure reste sans effet, le Vendeur peut exiger le paiement de tout le solde restant dû et des pénalités de l’article 9. Il cherche d’abord un accord amiable avec l’Acheteur. À défaut d’accord, il saisit le juge compétent et recouvre sa créance par les voies prévues par la loi.
 
-1. exiger le paiement de tout le solde restant dû ;
-2. ou demander la restitution du téléphone. L’Acheteur le rapporte à la boutique dans un délai de \[DELAI\_RESTITUTION\] jours. À défaut d’accord, le Vendeur saisit le juge compétent. Il ne reprend jamais le téléphone par la force.
-
-En cas de restitution, la valeur du téléphone au jour de la reprise est estimée de façon contradictoire, en présence de l’Acheteur, selon \[METHODE\_ESTIMATION\] *(option : le formulaire d’état utilisé pour les trocs)*. Cette valeur est déduite du solde restant dû :
-
-- si elle est supérieure au solde, le Vendeur rembourse la différence à l’Acheteur ;
-- si elle est inférieure, l’Acheteur reste redevable de la différence.
-
-Les sommes déjà versées ne sont jamais confisquées en bloc.
+Le Vendeur ne reprend pas le téléphone pour défaut de paiement : l’Acheteur le garde et reste redevable des sommes dues. Tout ce qu’il a déjà versé reste déduit de sa dette.
 
 ### Article 11. Garantie et service après-vente
 
@@ -218,7 +210,7 @@ Nonké peut remplir presque tout le contrat à partir de données qu’il a déj
 4. **Action « Rétractation »** : l’appareil revient en stock, l’acompte sort de la caisse avec motif, la vente est annulée avec trace.
 5. **Photo du contrat signé obligatoire** avant de terminer la vente, visible comme les pièces d’identité : la boutique de la vente et le patron seulement.
 6. **Attestation de fin de paiement** en PDF, imprimée au dernier paiement.
-7. **Reprise de l’appareil** : un écran qui réutilise le formulaire d’état du troc pour estimer la valeur, la déduit du solde, et calcule ce que l’une ou l’autre partie doit encore.
+7. **Pas de reprise de l’appareil** pour défaut de paiement (décision du patron, 23 déc. 2026) : l’app suit la dette et la mise en demeure.
 8. **Calcul du TAEG** affiché sur le contrat dès qu’il y a des frais de crédit, avec un blocage si le taux dépasse le taux de l’usure.
 
 ## Cadre juridique et sources
@@ -234,10 +226,10 @@ La loi ivoirienne sur la consommation traite une vente payée en plusieurs fois 
 | Remboursement anticipé sans indemnité (art. 173) | Article 6 | Même source |
 | Défaillance après au moins 3 échéances consécutives impayées, pas de frais de recouvrement (art. 174) | Articles 9 et 10 | Même source |
 | Interdit de garder la pièce d’identité du client en garantie : amende, et jusqu’à 2 ans de prison (art. 178 et 180) | Article 14 : on rend l’original, on garde une photo | Même source |
-| Clauses créant un déséquilibre significatif réputées non écrites (art. 69) | Pas de confiscation des sommes versées, pas de reprise par la force | [Article Afrilex sur la loi ivoirienne](https://afrilex.u-bordeaux.fr/wp-content/uploads/2021/03/Afrilex_Sylvain-Georges_KABLAN___le_consentement_du_consommateur_dans_la_loi_ivoirienne_relative_a_la_consommation-.pdf) |
+| Clauses créant un déséquilibre significatif réputées non écrites (art. 69) | Pas de confiscation des sommes versées, pas de reprise du téléphone | [Article Afrilex sur la loi ivoirienne](https://afrilex.u-bordeaux.fr/wp-content/uploads/2021/03/Afrilex_Sylvain-Georges_KABLAN___le_consentement_du_consommateur_dans_la_loi_ivoirienne_relative_a_la_consommation-.pdf) |
 | Taux de l’usure : 24 % par an pour les « autres agents économiques », 14 % pour les banques, depuis le 1er juin 2026 | Le TAEG reste sous 24 % ; la pénalité de 1 % par mois vaut 12 % par an sur l’impayé | [Décision n°19 du 29/12/2025 du Conseil des ministres de l’UMOA (BCEAO)](https://www.bceao.int/sites/default/files/2026-01/Decision-No19-du-29-12-2025_CMUMOA_fixant_le_taux_de_l-usure.pdf) |
 | Réserve de propriété : écrite au plus tard à la livraison, à peine de nullité (art. 72 et 73) ; opposable aux tiers seulement si publiée au RCCM (art. 74) | Article 7 | [Acte uniforme OHADA portant organisation des sûretés, chapitre 3](https://loidici.biz/2018/09/08/chapitre-3-propriete-retenue-ou-cedee-a-titre-de-garantie/) |
-| Reprise : la valeur du bien repris s’impute sur le solde, l’excédent est dû à l’acheteur, clause contraire réputée non écrite (art. 77) | Article 10 | Même source |
+| Reprise : la valeur du bien repris s’impute sur le solde, l’excédent est dû à l’acheteur, clause contraire réputée non écrite (art. 77) | Sans objet : le contrat exclut la reprise | Même source |
 | Données personnelles : déclaration préalable à l’ARTCI (art. 5), autorisation pour un numéro d’identification (art. 7), information des personnes (art. 28), durée limitée (art. 16), sécurité (art. 39 et 40) | Article 14 | [Loi n° 2013-450, synthèse DLA Piper](https://www.dlapiperdataprotection.com/index.html?c=CI&t=law) ; [rappel de l’ARTCI (CIO Mag, 2015)](https://cio-mag.com/cote-divoire-artci-le-traitement-des-donnees-personnelles-desormais-soumis-a-une-autorisation-prealable) |
 
 **Ordre de grandeur pour des frais de crédit.** Sur un solde de 90 000 F remboursé en 3 mensualités, le client doit en moyenne 60 000 F pendant 3 mois. À 24 % par an, les frais ne peuvent donc pas dépasser environ 3 600 F, soit 4 % du solde. Ce calcul simplifié ne remplace pas le calcul officiel du TAEG.
@@ -260,10 +252,12 @@ Neuf choix restent ouverts avant de figer le modèle. Pour chacun, la propositio
 2. **Délai après une remise immédiate.** Combien de jours entre 3 et 7 ? *(3 jours, pour ne pas retarder la première échéance.)*
 3. **Première échéance au rythme journalier.** La loi interdit de recevoir un paiement autre que l’acompte pendant le délai de rétractation. La première échéance doit donc tomber après ce délai. *(Nonké la place automatiquement le lendemain de la fin du délai.)*
 4. **Seuil du défaut de paiement.** Au rythme journalier, trois échéances impayées font seulement trois jours. Faut-il aussi un nombre minimum de jours de retard ? *(Oui, par exemple 15 jours.)*
-5. **Reprise de l’appareil.** Délai de la mise en demeure, délai pour rapporter le téléphone, et méthode d’estimation de sa valeur. *(7 jours, 7 jours, formulaire d’état du troc rempli devant le client.)*
+5. **Défaut de paiement.** Tranché le 23 déc. 2026 : 7 jours de mise en demeure, puis recouvrement de la somme due par voie légale. La boutique ne reprend jamais le téléphone.
 6. **Personne de référence.** Simple contact, ou caution qui paie si le client ne paie pas ? Une caution demande un acte séparé signé par elle. *(Simple contact, comme dans la SPEC.)*
 7. **Plafond des pénalités.** Le réglage est vide aujourd’hui. *(Par exemple 10 % du montant de l’échéance.)*
 8. **Perte, vol et casse.** Le client reste redevable, ou une assurance est proposée ? *(Client redevable en V1.)*
 9. **Données personnelles.** Durée de conservation après la fin du contrat, adresse de contact, et déclaration à l’ARTCI avant la mise en service. *(Par exemple 5 ans, à confirmer par le juriste.)*
 
-Deux décisions plus larges sont à voir avec le juriste : inscrire ou non la réserve de propriété au RCCM (sans inscription, elle ne protège pas contre un tiers qui rachète le téléphone), et la rédaction de la future clause de blocage à distance.
+Questions à poser au juriste sur l’article 10 : la réserve de propriété (article 7) reste-t-elle utile et cohérente si le Vendeur renonce à reprendre le téléphone ? Le défaut peut-il être constaté avec moins de trois échéances impayées quand la dernière date est passée (art. 174) ? Quelle procédure de recouvrement convient à ces montants ?
+
+Deux décisions plus larges sont aussi à voir avec lui : inscrire ou non la réserve de propriété au RCCM (sans inscription, elle ne protège pas contre un tiers qui rachète le téléphone), et la rédaction de la future clause de blocage à distance.

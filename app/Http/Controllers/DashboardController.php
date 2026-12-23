@@ -91,12 +91,11 @@ class DashboardController extends Controller
     private static function credits(User $user): array
     {
         $pending = CreditPlan::where('state', CreditState::EnPreparation)->with('sale')->get();
-        $atRisk = CreditPlan::late()->with('installments')
-            ->whereHas('installments', fn ($q) => $q->where('due_on', '<', today()->toDateString())->whereColumn('paid_amount', '<', 'amount'), '>=', CreditPlan::DEFAULT_INSTALLMENTS)->get();
+        $late = CreditPlan::late()->with('installments')->get();
 
         return [
-            'late' => CreditPlan::late()->count(),
-            'inDefault' => $atRisk->filter->isInDefault()->count(),
+            'late' => $late->count(),
+            'inDefault' => $late->filter->isInDefault()->count(),
             'toSign' => $pending->filter->awaitsSignature()->count(),
             'toReview' => $user->can('remises.valider') ? $pending->filter->awaitsDiscount()->count() : 0,
             'toApprove' => $user->isPatron() ? $pending->filter->awaitsPatron()->count() : 0,

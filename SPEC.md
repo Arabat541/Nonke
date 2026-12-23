@@ -208,13 +208,13 @@ Le vendeur saisit une durée en jours à chaque vente. Zéro signifie sans garan
 - Rétractation : avec la remise immédiate du téléphone, demandée par écrit, le client peut renoncer pendant 3 jours (réglable de 3 à 7). Aucune échéance n’est encaissée pendant ce délai. L’acompte est rendu en entier.
 - Une remise au-dessus du plafond et un client en retard sont deux accords distincts. Seul le patron accorde un crédit à un client en retard.
 - Un crédit s’encaisse seulement dans la boutique de la vente.
-- Client en défaut : au moins 3 échéances consécutives impayées et 15 jours de retard. L’app prépare la mise en demeure sur WhatsApp et suit son délai de 7 jours.
+- Client en défaut : 15 jours de retard, et au moins 3 échéances consécutives impayées ou la dernière date du contrat passée. L’app prépare la mise en demeure sur WhatsApp et suit son délai de 7 jours.
 - Le message à la personne de référence ne parle jamais d’argent.
 - Un paiement saisi par erreur : le patron seul annule le dernier, avec un motif, et l’argent ressort de la caisse.
 - Vente annulée : tout ce qui a été versé est rendu, pénalités comprises. SAV remboursé : le client reprend ce qu’il a versé sur le prix, moins les accessoires qu’il garde ; les pénalités payées ne sont pas rendues.
 - Un téléphone encore à crédit ne peut être ni repris en troc ni racheté, dans aucune boutique. Un client avec un crédit ouvert ne s’archive pas.
 - Au dernier franc payé, l’app imprime une attestation de fin de paiement.
-- La reprise du téléphone d’un client en défaut (article 10 du contrat) fait l’objet d’un ajout séparé, à livrer avant la mise en service.
+- La boutique ne reprend jamais le téléphone d’un client en défaut, car il l’a déjà payé en partie et utilisé (décision du 23 déc. 2026). Après la mise en demeure, elle peut exiger tout le solde et le recouvrer par voie légale : accord amiable, puis juge (article 10 du contrat).
 - Le contrat doit être relu par un juriste avant la mise en service, avec la durée de conservation des données (5 ans).
 
 ### Caisse
