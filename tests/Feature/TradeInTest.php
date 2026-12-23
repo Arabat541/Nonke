@@ -193,26 +193,31 @@ class TradeInTest extends TestCase
 
     public function test_telephone_voulu_non_vendable(): void
     {
+        // Créé avant toute connexion : un vendeur connecté écrit toujours dans sa boutique.
+        $elsewhere = $this->deviceIn($this->b);
         $this->refused('imei', fn () => $this->trade($this->phone(['sale_price' => null]), [], ['payments' => []]));
         $this->refused('imei', fn () => $this->trade($this->phone(['status' => DeviceStatus::AReparer])));
-        $this->refused('imei', fn () => $this->trade($this->deviceIn($this->b), [], ['shop_id' => $this->a->id]));
+        $this->refused('imei', fn () => $this->trade($elsewhere, [], ['shop_id' => $this->a->id]));
     }
 
     public function test_imei_repris_refuse(): void
     {
+        // Créé avant toute connexion : un vendeur connecté écrit toujours dans sa boutique.
+        $elsewhere = $this->deviceIn($this->b)->imei;
         $phone = $this->phone();
         $this->refused('trade.imei', fn () => $this->trade($phone, ['imei' => $phone->imei]));
         $this->refused('trade.imei', fn () => $this->trade($phone, ['imei' => '123']));
 
         $this->refused('trade.imei', fn () => $this->trade($phone, ['imei' => $this->phone()->imei]));
         // Ailleurs : le vendeur n'apprend pas où, le patron si.
-        $elsewhere = $this->deviceIn($this->b)->imei;
         $this->assertStringNotContainsString('Beta', $this->refused('trade.imei', fn () => $this->trade($phone, ['imei' => $elsewhere])));
         $this->assertStringContainsString('Beta', $this->refused('trade.imei', fn () => $this->trade($phone, ['imei' => $elsewhere], [], $this->patron)));
     }
 
     public function test_telephone_vendu_repris_rouvre_sa_fiche(): void
     {
+        // Créé avant toute connexion : un vendeur connecté écrit toujours dans sa boutique.
+        $other = $this->deviceIn($this->b, ['status' => DeviceStatus::Vendu]);
         $sold = $this->phone();
         $this->sell(['imeis' => [$sold->imei], 'warranty_days' => 30, 'payments' => $this->cash(150000)]);
         $sale = $this->trade($this->phone(), ['imei' => $sold->imei]);
@@ -222,7 +227,6 @@ class TradeInTest extends TestCase
         $this->assertSame([DeviceStatus::AReparer, 100000, null], [$sold->fresh()->status, $sold->fresh()->acquisition_cost, $sold->fresh()->sale_price]);
 
         // Vendu dans une autre boutique : la fiche change de boutique, sans garantie à rendre ici.
-        $other = $this->deviceIn($this->b, ['status' => DeviceStatus::Vendu]);
         $sale = $this->trade($this->phone(), ['imei' => $other->imei]);
         $this->assertNull($sale->tradeIn->previous_status);
         $this->assertSame($this->a->id, $this->deviceByImei($other->imei)->shop_id);
@@ -331,13 +335,14 @@ class TradeInTest extends TestCase
 
     public function test_cloisonnement(): void
     {
+        $phone = $this->phone();
         $sale = $this->pending();
         $this->actAs($this->vendeurB);
         $this->assertSame(0, TradeIn::count());
         foreach ([$this->vendeurB, $this->gerantB] as $user) {
             $this->assertFalse(RecordTradeIn::allowed($user, $this->a->id));
             $this->assertFalse(ChangeTradeInPrice::allowed($user, $sale));
-            $this->assertThrows(fn () => app(RecordTradeIn::class)->handle($user, $this->tradeData($this->phone())), AuthorizationException::class);
+            $this->assertThrows(fn () => app(RecordTradeIn::class)->handle($user, $this->tradeData($phone)), AuthorizationException::class);
         }
         $this->assertFalse(ReviewDiscount::allowed($this->gerantB, $sale));
         $without = User::factory()->vendeur($this->a)->create();

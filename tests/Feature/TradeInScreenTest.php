@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Sales\ReviewDiscount;
 use App\Enums\CashBucket;
 use App\Enums\CashPlace;
 use App\Enums\DeviceStatus;
@@ -196,5 +197,19 @@ class TradeInScreenTest extends TestCase
         $this->get($url)->assertSee('Ancien téléphone rendu');
         $this->get(route('sav.index'))->assertSee('Ancien téléphone rendu');
         $this->get(route('sav.ticket', $sav))->assertOk()->assertSee('Ancien téléphone rendu')->assertSee(self::OLD);
+    }
+
+    /** Sans la saisie, le formulaire reviendrait à « Espèces » et cacherait l'erreur. */
+    public function test_encaissement_refuse_rend_la_saisie(): void
+    {
+        $sale = $this->trade($this->deviceIn($this->a, ['sale_price' => 150000]), ['final_price' => 110000], ['payments' => []]);
+        $this->actAs($this->gerantA);
+        app(ReviewDiscount::class)->handle($this->gerantA, $sale, true);
+
+        $this->from(route('ventes.show', $sale))->followingRedirects()
+            ->post(route('ventes.collect', $sale), ['payments' => [['method' => 'mobile_money', 'network' => 'wave', 'reference' => '', 'amount' => 40000]]])
+            ->assertOk()->assertSee('"payments":[{"method":"mobile_money","network":"wave","reference":null,"amount":40000}]', false)
+            ->assertSee('"payments.0.reference"', false);
+        $this->assertSame(SaleStatus::AEncaisser, $sale->fresh()->status);
     }
 }

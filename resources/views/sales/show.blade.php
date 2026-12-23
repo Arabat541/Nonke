@@ -168,7 +168,7 @@
             <section class="rounded-field border border-slate-200 bg-white p-4">
                 <h2 class="mb-3 text-base font-semibold text-slate-900">Encaisser {{ fcfa($sale->amountDue()) }}</h2>
                 @if ($trade)<p class="mb-3 text-sm text-slate-600">Le client remet son ancien téléphone maintenant : il entre en stock « à réparer ».</p>@endif
-                <script type="application/json" id="collect-config">{!! json_encode(['total' => $sale->amountDue(), 'errors' => (object) $paymentErrors], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
+                <script type="application/json" id="collect-config">{!! json_encode(['total' => $sale->amountDue(), 'errors' => (object) $paymentErrors, 'payments' => array_values((array) old('payments', []))], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
                 <form method="POST" action="{{ route('ventes.collect', $sale) }}" novalidate x-data="collectForm(JSON.parse(document.getElementById('collect-config').textContent))" @submit="sending = true">
                     @csrf
                     @if ($sale->amountDue() > 0)

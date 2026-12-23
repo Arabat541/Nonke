@@ -15,6 +15,7 @@ export const paymentBlock = () => ({
     get remaining() { return this.total - this.paid; },
     addPayment() { this.payments.push(emptyPart(this.remaining > 0 ? this.remaining : '')); },
     removePayment(i) { this.payments.splice(i, 1); },
+    partError(i, field) { return this.errors[`payments.${i}.${field}`]?.[0] ?? null; },
     // Un seul moyen : son montant suit le total.
     syncPayments() {
         if (this.total <= 0) { this.payments = []; return; }
@@ -81,7 +82,12 @@ export const collectForm = (config) => withBlocks({
     ...config,
     errors: config.errors ?? {},
     sending: false,
-    init() { this.syncPayments(); },
+    init() {
+        // Après un refus du serveur : la saisie revient, sinon l'erreur du réseau ou de la référence resterait cachée.
+        const filled = (part) => Object.fromEntries(Object.entries(part).filter(([, value]) => value !== null));
+        this.payments = (config.payments ?? []).map((part) => ({ ...emptyPart(), ...filled(part) }));
+        this.syncPayments();
+    },
     err(key) { return this.errors[key]?.[0] ?? null; },
     formatFcfa,
 }, paymentBlock());
@@ -157,7 +163,6 @@ export default (config) => withBlocks({
             ? this.err(`imeis.${this.deviceIndex(item)}`)
             : (this.err(`accessories.${this.accessoryIndex(item)}.product_id`) ?? this.err(`accessories.${this.accessoryIndex(item)}.quantity`));
     },
-    partError(i, field) { return this.err(`payments.${i}.${field}`); },
 
     // Recherche d'articles (attente de 300 ms après la frappe).
     onQuery() {

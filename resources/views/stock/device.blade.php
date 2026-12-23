@@ -65,7 +65,7 @@
                 @error('place')<p class="field-error">{{ $message }}</p>@enderror
             </div>
             @include('cash._entry')
-            <x-field name="note" label="Note (facultatif)" maxlength="255" autocomplete="off" placeholder="Ex. écran changé" />
+            <x-field name="note" label="Note" maxlength="255" autocomplete="off" placeholder="Ex. écran changé" />
             <button class="btn-primary w-full sm:w-auto" :disabled="envoi">Terminer la réparation</button>
         </form>
     @endif

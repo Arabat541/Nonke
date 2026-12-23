@@ -107,7 +107,6 @@ export default (config) => withBlocks({
     },
 
     err(key) { return this.errors[key]?.[0] ?? null; },
-    partError(i, field) { return this.err(`payments.${i}.${field}`); },
 
     // Le prix final suit le prix suggéré tant que le vendeur ne l'a pas changé.
     proposePrice() {

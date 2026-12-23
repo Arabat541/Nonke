@@ -138,7 +138,7 @@
                         <p class="font-medium text-slate-900">{{ $deviceLabel($replacement) }} <span class="tabular font-normal text-slate-600">· IMEI {{ $replacement->imei }}</span></p>
                         <p class="mt-0.5 tabular text-slate-700">Prix {{ fcfa($replacement->sale_price) }} · Complément {{ fcfa($complement) }}</p>
                     </div>
-                    <script type="application/json" id="exchange-config">{!! json_encode(['total' => $complement, 'errors' => (object) $paymentErrors], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
+                    <script type="application/json" id="exchange-config">{!! json_encode(['total' => $complement, 'errors' => (object) $paymentErrors, 'payments' => array_values((array) old('payments', []))], JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
                     <form method="POST" action="{{ route('sav.exchange', $afterSale) }}" class="mt-4" novalidate
                           x-data="collectForm(JSON.parse(document.getElementById('exchange-config').textContent))" @submit="sending = true">
                         @csrf
