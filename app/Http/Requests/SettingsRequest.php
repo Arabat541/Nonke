@@ -27,6 +27,7 @@ class SettingsRequest extends FormRequest
             'credit_artci_numero' => ['nullable', 'string', 'max:60'],
             'transfert_alerte_heures' => ['required', 'integer', 'min:1', 'max:720'],
             'retour_fournisseur_alerte_jours' => ['required', 'integer', 'between:1,365'],
+            'stock_dormant_jours' => ['required', 'integer', 'between:7,365'],
         ];
     }
 
@@ -65,6 +66,7 @@ class SettingsRequest extends FormRequest
             'credit_artci_numero' => 'numéro ARTCI',
             'transfert_alerte_heures' => "délai d'alerte des transferts",
             'retour_fournisseur_alerte_jours' => "délai d'alerte des retours fournisseur",
+            'stock_dormant_jours' => 'délai du stock dormant',
         ];
     }
 }

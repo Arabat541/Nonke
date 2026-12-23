@@ -43,6 +43,7 @@ class SettingsTest extends TestCase
             'credit_artci_numero' => '',
             'transfert_alerte_heures' => 24,
             'retour_fournisseur_alerte_jours' => 14,
+            'stock_dormant_jours' => 60,
             ...$overrides,
         ];
     }

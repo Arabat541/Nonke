@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\AfterSaleDecision;
 use App\Enums\AfterSaleStatus;
+use App\Enums\DeviceCondition;
 use App\Models\Concerns\BelongsToShop;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,7 +20,7 @@ class AfterSale extends Model
     protected $fillable = [
         'shop_id', 'number', 'sale_id', 'sale_item_id', 'device_id', 'previous_after_sale_id', 'reason', 'status',
         'decision', 'opened_by', 'opened_at', 'decided_by', 'decided_at', 'decision_note', 'repair_cost',
-        'replacement_device_id', 'replacement_price', 'replacement_cost', 'complement', 'refund_amount',
+        'replacement_device_id', 'replacement_price', 'replacement_cost', 'replacement_condition', 'replacement_purchase_id', 'complement', 'refund_amount',
         'closed_by', 'closed_at', 'idempotency_key',
     ];
 
@@ -39,6 +40,7 @@ class AfterSale extends Model
             'repair_cost' => 'integer',
             'replacement_price' => 'integer',
             'replacement_cost' => 'integer',
+            'replacement_condition' => DeviceCondition::class,
             'complement' => 'integer',
             'refund_amount' => 'integer',
         ];

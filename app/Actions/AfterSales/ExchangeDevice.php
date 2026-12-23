@@ -102,6 +102,8 @@ class ExchangeDevice
             $afterSale->replacement_device_id = $replacement->id;
             $afterSale->replacement_price = $replacement->sale_price;
             $afterSale->replacement_cost = $replacement->costPrice();
+            $afterSale->replacement_condition = $replacement->condition;
+            $afterSale->replacement_purchase_id = $replacement->purchase_id;
             $afterSale->complement = $complement;
             $afterSale->closed_by = $actor->id;
             $afterSale->closed_at = now();

@@ -53,6 +53,9 @@ trait WritesSaleStock
                 'discount_share' => $shares[$key],
                 'line_total' => $totals[$key] - $shares[$key],
                 'unit_cost' => $line['unit_cost'],
+                // Appareil seulement : sa fiche change ensuite, les rapports lisent cette copie.
+                'condition' => $line['condition'] ?? null,
+                'purchase_id' => $line['purchase_id'] ?? null,
                 'previous_status' => $line['previous_status'],
                 'label' => $line['label'],
             ]);

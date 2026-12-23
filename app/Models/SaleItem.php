@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\DeviceCondition;
 use App\Enums\DeviceStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -13,7 +14,7 @@ class SaleItem extends Model
 {
     protected $fillable = [
         'sale_id', 'item_type', 'item_id', 'quantity', 'unit_price', 'discount_share', 'line_total',
-        'unit_cost', 'previous_status', 'label', 'after_sale_id', 'returned_at',
+        'unit_cost', 'condition', 'purchase_id', 'previous_status', 'label', 'after_sale_id', 'returned_at',
     ];
 
     protected static function booted(): void
@@ -29,6 +30,7 @@ class SaleItem extends Model
             'discount_share' => 'integer',
             'line_total' => 'integer',
             'unit_cost' => 'integer',
+            'condition' => DeviceCondition::class,
             'previous_status' => DeviceStatus::class,
             'returned_at' => 'datetime',
         ];

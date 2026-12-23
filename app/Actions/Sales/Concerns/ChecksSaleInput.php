@@ -86,6 +86,8 @@ trait ChecksSaleInput
             'quantity' => 1,
             'unit_price' => $device->sale_price,
             'unit_cost' => $device->costPrice(),
+            'condition' => $device->condition,
+            'purchase_id' => $device->purchase_id,
             'previous_status' => $device->status,
             'label' => trim($device->phoneModel->label().' '.$device->storage).' · IMEI '.$device->imei,
         ];
