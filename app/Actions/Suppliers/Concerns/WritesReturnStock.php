@@ -15,16 +15,16 @@ use App\Models\User;
 /** Stock d'un retour fournisseur. À appeler dans une transaction qui a verrouillé les boutiques, puis le retour. */
 trait WritesReturnStock
 {
-    /** Mouvement de la ligne, dans la boutique qui renvoie. */
-    protected function returnMovement(User $actor, SupplierReturn $return, SupplierReturnLine $line, MovementType $type, int $quantity, ?string $reason = null): void
+    /** Mouvement de la ligne, ou de l'appareil qui la remplace, dans la boutique qui renvoie. */
+    protected function returnMovement(User $actor, SupplierReturn $return, SupplierReturnLine $line, MovementType $type, int $quantity, ?string $reason = null, ?Device $replacement = null): void
     {
         StockMovement::create([
             'shop_id' => $return->shop_id,
             'item_type' => $line->item_type,
-            'item_id' => $line->item_id,
+            'item_id' => $replacement->id ?? $line->item_id,
             'type' => $type,
             'quantity' => $quantity,
-            'unit_cost' => $line->stock_cost,
+            'unit_cost' => $replacement->acquisition_cost ?? $line->stock_cost,
             'reason' => $reason,
             'document_type' => $return->getMorphClass(),
             'document_id' => $return->id,
@@ -36,7 +36,8 @@ trait WritesReturnStock
      * Remet la ligne en stock : l'appareil prend ce statut, l'accessoire retrouve sa quantité ($status null) sans que son
      * coût moyen change.
      */
-    protected function backInStock(User $actor, SupplierReturn $return, SupplierReturnLine $line, ?DeviceStatus $status, ?string $reason): void
+    protected function backInStock(User $actor, SupplierReturn $return, SupplierReturnLine $line, ?DeviceStatus $status, ?string $reason,
+        MovementType $type = MovementType::RetourFournisseur): void
     {
         if ($line->isDevice()) {
             $device = Device::withoutGlobalScope('shop')->lockForUpdate()->findOrFail($line->item_id);
@@ -48,7 +49,7 @@ trait WritesReturnStock
             $product->save();
         }
 
-        $this->returnMovement($actor, $return, $line, MovementType::RetourFournisseur, $line->quantity, $reason);
+        $this->returnMovement($actor, $return, $line, $type, $line->quantity, $reason);
     }
 
     /**

@@ -56,6 +56,12 @@ class SupplierReturnLine extends Model
         return $this->belongsTo(Purchase::class);
     }
 
+    /** Appareil reçu à la place ; lu sans le filtre de boutique, comme `item`. */
+    public function replacementDevice(): BelongsTo
+    {
+        return $this->belongsTo(Device::class)->withoutGlobalScope('shop');
+    }
+
     public function isDevice(): bool
     {
         return $this->item_type === 'device';

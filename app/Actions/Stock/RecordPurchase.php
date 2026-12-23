@@ -2,14 +2,13 @@
 
 namespace App\Actions\Stock;
 
+use App\Actions\Stock\Concerns\EntersDevice;
 use App\Actions\Suppliers\Concerns\LocksSupplier;
 use App\Actions\Suppliers\Concerns\WritesSupplierPayment;
 use App\Actions\Suppliers\RecordSupplierPayment;
 use App\Enums\CashBucket;
 use App\Enums\CashPlace;
 use App\Enums\DeviceCondition;
-use App\Enums\DeviceOrigin;
-use App\Enums\DeviceStatus;
 use App\Enums\MovementType;
 use App\Enums\SupplierEntryType;
 use App\Enums\SupplierPaymentSource;
@@ -17,7 +16,6 @@ use App\Exceptions\StockRuleViolation;
 use App\Models\Device;
 use App\Models\Product;
 use App\Models\Purchase;
-use App\Models\Shop;
 use App\Models\StockMovement;
 use App\Models\Supplier;
 use App\Models\User;
@@ -36,7 +34,7 @@ use Illuminate\Support\Facades\DB;
  */
 class RecordPurchase
 {
-    use LocksSupplier, WritesSupplierPayment;
+    use EntersDevice, LocksSupplier, WritesSupplierPayment;
 
     /**
      * @param  array{shop_id: int, supplier_id: int, invoice_number: ?string, purchased_on: string, idempotency_key: string,
@@ -230,33 +228,14 @@ class RecordPurchase
         $condition = DeviceCondition::from($line['condition']);
         $canPrice = $condition === DeviceCondition::Neuf ? $actor->isPatron() : $actor->can('prix.fixer_occasion');
 
-        // Unique dans tout le réseau : on cherche hors du filtre de boutique.
-        $device = Device::withoutGlobalScope('shop')->where('imei', $line['imei'])->lockForUpdate()->first();
-
-        if ($device && ! in_array($device->status, DeviceStatus::reopenable(), true)) {
-            $where = $actor->isPatron() ? ' à '.Shop::find($device->shop_id)?->displayName() : '';
-            throw new StockRuleViolation(["devices.$index.imei" => "Cet IMEI est déjà en stock{$where}."]);
-        }
-
-        $attributes = [
+        $device = $this->enterDevice($actor, $purchase->shop_id, $purchase->id, $line['imei'], [
             'phone_model_id' => $line['phone_model_id'],
             'condition' => $condition,
-            'status' => DeviceStatus::EnStock,
-            'origin' => DeviceOrigin::Achat,
             'acquisition_cost' => (int) $line['acquisition_cost'],
-            'repair_cost' => 0,
             'sale_price' => $canPrice && ($line['sale_price'] ?? null) !== null ? (int) $line['sale_price'] : null,
             'storage' => $line['storage'] ?? null,
             'color' => $line['color'] ?? null,
-            'purchase_id' => $purchase->id,
-        ];
-
-        if ($device) {
-            // Un appareil vendu ou rendu au fournisseur qui revient garde sa ligne : nouveau cycle dans son historique.
-            $device->moveToShop($purchase->shop_id)->fill($attributes)->save();
-        } else {
-            $device = Device::create(['shop_id' => $purchase->shop_id, 'imei' => $line['imei'], ...$attributes]);
-        }
+        ], "devices.$index.imei");
 
         $this->movement($actor, $purchase, $device->getMorphClass(), $device->id, 1, $device->acquisition_cost);
     }
