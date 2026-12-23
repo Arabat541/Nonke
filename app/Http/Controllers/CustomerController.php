@@ -83,6 +83,10 @@ class CustomerController extends Controller
 
     public function archive(Customer $customer): RedirectResponse
     {
+        if ($customer->hasOpenCredit()) {
+            return back()->withErrors(['customer' => 'Ce client a un crédit en cours : sa fiche ne peut pas être archivée.']);
+        }
+
         $customer->update(['archived_at' => now()]);
 
         return back()->with('status', "Client {$customer->name} archivé.");

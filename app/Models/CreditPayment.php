@@ -34,7 +34,7 @@ class CreditPayment extends Model
 
     public function plan(): BelongsTo
     {
-        return $this->belongsTo(CreditPlan::class, 'credit_plan_id');
+        return $this->belongsTo(CreditPlan::class, 'credit_plan_id')->withoutGlobalScope('shop');
     }
 
     public function user(): BelongsTo

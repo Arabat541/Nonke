@@ -2,12 +2,14 @@
 
 namespace App\Actions\Sales;
 
+use App\Actions\Credits\Concerns\WritesCredit;
 use App\Actions\Sales\Concerns\WritesSaleStock;
 use App\Actions\TradeIns\Concerns\MovesTradedDevice;
 use App\Enums\AfterSaleDecision;
 use App\Enums\AfterSaleStatus;
 use App\Enums\CashBucket;
 use App\Enums\CashPlace;
+use App\Enums\CreditState;
 use App\Enums\MobileNetwork;
 use App\Enums\PaymentKind;
 use App\Enums\PaymentMethod;
@@ -27,10 +29,15 @@ use Illuminate\Support\Facades\DB;
  *
  * Troc : l'ancien téléphone est rendu avec le complément. S'il n'est plus en boutique, l'annulation est refusée : aucun
  * argent ne sort, le client prend un autre téléphone (OpenAfterSale::warrantyWaived).
+ *
+ * Crédit : tout ce qui a été versé est rendu, pénalités comprises, et les échéances restantes ne sont plus dues.
  */
 class CancelSale
 {
-    use MovesTradedDevice, WritesSaleStock;
+    use MovesTradedDevice, WritesCredit, WritesSaleStock;
+
+    /** État d'un crédit après cette action. */
+    protected const CREDIT_END = CreditState::Annule;
 
     public static function allowed(User $actor, Sale $sale, ?CashPlace $place = null): bool
     {
@@ -42,7 +49,7 @@ class CancelSale
 
     public function handle(User $actor, Sale $sale, string $reason, CashPlace $place = CashPlace::Tiroir): Sale
     {
-        if (! self::allowed($actor, $sale, $place)) {
+        if (! static::allowed($actor, $sale, $place)) {
             throw new AuthorizationException;
         }
 
@@ -66,6 +73,11 @@ class CancelSale
             // Déjà rendu par un SAV : plus rien à rendre ici.
             $givenBack = $sale->isTradeIn() && $sale->tradeIn->returned_at === null
                 ? $this->giveBackTraded($actor, $sale, 'sale', $reason) : null;
+
+            // Le crédit se verrouille avant les appareils.
+            if ($sale->isCredit()) {
+                $this->endCredit($actor, $this->lockPlan($sale->creditPlan), static::CREDIT_END, ['reason' => $reason]);
+            }
 
             $this->putBack($actor, $sale, $reason);
 

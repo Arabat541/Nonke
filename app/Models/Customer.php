@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Enums\CreditState;
 use App\Enums\CustomerLevel;
 use Database\Factories\CustomerFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -61,6 +62,13 @@ class Customer extends Model
     public function identities(): HasMany
     {
         return $this->hasMany(CustomerIdentity::class);
+    }
+
+    /** Crédit en préparation ou en cours, dans n'importe quelle boutique. */
+    public function hasOpenCredit(): bool
+    {
+        return CreditPlan::withoutGlobalScope('shop')->where('customer_id', $this->id)
+            ->whereIn('state', [CreditState::EnPreparation, CreditState::EnCours])->exists();
     }
 
     /** Une échéance en retard, dans n'importe quelle boutique. */

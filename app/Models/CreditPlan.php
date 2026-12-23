@@ -7,6 +7,7 @@ use App\Enums\CreditState;
 use App\Enums\SaleStatus;
 use App\Models\Concerns\BelongsToShop;
 use App\Support\Settings;
+use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -200,6 +201,15 @@ class CreditPlan extends Model
     public function isInDefault(): bool
     {
         return $this->overdue()->count() >= self::DEFAULT_INSTALLMENTS && $this->daysLate() >= (int) $this->default_days;
+    }
+
+    /** Fin du délai laissé par la mise en demeure ; null si aucune n'a été envoyée pour le retard actuel. */
+    public function noticeEndsOn(): ?CarbonInterface
+    {
+        $oldest = $this->overdue()->first();
+
+        return $oldest && $this->formal_notice_at?->gt($oldest->due_on)
+            ? $this->formal_notice_at->copy()->startOfDay()->addDays((int) $this->notice_days) : null;
     }
 
     public function nextInstallment(): ?Installment

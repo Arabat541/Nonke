@@ -6,6 +6,8 @@ use App\Enums\CreditRhythm;
 use App\Enums\CreditState;
 use App\Enums\SaleStatus;
 use App\Exceptions\StockRuleViolation;
+use App\Models\CreditAllocation;
+use App\Models\CreditPayment;
 use App\Models\CreditPlan;
 use App\Models\Customer;
 use App\Models\CustomerIdentity;
@@ -18,6 +20,7 @@ use App\Support\CreditSchedule;
 use App\Support\Phone;
 use App\Support\Settings;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -174,14 +177,37 @@ trait WritesCredit
         return CreditSchedule::dates(today()->toImmutable(), $rhythm, (int) $settings->get('credit_duree_max_mois'), (int) $settings->get('credit_retractation_jours'));
     }
 
+    /** Échéances verrouillées, posées sur le crédit : ses montants se calculent sur ces lignes fraîches. @return Collection<int, Installment> */
+    protected function lockInstallments(CreditPlan $plan): Collection
+    {
+        $installments = Installment::withoutGlobalScope('shop')->where('credit_plan_id', $plan->id)
+            ->orderBy('position')->lockForUpdate()->get()->load('allocations');
+        $plan->setRelation('installments', $installments);
+
+        return $installments;
+    }
+
+    /** Part d'un paiement (négative pour une annulation), et les sommes gardées sur l'échéance. */
+    protected function allocate(CreditPayment $payment, Installment $installment, string $paidOn, int $principal, int $penalty): void
+    {
+        CreditAllocation::create([
+            'credit_payment_id' => $payment->id, 'installment_id' => $installment->id, 'paid_on' => $paidOn,
+            'principal' => $principal, 'penalty' => $penalty,
+        ]);
+        $installment->paid_amount += $principal;
+        $installment->penalty_paid += $penalty;
+        $installment->save();
+        $installment->unsetRelation('allocations');
+    }
+
     /** Fin d'un crédit : les échéances restantes ne sont plus dues. */
-    protected function endCredit(User $actor, CreditPlan $plan, CreditState $state): void
+    protected function endCredit(User $actor, CreditPlan $plan, CreditState $state, array $properties = []): void
     {
         $plan->state = $state;
         $plan->closed_at = now();
         $plan->save();
 
-        $this->logCredit($actor, $plan, 'Crédit '.mb_strtolower($state->label()));
+        $this->logCredit($actor, $plan, 'Crédit '.mb_strtolower($state->label()), $properties);
     }
 
     /** Suite du plus grand numéro de la boutique, sous son verrou : ABG-C0001 (contrat), ABG-E00001 (paiement). */

@@ -4,6 +4,7 @@ namespace App\Actions\AfterSales;
 
 use App\Actions\AfterSales\Concerns\DecidesAfterSale;
 use App\Actions\AfterSales\Concerns\ReturnsDevice;
+use App\Actions\Credits\Concerns\WritesCredit;
 use App\Enums\AfterSaleDecision;
 use App\Enums\AfterSaleStatus;
 use App\Enums\CashMovementType;
@@ -27,6 +28,7 @@ use Illuminate\Support\Facades\DB;
  * Échange : le client repart avec un appareil vendable de la boutique, au moins aussi cher que celui qu'il rend
  * (prix catalogue, la remise d'origine n'est pas reprise) ; il paie la différence (complément) dans le tiroir.
  * Dans un troc, un remplaçant identique se donne sans complément, quel que soit son prix.
+ * Dans un crédit, le contrat et ses échéances ne changent pas : ils suivent le remplaçant.
  * L'appareil rendu revient en stock « à réparer ». Jamais un remplaçant moins cher : sinon, remboursement.
  *
  * Le double envoi est sans effet : le statut du SAV est relu sous son verrou ($idempotencyKey, jeton du
@@ -34,7 +36,7 @@ use Illuminate\Support\Facades\DB;
  */
 class ExchangeDevice
 {
-    use DecidesAfterSale, ReturnsDevice;
+    use DecidesAfterSale, ReturnsDevice, WritesCredit;
 
     public static function allowed(User $actor, AfterSale $afterSale): bool
     {
@@ -52,6 +54,7 @@ class ExchangeDevice
 
         return DB::transaction(function () use ($actor, $afterSale, $imei, $payments) {
             $afterSale = $this->lockAfterSale($afterSale, AfterSaleStatus::Ouvert);
+            $plan = $afterSale->sale->isCredit() ? $this->lockPlan($afterSale->sale->creditPlan) : null;
             $returned = $this->lockReturnedDevice($afterSale);
             [$replacement, $complement] = $this->quote($afterSale, $imei);
             $parts = PaymentParts::check($complement, $payments);
@@ -89,6 +92,7 @@ class ExchangeDevice
                 'user_id' => $actor->id,
             ]);
 
+            $plan?->update(['device_id' => $replacement->id]);
             $this->markLineReturned($afterSale);
 
             $afterSale->status = AfterSaleStatus::Termine;

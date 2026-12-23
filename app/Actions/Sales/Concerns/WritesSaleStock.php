@@ -93,6 +93,19 @@ trait WritesSaleStock
         $this->saleMovement($actor, $sale, $item, MovementType::Vente, -$item->quantity, $reason);
     }
 
+    /** Vente encaissée ou crédit signé : les appareils réservés par cette vente sont remis au client. */
+    protected function handOver(Sale $sale): void
+    {
+        foreach ($sale->items()->get()->filter->isDevice() as $item) {
+            $device = Device::withoutGlobalScope('shop')->lockForUpdate()->findOrFail($item->item_id);
+            if ($device->status !== DeviceStatus::Reserve) {
+                throw new StockRuleViolation(['sale' => "L'appareil {$device->imei} n'est plus réservé pour cette vente."]);
+            }
+            $device->status = DeviceStatus::Vendu;
+            $device->save();
+        }
+    }
+
     /** Remet en stock les lignes (abandon, annulation), sauf celles déjà rendues en SAV (revenues par le SAV). */
     protected function putBack(User $actor, Sale $sale, string $reason): void
     {

@@ -48,6 +48,7 @@ class CreditPrepareTest extends TestCase
     {
         $this->credit($this->b);
         $this->travelTo('2027-02-01 10:00:00');
+        $this->actAs($this->patron);
         $this->identify($this->a);
     }
 
@@ -104,6 +105,7 @@ class CreditPrepareTest extends TestCase
         $this->customer->update(['address' => 'Quartier Commerce']);
         $this->assertRefused('customer_id', fn () => $this->prepareCredit($device));
         // La pièce prise par l'autre boutique ne sert pas ici.
+        $this->actAs($this->patron);
         $this->identify($this->b);
         $this->assertRefused('customer_id', fn () => $this->prepareCredit($device));
 
