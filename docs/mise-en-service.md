@@ -8,7 +8,7 @@ Pour la personne qui installe et entretient l'application. Suivre les étapes da
 
 - [ ] Contrat de crédit relu par un juriste ou un notaire (pénalités, défaut, rétractation, durée de conservation des données).
 - [ ] Obligations auprès de l'ARTCI vérifiées pour les photos de pièces d'identité ; numéro saisi dans Réglages.
-- [ ] Nom de domaine choisi. L'offre Hostinger actuelle comprend un domaine gratuit encore inutilisé : vérifier qu'il couvre l'extension voulue.
+- [x] Nom de domaine : **anonké.com**. Sur le serveur, il s'écrit toujours `xn--anonk-fsa.com` (l'accent n'y est pas accepté).
 - [ ] Adresse, numéros, RCCM et compte contribuable de chaque boutique.
 
 ## 2. Clés de sauvegarde (sur l'ordinateur du patron, jamais sur le serveur)
@@ -24,16 +24,20 @@ php artisan nonke:backup-keys
 
 1. Créer un compte sur backblaze.com, puis un *bucket* **privé**, avec *Object Lock* activé à la création et une conservation par défaut de 30 jours : même un serveur piraté ne pourra pas effacer les sauvegardes.
 2. Règle de cycle de vie personnalisée, **sur le préfixe `base/` seulement** : cacher après 30 jours, supprimer 1 jour après. Ne jamais mettre de règle sur `fichiers/` : les photos et contrats n'y sont envoyés qu'une fois.
-3. Créer une clé d'application limitée à ce bucket, en lecture et écriture. Noter l'identifiant et la clé.
+3. Créer une clé d'application limitée à ce bucket, en **lecture et écriture** (*Read and Write*), avec *Allow List All Bucket Names*. En écriture seule, la sauvegarde échoue (« not entitled »). Noter le *keyID* et l'*applicationKey* (31 caractères) : elle ne s'affiche qu'une fois.
 4. La région se lit dans l'adresse du bucket : `s3.us-west-002.backblazeb2.com` → `us-west-002`.
 
 ## 4. Installation chez Hostinger
 
-PHP 8.3 pour le site. Le code va dans `domains/<domaine>/app_laravel` ; seul le contenu de `public/` est exposé.
+PHP 8.3 pour le site ; la base est MariaDB 12.3 (la suite de tests y passe aussi). Le code va dans `domains/<domaine>/app_laravel` ; seul `public/` est exposé, par un lien. Ne pas utiliser l'outil de déploiement de Hostinger : il publierait tout le code.
 
 ```sh
+cd ~/domains/<domaine>
+git clone https://github.com/Arabat541/Nonke.git app_laravel
+mv public_html .public_html_hostinger && ln -s app_laravel/public public_html
+cd app_laravel
 composer install --no-dev --optimize-autoloader
-cp .env.example .env && php artisan key:generate
+cp .env.example .env && chmod 600 .env && php artisan key:generate
 ```
 
 Dans `.env` :
@@ -58,18 +62,20 @@ Le dossier `public/build` n'est pas dans Git : le fabriquer sur l'ordinateur (`n
 ```sh
 php artisan migrate --force
 php artisan db:seed --force          # rôles et réglages seulement, aucune donnée d'essai
-php artisan storage:link
+ln -s ../storage/app/public public/storage   # storage:link est bloqué chez Hostinger
 php artisan nonke:create-patron
 php artisan optimize
 ```
 
-Une seule tâche cron, chaque minute : `php <chemin>/app_laravel/artisan schedule:run`
+L'extension `sodium`, qui chiffre les sauvegardes, est installée chez Hostinger mais désactivée : l'activer dans la commande avec `-d extension=sodium.so`.
+
+Une seule tâche cron, chaque minute : `/opt/alt/php83/usr/bin/php -d extension=sodium.so /home/<compte>/domains/<domaine>/app_laravel/artisan schedule:run`
 
 Puis :
 
 ```sh
-php artisan nonke:backup             # première sauvegarde : lire le message
-php artisan nonke:check              # doit finir par « Prêt. »
+php -d extension=sodium.so artisan nonke:backup   # première sauvegarde : lire le message
+php -d extension=sodium.so artisan nonke:check    # doit finir par « Prêt. »
 ```
 
 ## 5. Test de restauration (obligatoire avant l'ouverture, puis chaque trimestre)
@@ -97,17 +103,17 @@ La commande refuse d'écrire dans une base qui contient déjà des tables.
 ## 7. Mettre à jour
 
 ```sh
-php artisan nonke:backup && php artisan down
+php -d extension=sodium.so artisan nonke:backup && php artisan down
 git pull && composer install --no-dev --optimize-autoloader   # et envoyer le nouveau public/build
 php artisan migrate --force && php artisan optimize
-php artisan up && php artisan nonke:check
+php artisan up && php -d extension=sodium.so artisan nonke:check
 ```
 
 ## En cas de problème
 
 | Situation | Que faire |
 | --- | --- |
-| « Sauvegarde en retard » sur l'accueil du patron | Réglages, en bas : lire la dernière erreur. Puis `php artisan nonke:backup`. |
+| « Sauvegarde en retard » sur l'accueil du patron | Réglages, en bas : lire la dernière erreur. Puis `php -d extension=sodium.so artisan nonke:backup`. |
 | Le patron a perdu son mot de passe | `php artisan nonke:reset-password 07XXXXXXXX` |
 | Un téléphone de vendeur est volé | Utilisateurs : changer le mot de passe du compte, ce qui le déconnecte partout. |
 | Le site ne répond plus | Lire `storage/logs`. Serveur perdu : étape 4 sur un nouvel hébergement, puis `nonke:restore` depuis un ordinateur et envoi de la base. |

@@ -168,7 +168,8 @@ export PATH="/c/laragon/bin/php/php-8.3.37-Win32-vs16-x64:/c/laragon/bin/nodejs/
 - `nonke:check` before opening and after each update. Steps: `docs/mise-en-service.md`; user guide: `docs/guide-boutique.md`.
 - Load test: `tests/Load` (`charge.sql`, `mesure.php`, `simultane.php`), only on a database whose name contains « charge ». `CreditPenalty::accrued` keeps results in memory: it must stay a pure function of its arguments.
 - Logos: `public/img`, made from the owner's files. The main logo (blue phone with two arrows, chosen by the owner on 2026-12-24) is `logo.png` (login page) and `logo-document.jpg` (contract); the logo with the slogan is for receipts only, `logo-ticket.png` (58 mm) and `logo-recu.jpg` (A5); the icons have their own file. Receipts use `Shop::receiptLogo()` (the shop's logo, else Nonké's; black and white on the ticket). PDFs use the JPEG (a transparent PNG weighs more in a PDF). `AppServiceProvider` turns on dompdf font subsetting: without it every PDF embeds whole fonts (about 900 KB for a receipt instead of 55).
-- Hosting: the current Hostinger account, shared with other sites (owner's decision, 2026-12-24).
+- Hosting: the current Hostinger account, shared with other sites (owner's decision, 2026-12-24). Live since 2026-12-24 at anonké.com (`xn--anonk-fsa.com` everywhere on the server). It runs **MariaDB 12.3**, not MySQL: raw SQL must work on both. `public_html` is a link to `app_laravel/public`; `sodium` is only loaded with `php -d extension=sodium.so`.
+- Backblaze Object Lock refuses an upload without a checksum: keep `request_checksum_calculation` at `when_supported`.
 
 ## Forms sent twice (idempotency keys)
 

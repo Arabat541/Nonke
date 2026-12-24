@@ -55,8 +55,8 @@ return [
             'region' => env('BACKUP_B2_REGION'),
             'bucket' => env('BACKUP_B2_BUCKET'),
             'endpoint' => 'https://s3.'.env('BACKUP_B2_REGION').'.backblazeb2.com',
-            // Contrôles ajoutés par les versions récentes du SDK, que les services compatibles S3 n'acceptent pas tous.
-            'request_checksum_calculation' => 'when_required',
+            // Object Lock refuse tout envoi sans empreinte ; vérifié sur Backblaze le 24 déc. 2026.
+            'request_checksum_calculation' => 'when_supported',
             'response_checksum_validation' => 'when_required',
             'throw' => true,
         ],
