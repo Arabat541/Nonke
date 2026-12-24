@@ -3,6 +3,7 @@
         // [urgence, nombre, libellé au singulier, au pluriel, adresse, montant] ; seules les lignes non nulles s'affichent, le rouge d'abord.
         $late = fcfa($suppliers['late']);
         $tasks = collect([
+            ['danger', (int) $backupLate, 'Sauvegarde en retard', 'Sauvegardes en retard', route('reglages.edit').'#sauvegarde'],
             ['danger', $credits['inDefault'] ?? 0, 'Client en défaut', 'Clients en défaut', route('credits.index', ['onglet' => 'retard'])],
             ['danger', $credits['late'] ?? 0, 'Crédit en retard', 'Crédits en retard', route('credits.index', ['onglet' => 'retard'])],
             ['danger', $transfers['alert'] ?? 0, 'Transfert en alerte', 'Transferts en alerte', route('transferts.index', ['onglet' => 'historique'])],

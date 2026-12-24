@@ -117,4 +117,23 @@
             <button type="submit" class="btn-primary flex-1 sm:flex-none" :disabled="envoi">Enregistrer</button>
         </div>
     </form>
+
+    @if (auth()->user()->isPatron())
+        <section id="sauvegarde" class="mt-6 rounded-field border border-slate-200 bg-white p-4 sm:p-5">
+            <h2 class="text-sm font-semibold text-slate-900">Sauvegarde</h2>
+            @if (\App\Models\BackupRun::isLate())
+                <p class="mt-2 text-sm font-medium text-red-700">{{ $backup ? 'Aucune sauvegarde réussie depuis plus de '.config('backup.late_after_hours').' heures.' : "Aucune sauvegarde n'a encore réussi." }} Prévenez la personne qui s'occupe de l'application.</p>
+            @endif
+            <p class="mt-2 text-sm text-slate-700">
+                @if ($backup)
+                    Dernière sauvegarde réussie : {{ $backup->finished_at->format('d/m/Y à H:i') }}.@if ($backup->files_waiting > 0) {{ $backup->files_waiting }} photos partiront au prochain passage.@endif
+                @elseif (! \App\Models\BackupRun::isConfigured())
+                    La sauvegarde n'est pas encore réglée sur ce serveur.
+                @else
+                    La base, les photos et les contrats signés partent chaque nuit, chiffrés, vers un espace externe.
+                @endif
+            </p>
+            @if ($failure)<p class="mt-1 text-sm break-words text-slate-600">Dernière erreur : {{ $failure }}</p>@endif
+        </section>
+    @endif
 </x-layouts.app>

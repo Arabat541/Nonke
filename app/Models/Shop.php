@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Storage;
 use Spatie\Activitylog\Contracts\Activity as ActivityContract;
 use Spatie\Activitylog\LogOptions;
 use Spatie\Activitylog\Traits\LogsActivity;
@@ -24,6 +25,19 @@ class Shop extends Model
     protected function casts(): array
     {
         return ['is_active' => 'boolean'];
+    }
+
+    /** Logo des reçus, dans la page elle-même (data:) : le ticket et le PDF ne chargent aucun fichier. */
+    public function receiptLogo(bool $thermal = false): string
+    {
+        $disk = Storage::disk('public');
+        [$type, $bytes] = $this->logo_path && $disk->exists($this->logo_path)
+            ? [$disk->mimeType($this->logo_path), $disk->get($this->logo_path)]
+            : ($thermal ? ['image/png', file_get_contents(public_path('img/logo-ticket.png'))]
+                // JPEG : le même logo en PNG transparent alourdit chaque PDF.
+                : ['image/jpeg', file_get_contents(public_path('img/logo-recu.jpg'))]);
+
+        return "data:$type;base64,".base64_encode($bytes);
     }
 
     public function getActivitylogOptions(): LogOptions

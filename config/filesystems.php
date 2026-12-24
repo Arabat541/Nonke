@@ -33,7 +33,7 @@ return [
         'local' => [
             'driver' => 'local',
             'root' => storage_path('app/private'),
-            'serve' => true,
+            'serve' => false,
             'throw' => false,
             'report' => false,
         ],
@@ -47,17 +47,18 @@ return [
             'report' => false,
         ],
 
-        's3' => [
+        // Sauvegardes : espace privé Backblaze B2 (interface compatible S3). Voir docs/mise-en-service.md.
+        'sauvegardes' => [
             'driver' => 's3',
-            'key' => env('AWS_ACCESS_KEY_ID'),
-            'secret' => env('AWS_SECRET_ACCESS_KEY'),
-            'region' => env('AWS_DEFAULT_REGION'),
-            'bucket' => env('AWS_BUCKET'),
-            'url' => env('AWS_URL'),
-            'endpoint' => env('AWS_ENDPOINT'),
-            'use_path_style_endpoint' => env('AWS_USE_PATH_STYLE_ENDPOINT', false),
-            'throw' => false,
-            'report' => false,
+            'key' => env('BACKUP_B2_KEY_ID'),
+            'secret' => env('BACKUP_B2_KEY'),
+            'region' => env('BACKUP_B2_REGION'),
+            'bucket' => env('BACKUP_B2_BUCKET'),
+            'endpoint' => 'https://s3.'.env('BACKUP_B2_REGION').'.backblazeb2.com',
+            // Contrôles ajoutés par les versions récentes du SDK, que les services compatibles S3 n'acceptent pas tous.
+            'request_checksum_calculation' => 'when_required',
+            'response_checksum_validation' => 'when_required',
+            'throw' => true,
         ],
 
     ],

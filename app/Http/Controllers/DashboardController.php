@@ -12,6 +12,7 @@ use App\Enums\DeviceStatus;
 use App\Enums\SaleStatus;
 use App\Enums\TransferStatus;
 use App\Models\AfterSale;
+use App\Models\BackupRun;
 use App\Models\CashClosing;
 use App\Models\CashMovement;
 use App\Models\CreditPlan;
@@ -47,6 +48,7 @@ class DashboardController extends Controller
 
         return view('dashboard', [
             'user' => $user,
+            'backupLate' => $user->isPatron() && BackupRun::isLate(),
             'shop' => $context->shop(),
             'shops' => $shops,
             'perShop' => $shops->isEmpty() ? [] : self::perShop($shops, $today),

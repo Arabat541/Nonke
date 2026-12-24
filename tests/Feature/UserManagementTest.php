@@ -33,8 +33,8 @@ class UserManagementTest extends TestCase
             'email' => '',
             'role' => 'vendeur',
             'shop_id' => $this->a->id,
-            'password' => 'motdepasse',
-            'password_confirmation' => 'motdepasse',
+            'password' => 'mangue74',
+            'password_confirmation' => 'mangue74',
             ...$overrides,
         ];
     }

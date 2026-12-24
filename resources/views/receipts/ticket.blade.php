@@ -9,6 +9,7 @@
         body { margin: 0; padding: 4mm 5mm; width: 48mm; color: #000; background: #fff; font: 11px/1.35 system-ui, Arial, sans-serif; }
         .center { text-align: center; }
         .right { text-align: right; white-space: nowrap; }
+        .logo { display: block; max-width: 100%; max-height: 22mm; margin: 0 auto 4px; filter: grayscale(1) contrast(1.4); }
         .shop { font-size: 14px; font-weight: 700; }
         .title { margin-top: 6px; font-weight: 700; }
         .cancelled { font-size: 16px; font-weight: 700; border: 2px solid #000; margin: 4px 0; }
@@ -24,7 +25,7 @@
     </style>
 </head>
 <body>
-    @include($body ?? 'receipts._body')
+    @include($body ?? 'receipts._body', ['thermal' => true])
     <div class="actions"><button type="button" onclick="window.print()">Imprimer</button></div>
     <script>window.addEventListener('load', function () { window.print(); });</script>
 </body>

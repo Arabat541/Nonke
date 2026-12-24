@@ -16,6 +16,11 @@ class LoginRequest extends FormRequest
 {
     public const MAX_ATTEMPTS = 5;
 
+    /** Par numéro, quelle que soit l'adresse IP : derrière le proxy de l'hébergeur, l'adresse annoncée peut être fausse. */
+    public const MAX_ATTEMPTS_PER_PHONE = 20;
+
+    private const PHONE_DECAY = 900;
+
     public function rules(): array
     {
         return [
@@ -45,6 +50,7 @@ class LoginRequest extends FormRequest
 
         if (! $user || ! Hash::check((string) $this->input('password'), $user->password)) {
             RateLimiter::hit($this->throttleKey(), 60);
+            RateLimiter::hit($this->phoneKey(), self::PHONE_DECAY);
             event(new Failed('web', $user, ['phone' => $this->phone()]));
 
             throw ValidationException::withMessages(['phone' => 'Numéro ou mot de passe incorrect.']);
@@ -59,6 +65,7 @@ class LoginRequest extends FormRequest
         }
 
         RateLimiter::clear($this->throttleKey());
+        RateLimiter::clear($this->phoneKey());
         Auth::login($user);
 
         return $user;
@@ -69,20 +76,31 @@ class LoginRequest extends FormRequest
      */
     private function ensureIsNotRateLimited(): void
     {
-        if (! RateLimiter::tooManyAttempts($this->throttleKey(), self::MAX_ATTEMPTS)) {
+        $key = match (true) {
+            RateLimiter::tooManyAttempts($this->phoneKey(), self::MAX_ATTEMPTS_PER_PHONE) => $this->phoneKey(),
+            RateLimiter::tooManyAttempts($this->throttleKey(), self::MAX_ATTEMPTS) => $this->throttleKey(),
+            default => null,
+        };
+        if ($key === null) {
             return;
         }
 
         event(new Lockout($this));
-        $seconds = RateLimiter::availableIn($this->throttleKey());
+        $seconds = RateLimiter::availableIn($key);
+        $wait = $seconds > 90 ? ceil($seconds / 60).' minutes' : $seconds.' secondes';
 
         throw ValidationException::withMessages([
-            'phone' => "Trop de tentatives. Réessayez dans {$seconds} secondes.",
+            'phone' => "Trop de tentatives. Réessayez dans {$wait}.",
         ]);
     }
 
     public function throttleKey(): string
     {
         return $this->phone().'|'.$this->ip();
+    }
+
+    private function phoneKey(): string
+    {
+        return 'connexion|'.$this->phone();
     }
 }

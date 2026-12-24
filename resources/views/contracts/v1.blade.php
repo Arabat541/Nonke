@@ -47,6 +47,7 @@
 @foreach (['Exemplaire de l\'Acheteur', 'Exemplaire du Vendeur'] as $copy)
 <div @class(['break' => ! $loop->first])>
     <p class="copy">{{ $copy }}</p>
+    <p class="center"><img src="data:image/jpeg;base64,{{ base64_encode(file_get_contents(public_path('img/logo-document.jpg'))) }}" alt="" style="height: 72px"></p>
     <h1>OFFRE PRÉALABLE ET CONTRAT DE VENTE À CRÉDIT D'UN TÉLÉPHONE<br>avec réserve de propriété — N° {{ $number }}</h1>
     <p class="center">Fait à {{ $shop['city'] }}, le {{ $c['issued_on'] }}.</p>
 

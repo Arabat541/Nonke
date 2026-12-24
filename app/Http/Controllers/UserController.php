@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\ChangePassword;
 use App\Actions\CreateUser;
 use App\Http\Requests\UserRequest;
 use App\Models\Shop;
@@ -49,16 +50,16 @@ class UserController extends Controller
         ]);
     }
 
-    public function update(UserRequest $request, User $user): RedirectResponse
+    public function update(UserRequest $request, User $user, ChangePassword $changePassword): RedirectResponse
     {
         $data = $request->validated();
 
-        DB::transaction(function () use ($user, $data) {
+        DB::transaction(function () use ($user, $data, $changePassword) {
             $user->fill(collect($data)->only(['name', 'phone', 'email', 'shop_id'])->all());
-            if (! empty($data['password'])) {
-                $user->password = $data['password'];
-            }
             $user->save();
+            if (! empty($data['password'])) {
+                $changePassword->handle($user, $data['password'], keepSession: $user->is(auth()->user()) ? session()->getId() : null);
+            }
 
             if ($user->roleName() !== $data['role']) {
                 $before = $user->getPermissionNames()->sort()->values()->all();

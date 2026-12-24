@@ -78,7 +78,7 @@ class RolesAndPermissionsTest extends TestCase
         $user = app(CreateUser::class)->handle([
             'name' => 'Awa Koné',
             'phone' => '+225 07 07 07 07 07',
-            'password' => 'motdepasse',
+            'password' => 'mangue74',
             'role' => 'vendeur',
             'shop_id' => Shop::factory()->create()->id,
         ]);

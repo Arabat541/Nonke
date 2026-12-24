@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\User;
+use App\Rules\NotObviousPassword;
 use App\Support\Phone;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -32,7 +33,7 @@ class UserRequest extends FormRequest
                 'nullable',
                 Rule::exists('shops', 'id')->where('is_active', true),
             ],
-            'password' => [$user ? 'nullable' : 'required', 'string', 'min:8', 'confirmed'],
+            'password' => [$user ? 'nullable' : 'required', 'string', 'min:8', 'confirmed', new NotObviousPassword($this->input('phone'))],
         ];
     }
 
