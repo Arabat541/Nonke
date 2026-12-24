@@ -44,7 +44,13 @@ class Installment extends Model
     /** Date passée et montant non payé en entier ; due aujourd'hui, elle n'est pas en retard. */
     public function isOverdue(): bool
     {
-        return $this->remaining() > 0 && $this->due_on->isBefore(today());
+        return $this->remaining() > 0 && $this->isPast();
+    }
+
+    /** Compare les dates en texte : une liste de crédits pose cette question des milliers de fois. */
+    private function isPast(): bool
+    {
+        return substr((string) $this->attributes['due_on'], 0, 10) < today()->toDateString();
     }
 
     public function daysLate(): int
@@ -56,7 +62,7 @@ class Installment extends Model
     public function penaltyDue(): int
     {
         // Rien n'a pu s'ajouter avant l'échéance : inutile de lire les paiements.
-        if (! $this->due_on->isBefore(today())) {
+        if (! $this->isPast()) {
             return 0;
         }
 

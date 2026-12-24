@@ -19,7 +19,7 @@ Trois rôles : le **patron** voit toutes les boutiques ; le **gérant** et le **
 
 ## État du projet
 
-Les étapes 1 à 9 sur 10 sont terminées. Il reste l'étape 10 : durcissement et mise en service. L'application n'est pas encore utilisée en boutique.
+Le code des dix étapes est écrit. Il reste la mise en service : hébergement, sauvegarde externe, puis deux semaines d'essai ([mode d'emploi](docs/mise-en-service.md), [guide de la boutique](docs/guide-boutique.md)). L'application n'est pas encore utilisée en boutique.
 
 ## Technique
 

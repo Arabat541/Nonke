@@ -1,6 +1,6 @@
 <x-layouts.guest title="Connexion">
     <div class="sm:rounded-lg sm:border sm:border-slate-200 sm:bg-white sm:p-8">
-        <p class="text-2xl font-bold tracking-tight text-primary">Nonké</p>
+        <img src="/img/logo.png" alt="Nonké" width="480" height="385" class="h-auto w-40">
         <h1 class="mt-6 text-lg font-semibold text-slate-900">Connexion</h1>
         <p class="mt-1 text-sm text-slate-600">Entrez votre numéro et votre mot de passe.</p>
 

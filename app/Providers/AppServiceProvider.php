@@ -83,6 +83,9 @@ class AppServiceProvider extends ServiceProvider
 
         Event::subscribe(LogAuthEvents::class);
 
+        // Seuls les caractères utilisés entrent dans les PDF : un reçu pèse 55 Ko au lieu de 900.
+        config(['dompdf.options.enable_font_subsetting' => true]);
+
         if ($this->app->isProduction()) {
             URL::forceScheme('https');
         }

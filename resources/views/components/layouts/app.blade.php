@@ -15,6 +15,7 @@
     <meta name="theme-color" content="#1D4ED8">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>{{ $title ? $title.' · ' : '' }}Nonké</title>
+    <x-head-icons />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-dvh">

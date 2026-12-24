@@ -128,12 +128,14 @@ class Sale extends Model
      */
     public function netPaid(): int
     {
-        $payments = Payment::withoutGlobalScopes()->where(fn ($query) => $query
-            ->where('sale_id', $this->id)
-            ->orWhereIn('after_sale_id', AfterSale::withoutGlobalScopes()->select('id')->where('sale_id', $this->id)));
+        // Les SAV d'abord : un « ou » avec une sous-requête ferait lire toute la table des paiements.
+        $afterSales = AfterSale::withoutGlobalScopes()->where('sale_id', $this->id)->pluck('id');
+        $totals = Payment::withoutGlobalScopes()->toBase()
+            ->where(fn ($query) => $query->where('sale_id', $this->id)
+                ->when($afterSales->isNotEmpty(), fn ($q) => $q->orWhereIn('after_sale_id', $afterSales)))
+            ->groupBy('kind')->selectRaw('kind, SUM(amount) AS total')->pluck('total', 'kind');
 
-        return (int) (clone $payments)->where('kind', PaymentKind::Encaissement)->sum('amount')
-            - (int) $payments->where('kind', PaymentKind::Remboursement)->sum('amount');
+        return (int) ($totals[PaymentKind::Encaissement->value] ?? 0) - (int) ($totals[PaymentKind::Remboursement->value] ?? 0);
     }
 
     public function displayNumber(): string

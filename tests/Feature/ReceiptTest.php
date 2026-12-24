@@ -8,6 +8,7 @@ use App\Models\Sale;
 use App\Support\Phone;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Tests\Feature\Concerns\BuildsSales;
 use Tests\TestCase;
 
@@ -67,6 +68,8 @@ class ReceiptTest extends TestCase
         $response = $this->get(route('ventes.pdf', $sale))->assertOk();
         $this->assertStringContainsString('application/pdf', $response->headers->get('Content-Type'));
         $this->assertStringContainsString('recu-ABG-V00001.pdf', $response->headers->get('Content-Disposition'));
+        // Polices réduites aux caractères utilisés : sans cela, le reçu pèse 900 Ko.
+        $this->assertLessThan(150_000, strlen($response->getContent()));
     }
 
     public function test_recu_d_une_vente_annulee_porte_la_mention(): void
@@ -118,5 +121,33 @@ class ReceiptTest extends TestCase
         $sale = $this->paid();
         $this->get(route('ventes.show', $sale))
             ->assertSee(route('ventes.ticket', $sale), false)->assertSee(route('ventes.pdf', $sale), false);
+    }
+
+    public function test_le_logo_de_la_boutique_passe_avant_celui_de_nonke(): void
+    {
+        Storage::fake('public');
+        $sale = $this->paid();
+        $default = base64_encode(file_get_contents(public_path('img/logo-ticket.png')));
+        $this->get(route('ventes.ticket', $sale))->assertSee($default, false);
+        $this->get(route('ventes.pdf', $sale))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+        $own = file_get_contents(public_path('img/icone-48.png'));
+        Storage::disk('public')->put('shops/1/logo.png', $own);
+        $this->a->update(['logo_path' => 'shops/1/logo.png']);
+        $this->get(route('ventes.ticket', $sale))->assertSee(base64_encode($own), false)->assertDontSee($default, false);
+
+        // Fichier disparu : le reçu s'imprime quand même.
+        Storage::disk('public')->delete('shops/1/logo.png');
+        $this->get(route('ventes.ticket', $sale))->assertOk()->assertSee($default, false);
+    }
+
+    public function test_le_manifeste_et_ses_icones_existent(): void
+    {
+        $manifest = json_decode(file_get_contents(public_path('manifest.webmanifest')), true, flags: JSON_THROW_ON_ERROR);
+        foreach ($manifest['icons'] as $icon) {
+            $size = getimagesize(public_path($icon['src']));
+            $this->assertSame($icon['sizes'], "{$size[0]}x{$size[1]}");
+        }
+        $this->get('/connexion')->assertOk();
     }
 }

@@ -10,6 +10,9 @@ use Carbon\CarbonImmutable;
  */
 class CreditPenalty
 {
+    /** @var array<string, int> une liste de crédits demande la même pénalité plusieurs fois (dû, retard, tri) */
+    private static array $known = [];
+
     /**
      * Total des pénalités ajoutées à ce jour, payées ou non.
      *
@@ -18,7 +21,17 @@ class CreditPenalty
      */
     public static function accrued(int $amount, CarbonImmutable $dueOn, iterable $parts, array $terms, CarbonImmutable $today): int
     {
-        $today = $today->startOfDay();
+        // Le résultat ne dépend que de ces valeurs : il reste juste après un paiement, qui change $parts.
+        $key = json_encode([$amount, $dueOn->toDateString(), $parts = [...$parts], $terms, $today->toDateString()]);
+        if (count(self::$known) > 5000) {
+            self::$known = [];
+        }
+
+        return self::$known[$key] ??= self::compute($amount, $dueOn, $parts, $terms, $today->startOfDay());
+    }
+
+    private static function compute(int $amount, CarbonImmutable $dueOn, array $parts, array $terms, CarbonImmutable $today): int
+    {
         $afterGrace = $dueOn->addDays($terms['grace'] + 1);
         if ($today < $afterGrace) {
             return 0;

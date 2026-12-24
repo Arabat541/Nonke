@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#1D4ED8">
     <title>{{ $title ?? 'Connexion' }} · Nonké</title>
+    <x-head-icons />
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="min-h-dvh bg-white sm:bg-slate-50">

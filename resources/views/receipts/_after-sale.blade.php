@@ -5,11 +5,7 @@
     $exchange = $afterSale->decision === \App\Enums\AfterSaleDecision::Echange;
     $warrantyEnd = $afterSale->warrantyEndsAt();
 @endphp
-<div class="center">
-    <div class="shop">{{ $shop->name }}</div>
-    @if ($shop->address)<div>{{ $shop->address }}</div>@endif
-    @if ($shop->phone_1 || $shop->phone_2)<div>{{ collect([$shop->phone_1, $shop->phone_2])->filter()->map(fn ($p) => \App\Support\Phone::format($p))->implode(' / ') }}</div>@endif
-</div>
+@include('receipts._shop')
 
 <div class="center title">SAV {{ $afterSale->number }} · {{ $exchange ? 'Échange' : $afterSale->decisionLabel() }}</div>
 

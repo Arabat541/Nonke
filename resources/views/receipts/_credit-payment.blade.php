@@ -1,9 +1,5 @@
 {{-- Reçu d'un paiement d'échéance ou de son annulation, commun au ticket et au PDF. --}}
-<div class="center">
-    <div class="shop">{{ $shop->name }}</div>
-    @if ($shop->address)<div>{{ $shop->address }}</div>@endif
-    @if ($shop->phone_1 || $shop->phone_2)<div>{{ collect([$shop->phone_1, $shop->phone_2])->filter()->map(fn ($p) => \App\Support\Phone::format($p))->implode(' / ') }}</div>@endif
-</div>
+@include('receipts._shop')
 
 <div class="center title">Reçu {{ $payment->number }} · {{ $payment->isCancellation() ? 'Paiement annulé' : 'Échéance' }}</div>
 @if ($payment->cancellation)

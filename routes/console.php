@@ -1,8 +1,10 @@
 <?php
 
+use App\Models\BackupRun;
 use App\Models\ReportExport;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
 
@@ -24,3 +26,8 @@ Artisan::command('nonke:purge-exports', function () {
 Schedule::call(fn () => Artisan::call('queue:work', ['--stop-when-empty' => true, '--max-time' => 50, '--memory' => 512]))
     ->everyMinute()->name('file-attente')->withoutOverlapping(10);
 Schedule::call(fn () => Artisan::call('nonke:purge-exports'))->hourly()->name('purge-exports');
+// Une sauvegarde par jour, dès minuit passé ; si elle échoue (réseau, Backblaze), nouvel essai chaque heure.
+Schedule::call(fn () => Artisan::call('nonke:backup'))->hourlyAt(10)->name('sauvegarde')->withoutOverlapping(120)
+    ->when(fn () => BackupRun::isConfigured() && ! BackupRun::where('finished_at', '>=', today())->exists());
+// Trace du planificateur, lue par nonke:check.
+Schedule::call(fn () => Cache::forever('nonke.cron', now()->timestamp))->everyMinute()->name('battement');

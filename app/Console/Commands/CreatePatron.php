@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Actions\CreateUser;
+use App\Rules\NotObviousPassword;
 use App\Support\Phone;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Validator;
@@ -32,7 +33,7 @@ class CreatePatron extends Command
         $validator = Validator::make($data, [
             'name' => ['required', 'string', 'max:100'],
             'phone' => ['required', 'digits:10', 'unique:users,phone'],
-            'password' => ['required', 'string', 'min:8'],
+            'password' => ['required', 'string', 'min:8', new NotObviousPassword($data['phone'])],
         ]);
 
         if ($validator->fails()) {

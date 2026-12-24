@@ -415,8 +415,9 @@ La base technique est Laravel + MySQL sur Hostinger, avec Blade, Alpine.js et Ta
 
 **Hébergement et sauvegardes**
 
+- Décision du 24 déc. 2026 : Nonké reste sur le compte actuel, qui porte aussi d’autres sites sous le même utilisateur. Le risque est accepté : un de ces sites piraté pourrait lire les fichiers de Nonké, pièces d’identité comprises.
 - Production sur Hostinger, sur le compte Hostinger existant du patron, avec un nom de domaine à acheter plus tard chez Hostinger, pour tout le réseau de boutiques. D’ici là, les essais se font sur l’adresse provisoire fournie par Hostinger. L’hébergement doit monter en gamme avec le nombre de boutiques (voir la section « Plusieurs boutiques »).
-- Sauvegarde quotidienne de la base et des fichiers privés vers un stockage externe, Backblaze B2 (décision du 23 déc. 2026), conservée 30 jours. Les sauvegardes contiennent des pièces d’identité : espace B2 privé, fichiers chiffrés avant l’envoi, clés seulement dans le `.env` du serveur. Mise en place à l’étape 10.
+- Sauvegarde quotidienne de la base et des fichiers privés vers un stockage externe, Backblaze B2 (décision du 23 déc. 2026), conservée 30 jours pour la base ; chaque photo ou contrat n’est envoyé qu’une fois et reste gardé. Les sauvegardes contiennent des pièces d’identité : espace B2 privé, fichiers chiffrés avant l’envoi, clés B2 seulement dans le `.env` du serveur. La clé secrète qui ouvre les sauvegardes n’est jamais sur le serveur : le patron la garde ailleurs. Mode d’emploi : `docs/mise-en-service.md`.
 - Un test de restauration complet avant la mise en service, puis un par trimestre.
 
 ## Plan de construction par étapes
