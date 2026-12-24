@@ -49,7 +49,7 @@
     @if ($note)<p class="mt-1 text-sm text-slate-500">{{ $note }}</p>@endif
     @if ($table)
         <details class="mt-2">
-            <summary class="flex h-10 cursor-pointer items-center text-sm font-medium text-primary">Voir les valeurs</summary>
+            <summary class="disclosure text-primary">Voir les valeurs</summary>
             <x-reports.table :section="$table" :rows="$table->rows()" bare />
         </details>
     @endif

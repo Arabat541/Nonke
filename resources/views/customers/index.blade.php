@@ -20,8 +20,8 @@
                 <li>
                     <a href="{{ route('clients.show', $c) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                         <div class="min-w-0 flex-1">
-                            <p @class(['truncate text-sm font-medium', 'text-slate-900' => ! $c->isArchived(), 'text-slate-500' => $c->isArchived()])>{{ $c->name }}@if ($c->isArchived()) <span class="font-normal">(archivé)</span>@endif</p>
-                            <p class="mt-0.5 truncate text-xs text-slate-500 tabular">{{ \App\Support\Phone::format($c->phone) }}</p>
+                            <p @class(['text-sm font-medium', 'text-slate-900' => ! $c->isArchived(), 'text-slate-500' => $c->isArchived()])>{{ $c->name }}@if ($c->isArchived()) <span class="font-normal">(archivé)</span>@endif</p>
+                            <p class="mt-0.5 text-xs text-slate-500 tabular">{{ \App\Support\Phone::format($c->phone) }}</p>
                         </div>
                         <x-icon name="chevron-right" class="size-4 text-slate-400" />
                     </a>

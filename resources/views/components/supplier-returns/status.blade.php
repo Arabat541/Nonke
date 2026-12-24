@@ -1,11 +1,11 @@
 @props(['return'])
 @php
     $alert = $return->isAlert();
-    $classes = match (true) {
-        $alert => 'bg-red-100 text-red-800',
-        $return->status === \App\Enums\SupplierReturnStatus::Envoye => 'bg-blue-100 text-blue-800',
-        $return->status === \App\Enums\SupplierReturnStatus::Annule => 'bg-slate-100 text-slate-600',
-        default => 'bg-green-100 text-green-800',
+    $tone = match (true) {
+        $alert => 'danger',
+        $return->status === \App\Enums\SupplierReturnStatus::Envoye => 'info',
+        $return->status === \App\Enums\SupplierReturnStatus::Annule => 'neutral',
+        default => 'success',
     };
 @endphp
-<span class="inline-flex shrink-0 items-center rounded px-2 py-0.5 text-xs font-semibold {{ $classes }}">{{ $alert ? 'En alerte' : $return->status->label() }}</span>
+<x-badge :tone="$tone">{{ $alert ? 'En alerte' : $return->status->label() }}</x-badge>

@@ -4,7 +4,7 @@
 <section class="mb-6 rounded-field border border-slate-200 bg-white text-sm">
     <div class="px-4 py-3">
         <p class="font-medium text-slate-900">
-            @if ($tradedVisible)<a href="{{ route('appareils.show', $trade->device_id) }}" class="hover:underline">{{ $trade->label }}</a>@else{{ $trade->label }}@endif
+            @if ($tradedVisible)<a href="{{ route('appareils.show', $trade->device_id) }}" class="tap underline decoration-slate-300">{{ $trade->label }}</a>@else{{ $trade->label }}@endif
         </p>
         <p class="mt-0.5 text-xs text-slate-500">
             @if ($trade->color){{ $trade->color }} · @endif

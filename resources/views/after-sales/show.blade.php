@@ -13,12 +13,12 @@
 
     <dl class="mb-6 grid grid-cols-2 gap-3 rounded-field border border-slate-200 bg-white p-4 text-sm sm:grid-cols-3">
         <div><dt class="text-slate-500">Statut</dt><dd class="mt-0.5"><x-after-sales.status :after-sale="$afterSale" /></dd></div>
-        <div><dt class="text-slate-500">Vente</dt><dd class="font-medium text-slate-900"><a href="{{ route('ventes.show', $afterSale->sale) }}" class="text-primary hover:underline">{{ $afterSale->sale->displayNumber() }}</a></dd></div>
+        <div><dt class="text-slate-500">Vente</dt><dd class="font-medium text-slate-900"><a href="{{ route('ventes.show', $afterSale->sale) }}" class="link">{{ $afterSale->sale->displayNumber() }}</a></dd></div>
         <div><dt class="text-slate-500">Garantie</dt><dd class="font-medium text-slate-900">{{ $warrantyEnd ? 'jusqu\'au '.$warrantyEnd->format('d/m/Y') : 'Aucune' }}</dd></div>
         <div class="col-span-2 sm:col-span-3">
             <dt class="text-slate-500">Appareil rendu</dt>
             <dd class="font-medium text-slate-900">
-                @if (in_array($afterSale->device_id, $visibleDevices, true))<a href="{{ route('appareils.show', $afterSale->device) }}" class="hover:underline">{{ $deviceLabel($afterSale->device) }}</a>@else{{ $deviceLabel($afterSale->device) }}@endif
+                @if (in_array($afterSale->device_id, $visibleDevices, true))<a href="{{ route('appareils.show', $afterSale->device) }}" class="tap underline decoration-slate-300">{{ $deviceLabel($afterSale->device) }}</a>@else{{ $deviceLabel($afterSale->device) }}@endif
                 <span class="tabular font-normal text-slate-600">· IMEI {{ $afterSale->device->imei }}</span>
             </dd>
         </div>
@@ -37,7 +37,7 @@
             <div class="col-span-2 sm:col-span-3">
                 <dt class="text-slate-500">Appareil remis</dt>
                 <dd class="font-medium text-slate-900">
-                    @if (in_array($afterSale->replacement_device_id, $visibleDevices, true))<a href="{{ route('appareils.show', $afterSale->replacement) }}" class="hover:underline">{{ $deviceLabel($afterSale->replacement) }}</a>@else{{ $deviceLabel($afterSale->replacement) }}@endif
+                    @if (in_array($afterSale->replacement_device_id, $visibleDevices, true))<a href="{{ route('appareils.show', $afterSale->replacement) }}" class="tap underline decoration-slate-300">{{ $deviceLabel($afterSale->replacement) }}</a>@else{{ $deviceLabel($afterSale->replacement) }}@endif
                     <span class="tabular font-normal text-slate-600">· IMEI {{ $afterSale->replacement->imei }}</span>
                 </dd>
             </div>
@@ -51,10 +51,10 @@
             <div><dt class="text-slate-500">Remboursé</dt><dd class="font-medium tabular text-slate-900">{{ fcfa($afterSale->refund_amount) }}</dd></div>
         @endif
         @if ($afterSale->previous)
-            <div><dt class="text-slate-500">SAV d'origine</dt><dd class="font-medium"><a href="{{ route('sav.show', $afterSale->previous) }}" class="text-primary hover:underline">{{ $afterSale->previous->number }}</a></dd></div>
+            <div><dt class="text-slate-500">SAV d'origine</dt><dd class="font-medium"><a href="{{ route('sav.show', $afterSale->previous) }}" class="link">{{ $afterSale->previous->number }}</a></dd></div>
         @endif
         @foreach ($afterSale->next as $next)
-            <div><dt class="text-slate-500">SAV du remplaçant</dt><dd class="font-medium"><a href="{{ route('sav.show', $next) }}" class="text-primary hover:underline">{{ $next->number }}</a></dd></div>
+            <div><dt class="text-slate-500">SAV du remplaçant</dt><dd class="font-medium"><a href="{{ route('sav.show', $next) }}" class="link">{{ $next->number }}</a></dd></div>
         @endforeach
     </dl>
 

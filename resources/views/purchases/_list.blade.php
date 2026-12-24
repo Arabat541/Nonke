@@ -4,7 +4,7 @@
         <li>
             <a href="{{ route('arrivages.show', $purchase) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                 <div class="min-w-0 flex-1">
-                    <p class="truncate text-sm font-medium text-slate-900">{{ $purchase->displayNumber() }}@if ($withSupplier) <span class="font-normal text-slate-500">· {{ $purchase->supplier }}</span>@endif</p>
+                    <p class="text-sm font-medium text-slate-900">{{ $purchase->displayNumber() }}@if ($withSupplier) <span class="font-normal text-slate-500">· {{ $purchase->supplier }}</span>@endif</p>
                     <p class="mt-0.5 text-xs text-slate-500 tabular">
                         {{ $purchase->purchased_on->format('d/m/Y') }}@if ($showShop) · {{ $purchase->shop->displayName() }}@endif
                         @if ($showMoney)<span class="block">total {{ fcfa($purchase->total) }}</span>@endif

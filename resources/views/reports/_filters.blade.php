@@ -21,7 +21,7 @@
         @endif
         @php $extra = $report->filters(auth()->user(), $filters->shopIds); @endphp
         @if (count($extra) > 1)
-            <button type="button" class="col-span-2 flex h-10 items-center text-sm font-medium text-primary sm:hidden" @click="open = ! open" :aria-expanded="open"><span x-text="open ? 'Masquer les filtres' : 'Plus de filtres'">Plus de filtres</span></button>
+            <button type="button" class="col-span-2 flex h-11 items-center text-sm font-medium text-primary sm:hidden" @click="open = ! open" :aria-expanded="open"><span x-text="open ? 'Masquer les filtres' : 'Plus de filtres'">Plus de filtres</span></button>
         @endif
         @foreach ($extra as $name => $filter)
             <div class="col-span-2 sm:col-span-1 sm:!block" @if (count($extra) > 1) x-show="open" @unless ($custom) x-cloak @endunless @endif>
@@ -56,6 +56,6 @@
             <button class="btn-secondary h-11 text-sm">Fichier {{ $label }}</button>
         </form>
     @endforeach
-    <a href="{{ route('rapports.exports.index') }}" class="flex h-11 items-center px-2 text-sm font-medium text-primary hover:underline">Mes fichiers</a>
+    <a href="{{ route('rapports.exports.index') }}" class="flex h-11 items-center px-2 text-sm font-medium link">Mes fichiers</a>
     @error('format')<p class="field-error w-full" role="alert">{{ $message }}</p>@enderror
 </div>

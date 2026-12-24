@@ -21,7 +21,7 @@
                         @php $value = $row[$key] ?? null; $text = Section::format($value, $type); @endphp
                         <td @class(['px-3 py-2', 'tabular whitespace-nowrap' => $type !== 'text', 'text-right' => $right($type), 'text-red-700' => $right($type) && is_numeric($value) && $value < 0,
                             'sticky left-0 max-w-40 bg-white sm:max-w-none' => $key === $first && count($section->columns) > 2, 'min-w-28' => $type === 'text' && $key !== $first])>
-                            @if ($key === $first && ($row['_url'] ?? null))<a href="{{ $row['_url'] }}" class="font-medium text-primary hover:underline">{{ $text }}</a>@else{{ $text }}@endif
+                            @if ($key === $first && ($row['_url'] ?? null))<a href="{{ $row['_url'] }}" class="font-medium link">{{ $text }}</a>@else{{ $text }}@endif
                         </td>
                     @endforeach
                 </tr>

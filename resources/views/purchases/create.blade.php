@@ -11,7 +11,7 @@
 
         <div x-show="restored" x-cloak class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-field border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
             <span>Brouillon repris là où vous l'aviez laissé.</span>
-            <button type="button" class="font-semibold text-primary hover:underline" @click="clearDraft()">Tout effacer</button>
+            <button type="button" class="font-semibold link" @click="clearDraft()">Tout effacer</button>
         </div>
 
         @if ($errors->has('settlement.*'))
@@ -84,7 +84,7 @@
                     <legend class="sr-only" x-text="'Appareil ' + (i + 1)"></legend>
                     <div class="mb-3 flex items-center justify-between">
                         <p class="text-sm font-semibold text-slate-900" x-text="'Appareil ' + (i + 1)"></p>
-                        <button type="button" class="text-sm font-medium text-red-700 hover:underline" @click="removeDevice(i)">Retirer</button>
+                        <button type="button" class="text-sm font-medium text-red-700 tap" @click="removeDevice(i)">Retirer</button>
                     </div>
                     <div class="grid gap-4 sm:grid-cols-2">
                         <div class="sm:col-span-2">
@@ -168,7 +168,7 @@
                     <legend class="sr-only" x-text="'Accessoire ' + (i + 1)"></legend>
                     <div class="mb-3 flex items-center justify-between">
                         <p class="text-sm font-semibold text-slate-900" x-text="'Accessoire ' + (i + 1)"></p>
-                        <button type="button" class="text-sm font-medium text-red-700 hover:underline" @click="removeAccessory(i)">Retirer</button>
+                        <button type="button" class="text-sm font-medium text-red-700 tap" @click="removeAccessory(i)">Retirer</button>
                     </div>
                     <div class="grid gap-4 sm:grid-cols-3">
                         <div class="sm:col-span-3">

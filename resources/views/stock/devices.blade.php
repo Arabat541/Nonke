@@ -1,5 +1,7 @@
 <x-layouts.app title="Stock">
-    <x-page-header title="Stock" />
+    <x-page-header title="Stock">
+        <x-slot:actions>@include('stock._new', ['active' => 'devices'])</x-slot:actions>
+    </x-page-header>
     @include('stock._tabs', ['active' => 'devices'])
 
     @if ($newWithoutPrice > 0 && ! $filters['sans_prix'])
@@ -18,7 +20,7 @@
             <input id="f-imei" name="imei" value="{{ $filters['imei'] }}" inputmode="numeric" class="field-input tabular min-w-0 flex-1" placeholder="IMEI (quelques chiffres)" autocomplete="off">
             <button class="btn-secondary shrink-0">Chercher</button>
         </div>
-        <button type="button" class="mt-2 flex h-10 items-center gap-1 text-sm font-medium text-primary sm:hidden" @click="open = ! open" :aria-expanded="open">
+        <button type="button" class="mt-2 flex h-11 items-center gap-1 text-sm font-medium text-primary sm:hidden" @click="open = ! open" :aria-expanded="open">
             <span x-text="open ? 'Masquer les filtres' : 'Plus de filtres'">Plus de filtres</span>
         </button>
         <div class="mt-2 grid gap-2 sm:mt-3 sm:!grid sm:grid-cols-3" :class="open ? 'grid' : 'hidden'" @if (! $advanced) x-cloak @endif>
@@ -52,12 +54,12 @@
         </div>
         @if ($filters['sans_prix'])<input type="hidden" name="sans_prix" value="1">@endif
         @if (array_filter($filters))
-            <a href="{{ route('stock.devices') }}" class="mt-2 inline-flex h-10 items-center text-sm font-medium text-slate-600 hover:underline">Effacer les filtres</a>
+            <a href="{{ route('stock.devices') }}" class="mt-2 inline-flex h-11 items-center text-sm font-medium text-slate-600 hover:underline">Effacer les filtres</a>
         @endif
     </form>
 
     @if ($filters['sans_prix'])
-        <p class="mb-3 text-sm text-slate-600">Appareils sans prix de vente. <a href="{{ route('stock.devices') }}" class="font-medium text-primary hover:underline">Voir tout le stock</a></p>
+        <p class="mb-3 text-sm text-slate-600">Appareils sans prix de vente. <a href="{{ route('stock.devices') }}" class="font-medium link">Voir tout le stock</a></p>
     @endif
 
     @if ($devices->isEmpty())
@@ -71,11 +73,11 @@
                 <li>
                     <a href="{{ route('appareils.show', $d) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                         <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-medium text-slate-900">
+                            <p class="text-sm font-medium text-slate-900">
                                 {{ $d->phoneModel->label() }}
                                 <span class="font-normal text-slate-500">· {{ $d->condition->label() }}@if ($d->storage) · {{ $d->storage }}@endif</span>
                             </p>
-                            <p class="mt-0.5 truncate text-xs text-slate-500">
+                            <p class="mt-0.5 text-xs text-slate-500">
                                 <span class="tabular">{{ $d->imei }}</span> · {{ $d->status->label() }}
                                 @if ($showShop) · {{ $d->shop->displayName() }}@endif
                                 @if ($showCosts) · revient <span class="tabular">{{ fcfa($d->costPrice()) }}</span>@endif

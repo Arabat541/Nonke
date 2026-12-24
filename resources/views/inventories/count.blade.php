@@ -26,10 +26,10 @@
                 <template x-for="scan in scans" :key="scan.imei">
                     <li class="flex items-center gap-3 py-2">
                         <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-medium text-slate-900" x-text="scan.label ?? 'IMEI inconnu dans cette boutique'"></p>
+                            <p class="text-sm font-medium text-slate-900" x-text="scan.label ?? 'IMEI inconnu dans cette boutique'"></p>
                             <p class="text-xs text-slate-500 tabular" x-text="'IMEI ' + scan.imei"></p>
                         </div>
-                        <button type="button" class="text-sm font-medium text-red-700 hover:underline" @click="removeScan(scan)">Retirer</button>
+                        <button type="button" class="text-sm font-medium text-red-700 tap" @click="removeScan(scan)">Retirer</button>
                     </li>
                 </template>
             </ul>
@@ -40,7 +40,7 @@
             <ul class="divide-y divide-slate-100">
                 <template x-for="line in [...accessories, ...extra]" :key="line.id">
                     <li class="flex items-center gap-3 py-2">
-                        <label :for="'count-' + line.id" class="min-w-0 flex-1 truncate text-sm font-medium text-slate-900" x-text="line.label"></label>
+                        <label :for="'count-' + line.id" class="min-w-0 flex-1 text-sm font-medium text-slate-900" x-text="line.label"></label>
                         <span class="text-xs text-green-700" x-show="line.saved">Enregistré</span>
                         <input :id="'count-' + line.id" type="number" min="0" step="1" inputmode="numeric" class="field-input w-24 tabular"
                                x-model="line.counted" @change="saveCount(line)" placeholder="—">

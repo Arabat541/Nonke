@@ -6,13 +6,13 @@
     </x-page-header>
 
     @forelse ($groups as $label => $users)
-        <h2 class="mt-6 mb-2 text-sm font-semibold uppercase tracking-wide text-slate-500 first-of-type:mt-0">{{ $label }}</h2>
+        <h2 class="mt-6 mb-2 text-base font-semibold text-slate-900 first-of-type:mt-0">{{ $label }}</h2>
         <ul class="divide-y divide-slate-100 rounded-field border border-slate-200 bg-white">
             @foreach ($users as $u)
                 <li>
                     <a href="{{ route('utilisateurs.edit', $u) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                         <div class="min-w-0 flex-1">
-                            <p @class(['truncate text-sm font-medium', 'text-slate-900' => $u->is_active, 'text-slate-500 line-through' => ! $u->is_active])>{{ $u->name }}</p>
+                            <p @class(['text-sm font-medium', 'text-slate-900' => $u->is_active, 'text-slate-500 line-through' => ! $u->is_active])>{{ $u->name }}</p>
                             <p class="mt-0.5 text-xs text-slate-500">
                                 <span class="tabular">{{ \App\Support\Phone::format($u->phone) }}</span>
                                 @unless ($u->is_active) · désactivé @endunless

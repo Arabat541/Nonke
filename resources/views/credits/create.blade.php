@@ -3,10 +3,7 @@
     @include('sales._tabs', ['active' => 'credit'])
 
     @if ($needsShop)
-        <div class="rounded-field border border-dashed border-slate-300 bg-white px-4 py-8 text-center">
-            <p class="text-sm font-medium text-slate-900">Choisissez la boutique où se fait le crédit.</p>
-            <p class="mt-1 text-sm text-slate-600">Utilisez le sélecteur en haut de l'écran : un crédit se fait toujours dans une seule boutique.</p>
-        </div>
+        <x-choose-shop title="Choisissez la boutique où se fait le crédit" hint="Un crédit se fait toujours dans une seule boutique." />
     @else
         @if ($inventoryOpen)
             <div role="status" class="mb-4 rounded-field border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
@@ -24,7 +21,7 @@
 
             <div x-show="restored" x-cloak class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-field border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
                 <span>Crédit repris là où vous l'aviez laissé.</span>
-                <button type="button" class="font-semibold text-primary hover:underline" @click="clearDraft()">Tout effacer</button>
+                <button type="button" class="font-semibold link" @click="clearDraft()">Tout effacer</button>
             </div>
             @foreach (['shop', 'credit', 'idempotency_key'] as $key)
                 @error($key)<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
@@ -34,7 +31,7 @@
                 @foreach (['Article', 'Client', 'Échéancier', 'Vérification'] as $i => $label)
                     <li>
                         <button type="button" @click="go({{ $i + 1 }})" :aria-current="step === {{ $i + 1 }} ? 'step' : null"
-                                class="w-full cursor-pointer border-t-4 pt-2 pb-1 text-left text-xs font-medium sm:px-1 sm:text-sm"
+                                class="min-h-11 w-full cursor-pointer border-t-4 pt-2 pb-1 text-left text-xs font-medium sm:px-1 sm:text-sm"
                                 :class="step === {{ $i + 1 }} ? 'border-primary text-primary-dark' : (step > {{ $i + 1 }} ? 'border-primary/40 text-slate-700' : 'border-slate-200 text-slate-500')">
                             <span class="tabular">{{ $i + 1 }}</span> {{ $label }}
                         </button>
@@ -49,18 +46,18 @@
                     <template x-if="phone">
                         <div class="mb-4 flex items-center justify-between gap-3">
                             <div class="min-w-0">
-                                <p class="truncate text-sm font-medium text-slate-900" x-text="phone.label"></p>
+                                <p class="text-sm font-medium text-slate-900" x-text="phone.label"></p>
                                 <p class="text-xs text-slate-500 tabular" x-text="'IMEI ' + phone.imei"></p>
                                 <p class="mt-1 text-base font-semibold tabular text-slate-900" x-text="formatFcfa(phone.price)"></p>
                             </div>
-                            <button type="button" class="text-sm font-medium text-primary hover:underline" @click="phone = null">Changer</button>
+                            <button type="button" class="text-sm font-medium link" @click="phone = null">Changer</button>
                         </div>
                     </template>
                     <template x-for="(a, i) in accessories" :key="a.id">
                         <div class="mb-3 flex items-end gap-3 border-t border-slate-100 pt-3">
                             <input type="hidden" :name="`accessories[${i}][product_id]`" :value="a.id">
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-medium text-slate-900" x-text="a.label"></p>
+                                <p class="text-sm font-medium text-slate-900" x-text="a.label"></p>
                                 <p class="text-xs text-slate-500 tabular" x-text="formatFcfa(a.price)"></p>
                                 <p class="field-error" x-show="err(`accessories.${i}.quantity`) ?? err(`accessories.${i}.product_id`)" x-text="err(`accessories.${i}.quantity`) ?? err(`accessories.${i}.product_id`)"></p>
                             </div>
@@ -68,7 +65,7 @@
                                 <label :for="'acc-' + i" class="field-label">Quantité</label>
                                 <input :id="'acc-' + i" :name="`accessories[${i}][quantity]`" type="number" min="1" :max="a.max" step="1" inputmode="numeric" class="field-input tabular" x-model="a.quantity">
                             </div>
-                            <button type="button" class="h-12 text-sm font-medium text-red-700 hover:underline" @click="accessories.splice(i, 1)">Retirer</button>
+                            <button type="button" class="h-12 text-sm font-medium text-red-700 tap" @click="accessories.splice(i, 1)">Retirer</button>
                         </div>
                     </template>
                     <label for="f-query" class="field-label" x-text="phone ? 'Ajouter un accessoire (facultatif)' : 'IMEI ou nom du modèle'">IMEI ou nom du modèle</label>
@@ -79,7 +76,7 @@
                             <li>
                                 <button type="button" class="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-slate-50" @click="pick(r)">
                                     <span class="min-w-0 flex-1">
-                                        <span class="block truncate text-sm font-medium text-slate-900" x-text="r.label"></span>
+                                        <span class="block text-sm font-medium text-slate-900" x-text="r.label"></span>
                                         <span class="block text-xs text-slate-500 tabular" x-text="r.type === 'device' ? 'IMEI ' + r.imei : r.quantity + ' en stock'"></span>
                                     </span>
                                     <span class="text-sm tabular text-slate-900" x-text="formatFcfa(r.sale_price)"></span>
@@ -114,7 +111,7 @@
                             <div class="mt-4 border-t border-slate-100 pt-3" x-show="status.identity && !identityOpen">
                                 <div class="flex items-start justify-between gap-3">
                                     <p class="text-sm text-slate-900 tabular" x-text="status.identity?.label"></p>
-                                    <button type="button" class="shrink-0 text-sm font-medium text-primary hover:underline" @click="identityOpen = true">Remplacer</button>
+                                    <button type="button" class="shrink-0 text-sm font-medium link" @click="identityOpen = true">Remplacer</button>
                                 </div>
                                 <p class="mt-1 text-sm font-medium text-amber-800" x-show="status.identity?.expired">Cette pièce est expirée : demandez-en une autre si le client en a une.</p>
                             </div>
@@ -145,7 +142,7 @@
                                 </div>
                                 <div>
                                     <label for="id-photo" class="field-label">Photo de la pièce</label>
-                                    <input id="id-photo" type="file" accept="image/*" capture="environment" class="field-input py-2.5" @change="onIdentityPhoto($event)">
+                                    <input id="id-photo" type="file" accept="image/*" capture="environment" class="field-input" @change="onIdentityPhoto($event)">
                                     <p class="mt-1.5 text-sm text-slate-500">Rendez la pièce au client tout de suite : la boutique ne garde que la photo.</p>
                                     <p class="field-error" x-show="identityErrors.photo" x-text="identityErrors.photo?.[0]"></p>
                                 </div>

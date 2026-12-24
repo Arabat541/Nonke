@@ -56,8 +56,7 @@ class NavigationStockTest extends TestCase
     {
         Device::factory()->for($this->shop)->brandNew()->create(['sale_price' => null]);
 
-        $this->actingAs(User::factory()->patron()->create())->get('/')
-            ->assertSeeText('1 appareil neuf sans prix');
+        $this->assertTask($this->actingAs(User::factory()->patron()->create())->get('/'), 1, 'Appareil neuf sans prix');
     }
 
     public function test_l_accueil_de_la_boutique_montre_le_stock_et_les_alertes(): void
@@ -66,10 +65,10 @@ class NavigationStockTest extends TestCase
         Product::factory()->for($this->shop)->create(['quantity' => 1, 'alert_threshold' => 2]);
         $gerant = User::factory()->gerant($this->shop)->create();
 
-        $this->actingAs($gerant)->get('/')
-            ->assertSeeText('2 appareils en stock')
-            ->assertSeeText('1 accessoire sous le seuil')
+        $home = $this->actingAs($gerant)->get('/')
+            ->assertSeeTextInOrder(['Appareils en stock', '2'])
             ->assertDontSee('Nouvelle facture');
+        $this->assertTask($home, 1, 'Accessoire sous le seuil');
 
         $gerant->givePermissionTo('stock.acheter');
         $this->actingAs($gerant->fresh())->get('/')->assertSee('Nouvelle facture');

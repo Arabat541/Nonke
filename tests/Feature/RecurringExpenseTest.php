@@ -195,7 +195,7 @@ class RecurringExpenseTest extends TestCase
 
         $this->actingAs($this->gerantA)->get(route('caisse.index'))->assertOk()->assertSee('Dépenses à approuver')->assertSee('Loyer');
         $this->actingAs($this->gerantA)->get(route('depenses.approve', $expense->id))->assertOk()->assertSee('readonly', false);
-        $this->actingAs($this->gerantA)->get('/')->assertOk()->assertSee('Dépenses à approuver');
+        $this->assertTask($this->actingAs($this->gerantA)->get('/')->assertOk(), 1, 'Dépense à approuver');
         $this->actingAs($this->vendeurA)->get(route('depenses.approve', $expense->id))->assertForbidden();
         $this->actingAs($this->gerantA)->get(route('boutiques.depenses.create', $this->a))->assertForbidden();
 

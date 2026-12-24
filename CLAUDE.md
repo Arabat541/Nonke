@@ -37,6 +37,14 @@ export PATH="/c/laragon/bin/php/php-8.3.37-Win32-vs16-x64:/c/laragon/bin/nodejs/
 - Shared settings: `App\Support\Settings` (`get`, `setMany` logs changed keys once). Journal: `App\Models\Activity` (shop-scoped, nullable `shop_id`), rendered by `App\Support\ActivityPresenter`.
 - UI: one brand color defined in `resources/css/app.css` (`--color-primary`), system font, components `x-layouts.app`, `x-field`, `x-number-field`, `x-page-header`, `x-icon`. Phones stored as 10 digits (`App\Support\Phone::normalize`), shown by pairs (`Phone::format`), money with `fcfa()`.
 
+## UI conventions (design pass before stage 10)
+
+- Phone first, used standing: every target is at least 44 px high, text at least 13 px (`--text-xs` is raised to that), no truncated text in lists, one `btn-primary` per screen when possible. A list row puts its status under the text when it does not fit beside it (`flex-wrap`).
+- Utilities in `resources/css/app.css`: `link` (text link, hit area enlarged), `tap` (the enlarged hit area alone), `disclosure` (a `<summary>` with a chevron), `field-input` for inputs, selects and textareas. A submitted button shows a spinner (`aria-busy`, set in `app.js`).
+- Components: `x-badge` (one tone per meaning: success, info, warning, danger, critical, neutral; every `*.status` component uses it), `x-tabs`, `x-choose-shop` (what a patron viewing all shops gets on a screen that needs one shop, instead of an error).
+- Home: day figures, then « À faire », one line per task from red to blue, with the count first and a singular/plural label. Add a task to the `$tasks` list of `dashboard.blade.php`; test it with `TestCase::assertTask()`. Menu groups come from the `group` key in `App\Support\Navigation`.
+- A destructive form (cancel a sale) stays folded in `<details>`, reopened when it has errors.
+
 ## How stage 2 implemented stock
 
 - Shared catalog: `PhoneModel` (brand, name, category) and `Accessory`; per-shop stock: `Device` (one row per IMEI, enums in `app/Enums`), `Product` (accessory line: quantity, `average_cost`, `sale_price`, `alert_threshold`), `Purchase` (« facture fournisseur » on screen, `purchase`/`arrivages` in code and URLs), `StockMovement` (append-only: throws on update/delete). Morph aliases `device`, `product`, `purchase`.

@@ -23,7 +23,7 @@
             @foreach ($lines as $line)
                 <li class="flex items-center gap-3 px-4 py-3">
                     <div class="min-w-0 flex-1">
-                        <p class="truncate text-sm font-medium text-slate-900">{{ $line->label }}</p>
+                        <p class="text-sm font-medium text-slate-900">{{ $line->label }}</p>
                         <p class="text-xs text-slate-500 tabular">
                             @if ($line->imei) IMEI {{ $line->imei }} · @endif{{ $outcomes[$line->outcome] }}
                             @if (in_array($line->outcome, ['ok', 'ajuste'], true)) · @include('inventories._counts', ['counted' => $line->counted, 'moved' => $line->moved, 'expected' => $line->expected]) @endif

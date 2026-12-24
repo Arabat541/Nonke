@@ -13,7 +13,7 @@
 
         <div x-show="restored" x-cloak class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-field border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
             <span>Brouillon repris là où vous l'aviez laissé.</span>
-            <button type="button" class="font-semibold text-primary hover:underline" @click="clearDraft()">Tout effacer</button>
+            <button type="button" class="font-semibold link" @click="clearDraft()">Tout effacer</button>
         </div>
         @foreach (['shop', 'imeis', 'accessories', 'idempotency_key'] as $key)
             @error($key)<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
@@ -65,12 +65,12 @@
                         <li class="flex items-center gap-3 py-2">
                             <input type="hidden" :name="`imeis[${i}]`" :value="line.imei">
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-medium text-slate-900" x-text="line.model ?? 'IMEI ' + line.imei"></p>
+                                <p class="text-sm font-medium text-slate-900" x-text="line.model ?? 'IMEI ' + line.imei"></p>
                                 <p class="text-xs text-slate-500 tabular" x-show="line.model" x-text="'IMEI ' + line.imei"></p>
                                 <p class="text-xs" :class="line.warning ? 'text-amber-800' : 'text-slate-500'" x-show="line.warranty" x-text="line.warranty"></p>
                                 <p class="field-error" x-show="line.error" x-text="line.error"></p>
                             </div>
-                            <button type="button" class="min-h-10 text-sm font-medium text-red-700 hover:underline" @click="devices.splice(i, 1)">Retirer</button>
+                            <button type="button" class="min-h-11 text-sm font-medium text-red-700 tap" @click="devices.splice(i, 1)">Retirer</button>
                         </li>
                     </template>
                 </ul>
@@ -94,7 +94,7 @@
                                     <input :id="'qty-' + i" :name="`accessories[${i}][quantity]`" type="number" min="1" step="1" inputmode="numeric" class="field-input tabular" x-model="line.quantity" required>
                                 </div>
                                 <p class="flex h-12 flex-1 items-center text-sm text-slate-500" x-text="available(line) === null ? '' : 'sur ' + available(line)"></p>
-                                <button type="button" class="min-h-12 text-sm font-medium text-red-700 hover:underline" @click="accessories.splice(i, 1)">Retirer</button>
+                                <button type="button" class="min-h-12 text-sm font-medium text-red-700 tap" @click="accessories.splice(i, 1)">Retirer</button>
                             </div>
                             <p class="field-error" x-show="line.error" x-text="line.error"></p>
                         </li>
@@ -103,7 +103,7 @@
 
                 <p class="text-sm text-slate-500" x-show="!header.supplier_id || !header.shop_id">Choisissez d'abord {{ $config['choosesShop'] ? 'la boutique et le fournisseur' : 'le fournisseur' }}.</p>
                 <p class="text-sm text-slate-500" x-show="optionsLoading" x-cloak>Recherche des accessoires…</p>
-                <p class="text-sm text-slate-600" x-show="optionsFailed" x-cloak>Liste indisponible. <button type="button" class="font-semibold text-primary hover:underline" @click="loadOptions()">Réessayer</button></p>
+                <p class="text-sm text-slate-600" x-show="optionsFailed" x-cloak>Liste indisponible. <button type="button" class="font-semibold link" @click="loadOptions()">Réessayer</button></p>
                 <p class="text-sm text-slate-500" x-show="header.supplier_id && header.shop_id && !optionsLoading && !optionsFailed && !options.length" x-cloak>Aucun accessoire de ce fournisseur à renvoyer.</p>
                 <div x-show="options.length" x-cloak>
                     <label for="f-accessory" class="field-label">Accessoire et facture</label>

@@ -10,7 +10,7 @@
 
         <div x-show="restored" x-cloak class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-field border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
             <span>Brouillon repris là où vous l'aviez laissé.</span>
-            <button type="button" class="font-semibold text-primary hover:underline" @click="clearDraft()">Tout effacer</button>
+            <button type="button" class="font-semibold link" @click="clearDraft()">Tout effacer</button>
         </div>
         @foreach (['shop', 'imeis'] as $key)
             @error($key)<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
@@ -62,11 +62,11 @@
                         <li class="flex items-center gap-3 py-2">
                             <input type="hidden" :name="`imeis[${i}]`" :value="line.imei">
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-medium text-slate-900" x-text="line.model ?? 'IMEI ' + line.imei"></p>
+                                <p class="text-sm font-medium text-slate-900" x-text="line.model ?? 'IMEI ' + line.imei"></p>
                                 <p class="text-xs text-slate-500 tabular" x-text="line.model ? 'IMEI ' + line.imei + ' · ' + formatFcfa(line.sale_price) : ''"></p>
                                 <p class="field-error" x-show="err(`imeis.${i}`)" x-text="err(`imeis.${i}`)"></p>
                             </div>
-                            <button type="button" class="text-sm font-medium text-red-700 hover:underline" @click="removeImei(i)">Retirer</button>
+                            <button type="button" class="text-sm font-medium text-red-700 tap" @click="removeImei(i)">Retirer</button>
                         </li>
                     </template>
                 </ul>

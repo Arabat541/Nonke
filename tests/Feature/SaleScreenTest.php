@@ -75,13 +75,13 @@ class SaleScreenTest extends TestCase
         $this->get(route('ventes.show', $sale))->assertSee('Vente envoyée pour validation');
 
         $this->actAs($this->gerantA);
-        $this->get('/')->assertSeeText('Ventes à valider 1');
+        $this->assertTask($this->get('/'), 1, 'Vente à valider');
         $this->actAs($this->gerantB);
-        $this->get('/')->assertDontSeeText('Ventes à valider');
+        $this->get('/')->assertDontSeeText('Vente à valider');
 
         app(ReviewDiscount::class)->handle($this->gerantA, $sale, true, null);
         $this->actAs($this->vendeurA);
-        $this->get('/')->assertSeeText('Ventes à encaisser 1');
+        $this->assertTask($this->get('/'), 1, 'Vente à encaisser');
     }
 
     public function test_accueil_ventes_du_jour(): void
@@ -90,7 +90,7 @@ class SaleScreenTest extends TestCase
         $this->sell(['imeis' => [$this->deviceIn($this->b)->imei], 'payments' => [['method' => 'especes', 'amount' => 250000]]], $this->vendeurB);
 
         $this->actAs($this->vendeurA);
-        $this->get('/')->assertSeeText('Ventes du jour 1')->assertSee(fcfa(250000), false);
+        $this->get('/')->assertSeeTextInOrder(['Ventes du jour', fcfa(250000), '1 vente']);
     }
 
     public function test_boutons_selon_le_statut_et_les_droits(): void

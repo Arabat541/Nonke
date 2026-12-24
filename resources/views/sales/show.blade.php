@@ -44,7 +44,7 @@
         <div>
             <dt class="text-slate-500">Client</dt>
             <dd class="font-medium text-slate-900">
-                @if ($sale->customer)<a href="{{ route('clients.show', $sale->customer) }}" class="hover:underline">{{ $sale->customer->name }}</a>@else Sans client @endif
+                @if ($sale->customer)<a href="{{ route('clients.show', $sale->customer) }}" class="tap underline decoration-slate-300">{{ $sale->customer->name }}</a>@else Sans client @endif
             </dd>
         </div>
         @if ($trade)
@@ -82,8 +82,8 @@
             <li class="px-4 py-3">
                 <div class="flex items-start gap-3">
                     <div class="min-w-0 flex-1">
-                        <p class="truncate text-sm font-medium text-slate-900">
-                            @if ($item->isDevice() && in_array($item->item_id, $visibleDevices, true))<a href="{{ route('appareils.show', $item->item_id) }}" class="hover:underline">{{ $item->label }}</a>@else{{ $item->label }}@endif
+                        <p class="text-sm font-medium text-slate-900">
+                            @if ($item->isDevice() && in_array($item->item_id, $visibleDevices, true))<a href="{{ route('appareils.show', $item->item_id) }}" class="link">{{ $item->label }}</a>@else{{ $item->label }}@endif
                         </p>
                         <p class="mt-0.5 text-xs text-slate-500 tabular">
                             {{ $item->quantity }} × {{ fcfa($item->unit_price) }}@if ($item->discount_share > 0) · remise {{ fcfa($item->discount_share) }}@endif
@@ -116,7 +116,7 @@
                     <a href="{{ route('sav.show', $afterSale) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                         <div class="min-w-0 flex-1">
                             <p class="font-medium text-slate-900">{{ $afterSale->number }}</p>
-                            <p class="mt-0.5 truncate text-xs text-slate-500 tabular">IMEI {{ $afterSale->device->imei }} · {{ $afterSale->opened_at->format('d/m/Y') }}</p>
+                            <p class="mt-0.5 text-xs text-slate-500 tabular">IMEI {{ $afterSale->device->imei }} · {{ $afterSale->opened_at->format('d/m/Y') }}</p>
                         </div>
                         <x-after-sales.status :after-sale="$afterSale" />
                         <x-icon name="chevron-right" class="size-4 text-slate-400" />
@@ -231,8 +231,9 @@
                 <p>L'ancien téléphone du client n'est plus en boutique : aucun argent n'est rendu. Donnez-lui un autre téléphone par un SAV, même sans garantie.</p>
             </section>
         @elseif ($canCancel)
-            <section class="rounded-field border border-slate-200 bg-white p-4">
-                <h2 class="mb-3 text-base font-semibold text-slate-900">{{ $trade ? 'Annuler le troc' : ($credit ? 'Annuler le crédit' : 'Annuler la vente') }}</h2>
+            <details class="rounded-field border border-slate-200 bg-white px-4 py-1.5" @if ($errors->hasAny(['reason', 'place'])) open @endif>
+                <summary class="disclosure text-red-700">{{ $trade ? 'Annuler le troc' : ($credit ? 'Annuler le crédit' : 'Annuler la vente') }}</summary>
+                <div class="pt-1 pb-3">
                 @if ($credit)<p class="mb-3 text-sm text-slate-600">À rendre au client : {{ fcfa($sale->netPaid()) }}, pénalités comprises. Les échéances restantes ne seront plus dues.</p>@endif
                 @if ($returnable)
                     <p class="mb-3 text-sm text-slate-600">À rendre au client : son ancien téléphone (IMEI {{ $returnable->imei }}) et {{ fcfa($sale->netPaid()) }}.</p>
@@ -255,7 +256,8 @@
                     @endif
                     <button class="btn-danger">{{ $trade ? 'Annuler le troc' : ($credit ? 'Annuler le crédit' : 'Annuler la vente') }}</button>
                 </form>
-            </section>
+            </div>
+            </details>
         @endif
     </div>
 

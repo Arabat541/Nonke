@@ -108,7 +108,7 @@
                 @if (ReviewLateCustomer::allowed($user, $plan))
                     <form method="POST" action="{{ route('credits.review', $plan) }}" class="mt-3 space-y-3">
                         @csrf
-                        <a href="{{ route('clients.show', $plan->customer) }}" class="inline-block text-sm font-semibold text-primary hover:underline">Voir les crédits de ce client</a>
+                        <a href="{{ route('clients.show', $plan->customer) }}" class="inline-block text-sm font-semibold link">Voir les crédits de ce client</a>
                         <div>
                             <label for="f-late-note" class="field-label">Note <span class="font-normal text-slate-500">(facultatif)</span></label>
                             <input id="f-late-note" name="note" class="field-input" maxlength="500" autocomplete="off">
@@ -144,7 +144,7 @@
                     @csrf
                     <div>
                         <label for="f-photos" class="field-label">Photos du contrat signé <span class="font-normal text-slate-500">({{ SignCredit::MAX_PHOTOS }} au plus)</span></label>
-                        <input id="f-photos" name="photos[]" type="file" accept="image/*" multiple class="field-input py-2.5" @change="onPhotos($event)">
+                        <input id="f-photos" name="photos[]" type="file" accept="image/*" multiple class="field-input" @change="onPhotos($event)">
                         <p class="mt-1.5 text-sm text-slate-500">Au moins la page des signatures et l'annexe 3.</p>
                     </div>
                     @include('sales._payments')
@@ -217,8 +217,8 @@
                         <input id="f-credit-amount" name="amount" type="number" min="1" max="{{ $plan->owed() }}" step="1" inputmode="numeric" class="field-input tabular" x-model="amount">
                         <p class="field-error" x-show="err('amount')" x-text="err('amount')"></p>
                         <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm font-semibold text-primary">
-                            @if ($plan->isLate())<button type="button" class="cursor-pointer py-1 tabular hover:underline" @click="amount = '{{ $plan->overdueAmount() }}'">Tout le retard : {{ fcfa($plan->overdueAmount()) }}</button>@endif
-                            <button type="button" class="cursor-pointer py-1 tabular hover:underline" @click="amount = '{{ $plan->owed() }}'">Tout solder : {{ fcfa($plan->owed()) }}</button>
+                            @if ($plan->isLate())<button type="button" class="inline-flex min-h-11 cursor-pointer items-center tabular hover:underline" @click="amount = '{{ $plan->overdueAmount() }}'">Tout le retard : {{ fcfa($plan->overdueAmount()) }}</button>@endif
+                            <button type="button" class="inline-flex min-h-11 cursor-pointer items-center tabular hover:underline" @click="amount = '{{ $plan->owed() }}'">Tout solder : {{ fcfa($plan->owed()) }}</button>
                         </div>
                     </div>
                     @include('sales._payments')
@@ -232,7 +232,7 @@
                 <h2 class="mb-1 text-base font-semibold text-slate-900">Relancer</h2>
                 <p class="mb-3 text-sm text-slate-600">WhatsApp s'ouvre avec le message prêt : relisez-le et envoyez-le. Celui de la référence ne parle pas d'argent.</p>
                 <div class="flex flex-col gap-3 sm:flex-row">
-                    <a href="{{ CreditMessages::link($plan->customer->phone, CreditMessages::reminder($plan)) }}" target="_blank" rel="noopener" class="{{ $plan->isLate() ? 'btn-primary' : 'btn-secondary' }}">WhatsApp au client</a>
+                    <a href="{{ CreditMessages::link($plan->customer->phone, CreditMessages::reminder($plan)) }}" target="_blank" rel="noopener" class="btn-secondary">WhatsApp au client</a>
                     @if ($plan->isLate())
                         <a href="{{ CreditMessages::link($plan->reference_phone, CreditMessages::reference($plan)) }}" target="_blank" rel="noopener" class="btn-secondary">Contacter la référence</a>
                     @endif
@@ -271,7 +271,7 @@
                     </div>
                     @if ($penalty > 0 && $user->isPatron())
                         <details class="mt-2 pl-10">
-                            <summary class="cursor-pointer text-sm font-semibold text-primary">Réduire la pénalité</summary>
+                            <summary class="disclosure text-primary">Réduire la pénalité</summary>
                             <form method="POST" action="{{ route('credits.waive', [$plan, $installment]) }}" class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end">
                                 @csrf @method('PATCH')
                                 <div>
@@ -305,12 +305,12 @@
                         <p class="tabular text-slate-900">{{ $payment->amount < 0 ? '− ' : '' }}{{ fcfa(abs($payment->amount)) }}</p>
                     </div>
                     <div class="mt-1 flex flex-wrap gap-x-4 text-sm font-semibold text-primary">
-                        <a href="{{ route('credits.payments.ticket', [$plan, $payment]) }}" target="_blank" class="py-1 hover:underline">Ticket</a>
-                        <a href="{{ route('credits.payments.pdf', [$plan, $payment]) }}" target="_blank" class="py-1 hover:underline">PDF A5</a>
+                        <a href="{{ route('credits.payments.ticket', [$plan, $payment]) }}" target="_blank" class="inline-flex min-h-11 items-center hover:underline">Ticket</a>
+                        <a href="{{ route('credits.payments.pdf', [$plan, $payment]) }}" target="_blank" class="inline-flex min-h-11 items-center hover:underline">PDF A5</a>
                     </div>
                     @if (CancelCreditPayment::allowed($user, $payment))
                         <details class="mt-1">
-                            <summary class="cursor-pointer text-sm font-semibold text-red-700">Annuler ce paiement</summary>
+                            <summary class="disclosure text-red-700">Annuler ce paiement</summary>
                             <form method="POST" action="{{ route('credits.payments.cancel', [$plan, $payment]) }}" class="mt-2 flex flex-col gap-3 sm:flex-row sm:items-end">
                                 @csrf @method('PATCH')
                                 <div class="flex-1">
@@ -329,12 +329,12 @@
 
     <h2 class="mb-3 text-base font-semibold text-slate-900">Client et contrat</h2>
     <dl class="mb-6 divide-y divide-slate-100 rounded-field border border-slate-200 bg-white text-sm">
-        <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-slate-500">Client</dt><dd class="text-right"><a href="{{ route('clients.show', $plan->customer) }}" class="font-medium text-primary hover:underline">{{ $plan->customer->name }}</a><br><span class="tabular text-slate-900">{{ \App\Support\Phone::format($plan->customer->phone) }}</span></dd></div>
+        <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-slate-500">Client</dt><dd class="text-right"><a href="{{ route('clients.show', $plan->customer) }}" class="font-medium link">{{ $plan->customer->name }}</a><br><span class="tabular text-slate-900">{{ \App\Support\Phone::format($plan->customer->phone) }}</span></dd></div>
         <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-slate-500">Personne de référence</dt><dd class="text-right text-slate-900">{{ $plan->reference_name }} ({{ $plan->reference_link }})<br><span class="tabular">{{ \App\Support\Phone::format($plan->reference_phone) }}</span></dd></div>
         @if ($seesPapers)
-            <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-slate-500">Pièce d'identité</dt><dd class="text-right text-slate-900">{{ $plan->identity->type->label() }} n° {{ $plan->identity->number }}<br><a href="{{ route('pieces.photo', $plan->identity) }}" target="_blank" class="font-medium text-primary hover:underline">Voir la photo</a></dd></div>
+            <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-slate-500">Pièce d'identité</dt><dd class="text-right text-slate-900">{{ $plan->identity->type->label() }} n° {{ $plan->identity->number }}<br><a href="{{ route('pieces.photo', $plan->identity) }}" target="_blank" class="font-medium link">Voir la photo</a></dd></div>
             @if ($plan->contract && ($plan->signed_at || $plan->isContractOfToday()) && $plan->state !== CreditState::Abandonne)
-                <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-slate-500">Contrat</dt><dd class="text-right"><a href="{{ route('credits.contract', $plan) }}" target="_blank" class="font-medium text-primary hover:underline">PDF</a>@foreach ($plan->signed_photos ?? [] as $i => $path) · <a href="{{ route('credits.signed-photo', [$plan, $i]) }}" target="_blank" class="font-medium text-primary hover:underline">photo {{ $i + 1 }}</a>@endforeach</dd></div>
+                <div class="flex justify-between gap-4 px-4 py-3"><dt class="text-slate-500">Contrat</dt><dd class="text-right"><a href="{{ route('credits.contract', $plan) }}" target="_blank" class="font-medium link">PDF</a>@foreach ($plan->signed_photos ?? [] as $i => $path) · <a href="{{ route('credits.signed-photo', [$plan, $i]) }}" target="_blank" class="font-medium link">photo {{ $i + 1 }}</a>@endforeach</dd></div>
             @endif
         @endif
         @if ($plan->signed_at)

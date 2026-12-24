@@ -19,7 +19,7 @@
             </dd>
         </div>
         @if ($purchase)
-            @if ($showSupplier)<div><dt class="text-slate-500">Fournisseur</dt><dd class="font-medium"><a href="{{ route('fournisseurs.show', $purchase->supplier_id) }}" class="text-primary hover:underline">{{ $purchase->supplierRecord->name }}</a></dd></div>@endif
+            @if ($showSupplier)<div><dt class="text-slate-500">Fournisseur</dt><dd class="font-medium"><a href="{{ route('fournisseurs.show', $purchase->supplier_id) }}" class="link">{{ $purchase->supplierRecord->name }}</a></dd></div>@endif
             <div><dt class="text-slate-500">Fin de garantie fournisseur</dt><dd class="font-medium text-slate-900 tabular">{{ $purchase->warrantyEndsOn()?->format('d/m/Y') ?? 'Sans garantie' }}@if ($purchase->warrantyEndsOn() && $purchase->warrantyWarning()) <span class="font-normal text-slate-500">(terminée)</span>@endif</dd></div>
         @endif
         @if ($showCosts)
@@ -77,7 +77,7 @@
             <x-number-field name="sale_price" :label="$device->sale_price === null ? 'Fixer le prix de vente' : 'Changer le prix de vente'"
                             :value="$device->sale_price" unit="FCFA" />
             @include('stock._confirm_below_cost')
-            <button class="btn-primary mt-3 w-full sm:w-auto" :disabled="envoi">Enregistrer le prix</button>
+            <button class="{{ $repairPlaces ? 'btn-secondary' : 'btn-primary' }} mt-3 w-full sm:w-auto" :disabled="envoi">Enregistrer le prix</button>
         </form>
     @elseif ($device->isNew() && $device->sale_price === null)
         <p class="mt-4 rounded-field bg-slate-50 px-4 py-3 text-sm text-slate-600">Appareil neuf : seul le patron enregistre son prix de vente.</p>

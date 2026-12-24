@@ -84,7 +84,7 @@ class CreditScreenTest extends TestCase
         $this->patch(route('credits.waive', [$plan, $installment]), ['amount' => 100, 'reason' => 'Geste'])->assertSessionHasNoErrors();
         $this->assertSame(100, $installment->fresh()->penalty_waived);
         $this->get(route('credits.index'))->assertOk()->assertSee('En défaut')->assertSee('60 jours de retard');
-        $this->get(route('dashboard'))->assertOk()->assertSee('Clients en défaut');
+        $this->assertTask($this->get(route('dashboard'))->assertOk(), 1, 'Client en défaut');
         $this->get(route('journal.index', ['log_name' => 'credit']))->assertOk()->assertSee('Mise en demeure envoyée')->assertSee('Pénalité réduite');
     }
 
@@ -138,7 +138,7 @@ class CreditScreenTest extends TestCase
         $this->post(route('credits.review', $plan), ['decision' => 'accepter'])->assertForbidden();
 
         $this->actAs($this->patron);
-        $this->get(route('dashboard'))->assertSee('Crédits à accorder');
+        $this->assertTask($this->get(route('dashboard')), 1, 'Crédit à accorder');
         $this->get(route('credits.show', $plan))->assertSee('Accorder le crédit');
         $this->post(route('credits.review', $plan), ['decision' => 'accepter'])->assertSessionHasNoErrors();
         $this->assertTrue($plan->fresh()->awaitsSignature());
@@ -187,7 +187,7 @@ class CreditScreenTest extends TestCase
         $this->patch(route('credits.withdraw', $plan))->assertNotFound();
         $this->post(route('credits.notice', $plan))->assertNotFound();
         $this->patch(route('credits.waive', [$plan, $installment]))->assertNotFound();
-        $this->get(route('dashboard'))->assertOk()->assertDontSee('Crédits en retard');
+        $this->get(route('dashboard'))->assertOk()->assertDontSee('Crédit en retard')->assertDontSee('Crédits en retard');
 
         // Le patron qui consulte B non plus.
         $this->actAs($this->patron);

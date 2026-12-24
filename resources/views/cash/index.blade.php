@@ -12,27 +12,27 @@
         @endif
 
         {{-- Actions selon les droits --}}
-        <div class="mb-6 grid grid-cols-1 gap-3 sm:flex sm:flex-wrap">
+        <div class="mb-6 grid grid-cols-2 gap-3 sm:flex sm:flex-wrap">
             @if ($can['count'])
-                <a href="{{ route('caisse.count') }}" class="btn-primary">{{ $open ? 'Recompter la caisse' : 'Compter la caisse' }}</a>
+                <a href="{{ route('caisse.count') }}" class="btn-primary col-span-2">{{ $open ? 'Recompter la caisse' : 'Compter la caisse' }}</a>
             @endif
             @if ($can['review'])
-                <a href="{{ route('caisse.review', $open) }}" class="btn-primary">Vérifier le comptage</a>
+                <a href="{{ route('caisse.review', $open) }}" class="btn-primary col-span-2">Vérifier le comptage</a>
             @endif
             @if ($can['close'])
-                <a href="{{ route('caisse.closings.show', $open) }}" class="btn-primary">Clôturer la caisse</a>
+                <a href="{{ route('caisse.closings.show', $open) }}" class="btn-primary col-span-2">Clôturer la caisse</a>
             @endif
             @if ($can['expense'])
-                <a href="{{ route('caisse.expense') }}" class="btn-secondary">Nouvelle dépense</a>
+                <a href="{{ route('caisse.expense') }}" class="btn-secondary px-3 text-sm sm:px-5 sm:text-base">Nouvelle dépense</a>
             @endif
             @if ($can['safeMove'])
-                <a href="{{ route('caisse.safe-move') }}" class="btn-secondary">Coffre → tiroir</a>
+                <a href="{{ route('caisse.safe-move') }}" class="btn-secondary px-3 text-sm sm:px-5 sm:text-base">Coffre → tiroir</a>
             @endif
             @if ($can['collect'])
-                <a href="{{ route('caisse.collect') }}" class="btn-secondary">Collecte du coffre</a>
+                <a href="{{ route('caisse.collect') }}" class="btn-secondary px-3 text-sm sm:px-5 sm:text-base">Collecte du coffre</a>
             @endif
             @if ($can['adjust'])
-                <a href="{{ route('caisse.adjust') }}" class="btn-secondary">Ajustement</a>
+                <a href="{{ route('caisse.adjust') }}" class="btn-secondary px-3 text-sm sm:px-5 sm:text-base">Ajustement</a>
             @endif
         </div>
 
@@ -46,7 +46,7 @@
                                 <p class="font-medium text-slate-900">{{ $expense->label }}</p>
                                 <p class="mt-0.5 text-xs text-slate-600">Échéance du {{ $expense->next_due_on->format('d/m/Y') }} · {{ fcfa($expense->planned_amount) }}</p>
                             </div>
-                            <a href="{{ route('depenses.approve', $expense->id) }}" class="btn-primary">Approuver</a>
+                            <a href="{{ route('depenses.approve', $expense->id) }}" class="btn-secondary">Approuver</a>
                             @if (auth()->user()->isPatron())
                                 <form method="POST" action="{{ route('depenses.skip', $expense->id) }}" class="flex w-full gap-2 sm:w-auto" x-data="{ sending: false }" @submit="sending = true">
                                     @csrf
@@ -116,7 +116,7 @@
                         <a href="{{ route('caisse.closings.show', $closing) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                             <div class="min-w-0 flex-1">
                                 <p class="font-medium text-slate-900">{{ $closing->counted_at->format('d/m/Y H:i') }} · {{ $closing->status->label() }}</p>
-                                <p class="mt-0.5 truncate text-xs text-slate-500">
+                                <p class="mt-0.5 text-xs text-slate-500">
                                     Compté par {{ $closing->counter?->name }}@if ($closing->verifier) · vérifié par {{ $closing->verifier->name }}@endif
                                 </p>
                             </div>

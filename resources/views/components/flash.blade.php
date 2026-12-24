@@ -1,21 +1,13 @@
-@if (session('status'))
-    <div role="status" class="mb-4 rounded-field border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800">
-        {{ session('status') }}
-    </div>
-@endif
-{{-- Jeton déjà utilisé : rien n'a été écrit, ce n'est pas une réussite. --}}
-@if (session('replayed'))
-    <div role="alert" class="mb-4 rounded-field border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-medium text-amber-900">
-        {{ session('replayed') }}
-    </div>
-@endif
-@if (session('warning'))
-    <div role="alert" class="mb-4 rounded-field border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-        {{ session('warning') }}
-    </div>
-@endif
-@if ($errors->has('general'))
-    <div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
-        {{ $errors->first('general') }}
-    </div>
-@endif
+{{-- « replayed » : jeton déjà utilisé, rien n'a été écrit, ce n'est pas une réussite. --}}
+@foreach ([
+    ['status', session('status'), 'check', 'border-green-200 bg-green-50 text-green-800'],
+    ['alert', session('replayed'), 'alert', 'border-amber-200 bg-amber-50 font-medium text-amber-900'],
+    ['alert', session('warning'), 'alert', 'border-amber-200 bg-amber-50 text-amber-900'],
+    ['alert', $errors->first('general'), 'alert', 'border-red-200 bg-red-50 text-red-800'],
+] as [$role, $message, $icon, $classes])
+    @if ($message)
+        <div role="{{ $role }}" class="mb-4 flex gap-3 rounded-field border px-4 py-3 text-sm {{ $classes }}">
+            <x-icon :name="$icon" /><p class="min-w-0 flex-1">{{ $message }}</p>
+        </div>
+    @endif
+@endforeach

@@ -1,5 +1,7 @@
 <x-layouts.app title="Stock · Accessoires">
-    <x-page-header title="Stock" />
+    <x-page-header title="Stock">
+        <x-slot:actions>@include('stock._new', ['active' => 'accessories'])</x-slot:actions>
+    </x-page-header>
     @include('stock._tabs', ['active' => 'accessories'])
 
     <form method="GET" action="{{ route('stock.accessories') }}" class="mb-4 rounded-field border border-slate-200 bg-white p-3">
@@ -8,7 +10,7 @@
             <input id="f-q" name="q" value="{{ $filters['q'] }}" class="field-input min-w-0 flex-1" placeholder="Nom de l'accessoire" autocomplete="off">
             <button class="btn-secondary shrink-0">Chercher</button>
         </div>
-        <label class="mt-2 flex h-10 w-fit cursor-pointer items-center gap-2 text-sm text-slate-700">
+        <label class="mt-2 flex h-11 w-fit cursor-pointer items-center gap-2 text-sm text-slate-700">
             <input type="checkbox" name="sous_seuil" value="1" class="size-5 accent-primary" @checked($filters['sous_seuil']) onchange="this.form.submit()"> Seulement sous le seuil
         </label>
     </form>
@@ -24,8 +26,8 @@
                 <li>
                     <a href="{{ route('accessoires-stock.show', $p) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                         <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-medium text-slate-900">{{ $p->accessory->name }}</p>
-                            <p class="mt-0.5 truncate text-xs text-slate-500">
+                            <p class="text-sm font-medium text-slate-900">{{ $p->accessory->name }}</p>
+                            <p class="mt-0.5 text-xs text-slate-500">
                                 <span class="tabular">{{ $p->quantity }}</span> en stock
                                 @if ($p->isBelowThreshold())
                                     · <span class="font-semibold text-amber-800">Sous le seuil ({{ $p->alert_threshold }})</span>

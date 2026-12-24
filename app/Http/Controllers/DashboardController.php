@@ -79,6 +79,7 @@ class DashboardController extends Controller
             'suppliers' => [
                 'due' => (int) $accounts->sum('due'),
                 'soon' => (int) $accounts->sum('soon'),
+                'soonCount' => $accounts->where('soon', '>', 0)->count(),
                 'late' => (int) $accounts->sum('late'),
                 'lateCount' => $accounts->where('late', '>', 0)->count(),
                 'returnsAlert' => $user->can('fournisseurs.retourner') ? SupplierReturn::alert()->count() : 0,
