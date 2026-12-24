@@ -89,7 +89,7 @@ Sur un ordinateur, jamais sur le serveur en service : la clé secrète y serait 
 
 | Date | Sauvegarde testée | Durée | Résultat |
 | --- | --- | --- | --- |
-| | | | |
+| 24 déc. 2026 | première sauvegarde du serveur, avant toute vente (8 Ko) | quelques secondes | 49 tables identiques. Aucune photo à restaurer ce jour-là : à refaire pendant l'essai de deux semaines. |
 
 La commande refuse d'écrire dans une base qui contient déjà des tables.
 
