@@ -15,7 +15,7 @@
             <div><dt class="text-slate-500">Total facturé</dt><dd class="font-semibold text-slate-900 tabular">{{ fcfa($purchase->total) }}</dd></div>
         @endif
         @if ($showSupplier && $purchase->supplier_id)
-            <div class="col-span-2 sm:col-span-4"><a href="{{ route('fournisseurs.show', $purchase->supplier_id) }}" class="font-semibold text-primary hover:underline">Voir le fournisseur</a></div>
+            <div class="col-span-2 sm:col-span-4"><a href="{{ route('fournisseurs.show', $purchase->supplier_id) }}" class="font-semibold link">Voir le fournisseur</a></div>
         @endif
     </dl>
 
@@ -42,7 +42,7 @@
                         @php $payment = $entry->document instanceof \App\Models\SupplierPayment ? $entry->document : null; $label = $entry->type === \App\Enums\SupplierEntryType::ImputationAvoir && $entry->amount > 0 ? 'Passé en avoir' : $entry->type->label(); @endphp
                         <li class="flex items-start justify-between gap-3 py-2">
                             <div class="min-w-0">
-                                <p class="text-slate-900">@if ($payment)<a href="{{ route('paiements-fournisseur.show', $payment) }}" class="font-medium text-primary hover:underline">{{ $label }}</a>@else{{ $label }}@endif</p>
+                                <p class="text-slate-900">@if ($payment)<a href="{{ route('paiements-fournisseur.show', $payment) }}" class="font-medium link">{{ $label }}</a>@else{{ $label }}@endif</p>
                                 <p class="break-words text-xs text-slate-500 tabular">{{ ($payment?->paid_on ?? $entry->created_at)?->format('d/m/Y') }}@if ($payment) · {{ $payment->meansLabel() }}@if ($payment->reference) · {{ $payment->reference }}@endif @endif @if ($entry->reason) · {{ $entry->reason }}@endif @if ($entry->user) · {{ $entry->user->name }}@endif</p>
                             </div>
                             <span class="shrink-0 tabular text-slate-900">{{ $entry->amount > 0 ? '+ ' : '− ' }}{{ fcfa(abs($entry->amount)) }}</span>
@@ -97,8 +97,8 @@
                     </div>
                 </form>
                 @if (auth()->user()->isPatron())
-                    <a href="{{ route('fournisseurs.paiements.create', [$purchase->supplier_id, 'boutique' => $purchase->shop_id, 'facture' => $purchase->id, 'place' => 'banque']) }}" class="mt-3 mr-5 inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:underline">Payer par la banque</a>
-                    <a href="{{ route('fournisseurs.paiements.create', [$purchase->supplier_id, 'boutique' => $purchase->shop_id, 'facture' => $purchase->id, 'place' => 'hors_caisse']) }}" class="mt-3 mr-5 inline-flex min-h-10 items-center text-sm font-semibold text-primary hover:underline">Payer hors caisse</a>
+                    <a href="{{ route('fournisseurs.paiements.create', [$purchase->supplier_id, 'boutique' => $purchase->shop_id, 'facture' => $purchase->id, 'place' => 'banque']) }}" class="mt-3 mr-5 inline-flex min-h-10 items-center text-sm font-semibold link">Payer par la banque</a>
+                    <a href="{{ route('fournisseurs.paiements.create', [$purchase->supplier_id, 'boutique' => $purchase->shop_id, 'facture' => $purchase->id, 'place' => 'hors_caisse']) }}" class="mt-3 mr-5 inline-flex min-h-10 items-center text-sm font-semibold link">Payer hors caisse</a>
                 @endif
             @endif
 
@@ -116,7 +116,7 @@
                 <li>
                     <a href="{{ route('appareils.show', $device) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                         <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-medium text-slate-900">{{ $device->phoneModel->label() }} <span class="font-normal text-slate-500">· {{ $device->condition->label() }}</span></p>
+                            <p class="text-sm font-medium text-slate-900">{{ $device->phoneModel->label() }} <span class="font-normal text-slate-500">· {{ $device->condition->label() }}</span></p>
                             <p class="mt-0.5 text-xs text-slate-500 tabular">IMEI {{ $device->imei }}@if ($showCosts) · achat {{ fcfa($movement->unit_cost) }}@endif</p>
                         </div>
                         <span class="text-sm tabular text-slate-900">{{ $device->sale_price !== null ? fcfa($device->sale_price) : 'Sans prix' }}</span>
@@ -134,7 +134,7 @@
                 <li>
                     <a href="{{ route('accessoires-stock.show', $movement->item) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                         <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-medium text-slate-900">{{ $movement->item->accessory->name }}</p>
+                            <p class="text-sm font-medium text-slate-900">{{ $movement->item->accessory->name }}</p>
                             <p class="mt-0.5 text-xs text-slate-500 tabular">{{ $movement->quantity }} pièce{{ $movement->quantity > 1 ? 's' : '' }}@if ($showCosts) · {{ fcfa($movement->unit_cost) }} l'unité@endif</p>
                         </div>
                         <x-icon name="chevron-right" class="size-4 text-slate-400" />

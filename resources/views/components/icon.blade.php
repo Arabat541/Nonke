@@ -51,6 +51,24 @@
         @case('chart')
             <path d="M4 4v16h16"/><path d="M8 16v-4M12.5 16V8M17 16v-6"/>
             @break
+        @case('calendar')
+            <path d="M4 6h16v15H4Z"/><path d="M4 10.5h16M8 3v5M16 3v5"/><path d="m9.5 15.5 2 2 3.5-3.5"/>
+            @break
+        @case('swap')
+            <path d="M4 8h15"/><path d="m15 4 4 4-4 4"/><path d="M20 16H5"/><path d="m9 12-4 4 4 4"/>
+            @break
+        @case('key')
+            <circle cx="8" cy="15.5" r="4.5"/><path d="m11.2 12.3 8.3-8.3"/><path d="m16 7.5 3 3"/>
+            @break
+        @case('arrow-left')
+            <path d="M20 12H4"/><path d="m10 6-6 6 6 6"/>
+            @break
+        @case('check')
+            <circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.5 2.5L16 9.5"/>
+            @break
+        @case('alert')
+            <path d="M12 3.5 2.5 20h19Z"/><path d="M12 10v4.5M12 17.2v.1"/>
+            @break
         @case('chevron-right')
             <path d="m9 6 6 6-6 6"/>
             @break

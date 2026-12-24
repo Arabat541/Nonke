@@ -23,5 +23,11 @@ Alpine.data('supplierCorrectionForm', supplierCorrectionForm);
 Alpine.data('supplierReturnForm', supplierReturnForm);
 Alpine.data('supplierReturnAnswer', supplierReturnAnswer);
 
+// Envoi d'un formulaire : le bouton montre qu'il travaille. Remis à zéro au retour arrière du navigateur.
+document.addEventListener('submit', (event) => {
+    if (! event.defaultPrevented && event.target.target !== '_blank') event.submitter?.setAttribute('aria-busy', 'true');
+});
+window.addEventListener('pageshow', () => document.querySelectorAll('[aria-busy="true"]').forEach((button) => button.removeAttribute('aria-busy')));
+
 window.Alpine = Alpine;
 Alpine.start();

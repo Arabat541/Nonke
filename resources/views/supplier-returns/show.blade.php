@@ -28,7 +28,7 @@
             <div><dt class="text-slate-500">Avoirs accordés</dt><dd class="font-semibold text-slate-900 tabular">{{ fcfa($creditTotal) }}</dd></div>
         @endif
         <div class="col-span-2 sm:col-span-3"><dt class="text-slate-500">Motif</dt><dd class="break-words text-slate-900">{{ $return->reason }}</dd></div>
-        <div class="col-span-2 sm:col-span-3"><a href="{{ route('fournisseurs.show', $return->supplier_id) }}" class="font-semibold text-primary hover:underline">Voir le fournisseur</a></div>
+        <div class="col-span-2 sm:col-span-3"><a href="{{ route('fournisseurs.show', $return->supplier_id) }}" class="font-semibold link">Voir le fournisseur</a></div>
     </dl>
 
     <h2 class="mb-3 text-base font-semibold text-slate-900">Articles</h2>
@@ -37,13 +37,13 @@
             <li class="rounded-field border border-slate-200 bg-white p-4">
                 <div class="flex items-start justify-between gap-3">
                     <div class="min-w-0">
-                        <p class="text-sm font-medium text-slate-900">@if ($line['url'])<a href="{{ $line['url'] }}" class="hover:underline">{{ $line['label'] }}</a>@else{{ $line['label'] }}@endif</p>
+                        <p class="text-sm font-medium text-slate-900">@if ($line['url'])<a href="{{ $line['url'] }}" class="tap underline decoration-slate-300">{{ $line['label'] }}</a>@else{{ $line['label'] }}@endif</p>
                         <p class="mt-0.5 text-xs text-slate-500 tabular">
                             @if ($line['device']) IMEI {{ $line['imei'] }} @else {{ $line['quantity'] }} pièce{{ $line['quantity'] > 1 ? 's' : '' }} @endif
                             @if ($line['unit_cost'] !== null) · achat {{ fcfa($line['unit_cost']) }}@if (! $line['device']) l'unité @endif @endif
                         </p>
                         @if ($line['invoice'])
-                            <p class="mt-0.5 text-xs text-slate-500">Facture @if ($line['invoice']['url'])<a href="{{ $line['invoice']['url'] }}" class="font-medium text-primary hover:underline">{{ $line['invoice']['label'] }}</a>@else{{ $line['invoice']['label'] }}@endif @if ($line['invoice']['shop'])· achetée par {{ $line['invoice']['shop'] }}@endif</p>
+                            <p class="mt-0.5 text-xs text-slate-500">Facture @if ($line['invoice']['url'])<a href="{{ $line['invoice']['url'] }}" class="font-medium link">{{ $line['invoice']['label'] }}</a>@else{{ $line['invoice']['label'] }}@endif @if ($line['invoice']['shop'])· achetée par {{ $line['invoice']['shop'] }}@endif</p>
                         @endif
                     </div>
                     @if ($line['outcome'])
@@ -62,7 +62,7 @@
                         @if ($line['credit'] !== null)<p>Avoir de <span class="font-medium text-slate-900 tabular">{{ fcfa($line['credit']) }}</span></p>@endif
                         @if ($line['fee'])<p>Frais de réparation : <span class="font-medium text-slate-900 tabular">{{ fcfa($line['fee']) }}</span></p>@endif
                         @if ($line['replacement'])
-                            <p class="tabular">Reçu à la place : @if ($line['replacement']['url'])<a href="{{ $line['replacement']['url'] }}" class="font-medium text-primary hover:underline">IMEI {{ $line['replacement']['imei'] }}</a>@else IMEI {{ $line['replacement']['imei'] }}@endif</p>
+                            <p class="tabular">Reçu à la place : @if ($line['replacement']['url'])<a href="{{ $line['replacement']['url'] }}" class="font-medium link">IMEI {{ $line['replacement']['imei'] }}</a>@else IMEI {{ $line['replacement']['imei'] }}@endif</p>
                         @endif
                         @if ($line['outcome'] === \App\Enums\SupplierReturnOutcome::Refuse && ! $line['device'])<p>{{ $line['scrapped'] ? 'Pièces jetées' : 'Pièces remises en stock' }}</p>@endif
                         @if ($line['note'])<p class="break-words">{{ $line['note'] }}</p>@endif
@@ -79,7 +79,7 @@
 
     @if ($canCancel)
         <details class="rounded-field border border-slate-200 bg-white p-4">
-            <summary class="cursor-pointer text-sm font-semibold text-red-700">Annuler le retour</summary>
+            <summary class="disclosure text-red-700">Annuler le retour</summary>
             <form method="POST" action="{{ route('retours-fournisseur.cancel', $return) }}" class="mt-4" x-data="{ sending: false }" @submit="sending = true">
                 @csrf @method('PATCH')
                 <p class="text-sm text-slate-600">Envoyé par erreur ? Chaque article retrouve sa place et son statut d'avant.</p>

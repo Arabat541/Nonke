@@ -17,7 +17,7 @@
                             <input type="checkbox" name="received_devices[]" value="{{ $line['id'] }}" class="size-6 rounded border-slate-300 text-primary"
                                    @checked(old() ? in_array($line['id'], old('received_devices', [])) : true)>
                             <span class="min-w-0 flex-1">
-                                <span class="block truncate text-sm font-medium text-slate-900">{{ $line['label'] }}</span>
+                                <span class="block text-sm font-medium text-slate-900">{{ $line['label'] }}</span>
                                 <span class="block text-xs text-slate-500 tabular">IMEI {{ $line['imei'] }}</span>
                             </span>
                             <span class="text-sm font-medium text-slate-700">Reçu</span>
@@ -25,7 +25,7 @@
                     @else
                         <div class="flex items-center gap-3">
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-medium text-slate-900">{{ $line['label'] }}</p>
+                                <p class="text-sm font-medium text-slate-900">{{ $line['label'] }}</p>
                                 <p class="text-xs text-slate-500 tabular">{{ $line['sent'] }} envoyé{{ $line['sent'] > 1 ? 's' : '' }}</p>
                             </div>
                             <div class="w-28">

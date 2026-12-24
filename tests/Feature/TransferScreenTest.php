@@ -179,12 +179,14 @@ class TransferScreenTest extends TestCase
         foreach ([$this->gerantA, $this->gerantB, $this->patron] as $user) {
             $this->actingAs($user)->get('/transferts?onglet=historique')->assertOk()->assertSee('En alerte');
         }
-        $this->actingAs($this->gerantB)->get('/')->assertSee('transfert à recevoir')->assertSee('transfert en alerte');
-        $this->actingAs($this->patron)->get('/')->assertSee('transfert en alerte');
-        $this->actingAs($this->gerantC)->get('/')->assertDontSee('transfert en alerte');
+        $home = $this->actingAs($this->gerantB)->get('/');
+        $this->assertTask($home, 1, 'Transfert à recevoir');
+        $this->assertTask($home, 1, 'Transfert en alerte');
+        $this->assertTask($this->actingAs($this->patron)->get('/'), 1, 'Transfert en alerte');
+        $this->actingAs($this->gerantC)->get('/')->assertDontSee('Transfert en alerte');
 
         $transfer->update(['status' => TransferStatus::ARegler]);
-        $this->actingAs($this->patron)->get('/')->assertSee('transfert à régler');
+        $this->actingAs($this->patron)->get('/')->assertSee('Transfert à régler');
     }
 
     public function test_onglets_de_la_liste(): void

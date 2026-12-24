@@ -3,10 +3,7 @@
     @include('sales._tabs', ['active' => 'troc'])
 
     @if ($needsShop)
-        <div class="rounded-field border border-dashed border-slate-300 bg-white px-4 py-8 text-center">
-            <p class="text-sm font-medium text-slate-900">Choisissez la boutique où se fait le troc.</p>
-            <p class="mt-1 text-sm text-slate-600">Utilisez le sélecteur en haut de l'écran : un troc se fait toujours dans une seule boutique.</p>
-        </div>
+        <x-choose-shop title="Choisissez la boutique où se fait le troc" hint="Un troc se fait toujours dans une seule boutique." />
     @else
         @if ($inventoryOpen)
             <div role="status" class="mb-4 rounded-field border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
@@ -25,7 +22,7 @@
 
             <div x-show="restored" x-cloak class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-field border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
                 <span>Troc repris là où vous l'aviez laissé.</span>
-                <button type="button" class="font-semibold text-primary hover:underline" @click="clearDraft()">Tout effacer</button>
+                <button type="button" class="font-semibold link" @click="clearDraft()">Tout effacer</button>
             </div>
             @foreach (['shop', 'sale', 'trade', 'idempotency_key'] as $key)
                 @error($key)<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
@@ -35,7 +32,7 @@
                 @foreach (['Téléphone', 'Reprise', 'Prix', 'Paiement'] as $i => $label)
                     <li>
                         <button type="button" @click="go({{ $i + 1 }})" :aria-current="step === {{ $i + 1 }} ? 'step' : null"
-                                class="w-full cursor-pointer border-t-4 px-1 pt-2 pb-1 text-left text-xs font-medium sm:text-sm"
+                                class="min-h-11 w-full cursor-pointer border-t-4 px-1 pt-2 pb-1 text-left text-xs font-medium sm:text-sm"
                                 :class="step === {{ $i + 1 }} ? 'border-primary text-primary-dark' : (step > {{ $i + 1 }} ? 'border-primary/40 text-slate-700' : 'border-slate-200 text-slate-500')">
                             <span class="tabular">{{ $i + 1 }}</span> {{ $label }}
                         </button>
@@ -50,11 +47,11 @@
                     <template x-if="phone">
                         <div class="flex items-center justify-between gap-3">
                             <div class="min-w-0">
-                                <p class="truncate text-sm font-medium text-slate-900" x-text="phone.label"></p>
+                                <p class="text-sm font-medium text-slate-900" x-text="phone.label"></p>
                                 <p class="text-xs text-slate-500 tabular" x-text="'IMEI ' + phone.imei"></p>
                                 <p class="mt-1 text-base font-semibold tabular text-slate-900" x-text="formatFcfa(phone.price)"></p>
                             </div>
-                            <button type="button" class="text-sm font-medium text-primary hover:underline" @click="phone = null">Changer</button>
+                            <button type="button" class="text-sm font-medium link" @click="phone = null">Changer</button>
                         </div>
                     </template>
                     <div x-show="!phone">
@@ -66,7 +63,7 @@
                                 <li>
                                     <button type="button" class="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-slate-50" @click="pickPhone(r)">
                                         <span class="min-w-0 flex-1">
-                                            <span class="block truncate text-sm font-medium text-slate-900" x-text="r.label"></span>
+                                            <span class="block text-sm font-medium text-slate-900" x-text="r.label"></span>
                                             <span class="block text-xs text-slate-500 tabular" x-text="'IMEI ' + r.imei"></span>
                                         </span>
                                         <span class="text-sm tabular text-slate-900" x-text="formatFcfa(r.sale_price)"></span>
@@ -198,7 +195,7 @@
             <div x-show="step === 3" x-cloak class="space-y-4">
                 <section class="rounded-field border border-slate-200 bg-white p-4">
                     <div class="flex items-start justify-between gap-3 text-sm">
-                        <span class="min-w-0 truncate font-medium text-slate-900" x-text="phone?.label"></span>
+                        <span class="min-w-0 font-medium text-slate-900" x-text="phone?.label"></span>
                         <span class="shrink-0 font-medium tabular text-slate-900" x-text="formatFcfa(price)"></span>
                     </div>
                     <div class="mt-4">

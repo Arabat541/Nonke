@@ -87,7 +87,7 @@ class ReportScreenTest extends TestCase
     {
         $this->activity();
         $this->actingAs($this->patron);
-        $this->get('/')->assertOk()->assertSee('À payer aux fournisseurs')->assertSee('Évolution')->assertSee('Consulter')
+        $this->get('/')->assertOk()->assertSee('Dû aux fournisseurs')->assertSee('Évolution')->assertSee('Consulter')
             ->assertSeeInOrder([$this->a->displayName(), '3 ventes', fcfa(550000), 'Tiroir '.fcfa(360000), $this->b->displayName(), '1 vente', fcfa(250000)]);
 
         $queries = 0;

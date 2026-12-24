@@ -34,7 +34,7 @@
             <div class="col-span-2 sm:col-span-3"><dt class="text-slate-500">{{ $isCancellation ? 'Motif' : 'Note' }}</dt><dd class="break-words text-slate-900">{{ $payment->note }}</dd></div>
         @endif
         @if ($payment->cancelled)
-            <div class="col-span-2 sm:col-span-3"><a href="{{ route('paiements-fournisseur.show', $payment->cancelled) }}" class="font-semibold text-primary hover:underline">Voir l'opération annulée</a></div>
+            <div class="col-span-2 sm:col-span-3"><a href="{{ route('paiements-fournisseur.show', $payment->cancelled) }}" class="font-semibold link">Voir l'opération annulée</a></div>
         @endif
     </dl>
 
@@ -44,7 +44,7 @@
             @foreach ($entries as $entry)
                 <li>
                     <a href="{{ route('arrivages.show', $entry->purchase) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
-                        <span class="min-w-0 flex-1 truncate font-medium text-slate-900">{{ $entry->purchase->displayNumber() }} <span class="font-normal text-slate-500 tabular">· {{ $entry->purchase->purchased_on->format('d/m/Y') }}</span></span>
+                        <span class="min-w-0 flex-1 font-medium text-slate-900">{{ $entry->purchase->displayNumber() }} <span class="font-normal text-slate-500 tabular">· {{ $entry->purchase->purchased_on->format('d/m/Y') }}</span></span>
                         <span class="tabular text-slate-900">{{ fcfa(abs($entry->amount)) }}</span>
                         <x-icon name="chevron-right" class="size-4 text-slate-400" />
                     </a>
@@ -56,7 +56,7 @@
     @if ($canCancel)
         @php $label = $isRefund ? 'Annuler ce remboursement' : 'Annuler ce paiement'; @endphp
         <details class="rounded-field border border-slate-200 bg-white p-4" @if ($errors->any()) open @endif>
-            <summary class="cursor-pointer text-sm font-semibold text-red-700">{{ $label }}</summary>
+            <summary class="disclosure text-red-700">{{ $label }}</summary>
             <form method="POST" action="{{ route('paiements-fournisseur.cancel', $payment) }}" class="mt-4 space-y-4" x-data="{ sending: false }" @submit="sending = true">
                 @csrf @method('PATCH')
                 @if ($payment->cashMovement)

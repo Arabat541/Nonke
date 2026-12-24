@@ -25,7 +25,7 @@
                 <p class="mt-0.5 text-xs text-slate-500">
                     {{ $line->created_at->format('d/m/Y H:i') }}@if ($line->user) · {{ $line->user->name }}@endif
                     @if ($line->reference) · réf. {{ $line->reference }}@endif
-                    @if ($link) · <a href="{{ $link[0] }}" class="font-medium text-primary hover:underline">{{ $link[1] }}</a>@endif
+                    @if ($link) · <a href="{{ $link[0] }}" class="font-medium link">{{ $link[1] }}</a>@endif
                 </p>
                 @if ($line->reason)<p class="mt-0.5 text-xs text-slate-600">{{ $line->reason }}</p>@endif
             </div>

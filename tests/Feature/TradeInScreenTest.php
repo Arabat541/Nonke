@@ -58,7 +58,7 @@ class TradeInScreenTest extends TestCase
             ->assertSee('Fissures · défaut grave')->assertSee(fcfa(85000))->assertDontSee('Accepter le prix')->assertDontSee('Changer la remise');
 
         $this->actAs($this->gerantA);
-        $this->get(route('dashboard'))->assertSee('Ventes à valider');
+        $this->assertTask($this->get(route('dashboard')), 1, 'Vente à valider');
         $this->get($show)->assertSee('Prix de reprise à valider')->assertSee(fcfa(89250));
         $this->post(route('ventes.review', $sale), ['decision' => 'refuser', 'note' => 'Trop'])->assertSessionHas('status', 'Prix de reprise refusé.');
         $this->get(route('ventes.index', ['onglet' => 'attente']))->assertSee('Reprise refusée');
@@ -74,7 +74,7 @@ class TradeInScreenTest extends TestCase
         $this->get(route('appareils.show', $this->deviceByImei(self::OLD)))->assertOk()->assertSee('ABG-V00001')->assertDontSee(fcfa(89250));
         $this->actAs($this->patron);
         $this->get(route('appareils.show', $this->deviceByImei(self::OLD)))->assertSee('prix de reprise '.fcfa(89250));
-        $this->get(route('dashboard'))->assertSee('appareil à réparer');
+        $this->assertTask($this->get(route('dashboard')), 1, 'Appareil à réparer');
         $this->get(route('journal.index'))->assertOk()->assertSee('Prix de reprise refusé');
     }
 

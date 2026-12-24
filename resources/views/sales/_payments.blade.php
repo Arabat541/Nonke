@@ -1,7 +1,7 @@
 {{-- Parts de paiement : à placer dans un composant Alpine qui fournit payments, total, remaining, err/partError. --}}
 <div class="space-y-3">
     <template x-for="(part, i) in payments" :key="i">
-        <div class="rounded-field border border-slate-200 bg-white p-3">
+        <div class="rounded-field bg-slate-50 p-3">
             <div class="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
                 <div>
                     <label :for="'pay-method-' + i" class="field-label">Moyen</label>
@@ -41,9 +41,9 @@
         </div>
     </template>
     <p class="field-error" x-show="err('payments')" x-text="err('payments')"></p>
-    <div class="flex items-center justify-between gap-3">
+    <div class="flex flex-wrap items-center justify-between gap-3">
         <button type="button" class="btn-secondary" @click="addPayment()"><x-icon name="plus" /> Ajouter un moyen</button>
-        <p class="text-sm tabular" :class="remaining === 0 ? 'text-green-700' : 'text-amber-800'"
+        <p class="text-sm font-medium tabular" role="status" :class="remaining === 0 ? 'text-green-700' : 'text-amber-800'"
            x-text="remaining === 0 ? 'Compte juste' : (remaining > 0 ? 'Reste ' + formatFcfa(remaining) : 'Trop perçu ' + formatFcfa(-remaining))"></p>
     </div>
 </div>

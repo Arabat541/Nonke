@@ -4,7 +4,7 @@
 @source '../../storage/framework/views/*.php';
 
 @theme {
-    /* Couleur Nonké : à valider par le patron en fin d'étape 1. Seul endroit où elle est définie. */
+    /* Couleur Nonké, validée par le patron. Seul endroit où elle est définie. */
     --color-primary: #1D4ED8;
     --color-primary-dark: #1E40AF;
     --color-primary-light: #DBEAFE;
@@ -13,20 +13,38 @@
     --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
     --radius-field: 0.375rem;
+
+    /* Textes secondaires lus debout, à bout de bras : 13 px au lieu de 12. */
+    --text-xs: 0.8125rem;
 }
 
 @layer base {
     html {
         -webkit-tap-highlight-color: transparent;
+        accent-color: var(--color-primary);
+        /* Un champ atteint au clavier ne se cache pas sous l'en-tête ni sous la barre du bas. */
+        scroll-padding-block: 4.5rem 6rem;
     }
 
     body {
         @apply bg-slate-50 text-slate-900 antialiased;
     }
 
+    h1, h2, h3 {
+        text-wrap: balance;
+    }
+
+    ::selection {
+        @apply bg-primary-light text-primary-dark;
+    }
+
     /* Montants alignés en colonnes. */
     .tabular {
         font-variant-numeric: tabular-nums;
+    }
+
+    nav[aria-label*='agination'] :is(a, span) {
+        min-height: 2.75rem;
     }
 
     :focus-visible {
@@ -47,11 +65,28 @@
 }
 
 @utility field-input {
-    @apply block h-12 w-full rounded-field border border-slate-300 bg-white px-3 text-base text-slate-900 placeholder:text-slate-400;
+    @apply block h-12 w-full rounded-field border border-slate-300 bg-white px-3 text-base text-slate-900 placeholder:text-slate-500;
     @apply focus:border-primary focus:ring-2 focus:ring-primary/20 focus:outline-none;
 
     &[aria-invalid='true'] {
         @apply border-red-600 focus:ring-red-600/20;
+    }
+
+    /* Même flèche et même retrait partout, au lieu de ceux de chaque navigateur. */
+    &:is(select) {
+        @apply cursor-pointer appearance-none truncate pr-10;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23475569' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+        background-position: right 0.75rem center;
+        background-repeat: no-repeat;
+        background-size: 1.25rem;
+    }
+
+    &:is(textarea) {
+        @apply h-auto min-h-24 py-2.5;
+    }
+
+    &[type='file'] {
+        @apply h-auto min-h-12 py-1.5 pl-1.5 text-sm file:mr-3 file:h-9 file:cursor-pointer file:rounded file:border-0 file:bg-primary-light file:px-3 file:text-sm file:font-semibold file:text-primary-dark;
     }
 }
 
@@ -61,6 +96,16 @@
 
 @utility btn {
     @apply inline-flex h-12 cursor-pointer items-center justify-center gap-2 rounded-field px-5 text-base font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-60;
+
+    /* Envoi en cours (posé par app.js) : sur une connexion lente, on voit que l'appui est pris. */
+    &[aria-busy='true'] {
+        @apply pointer-events-none opacity-80;
+
+        &::after {
+            @apply size-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent;
+            content: '';
+        }
+    }
 }
 
 @utility btn-primary {
@@ -72,7 +117,41 @@
 }
 
 @utility btn-danger {
-    @apply btn border border-red-200 bg-white text-red-700 hover:bg-red-50;
+    @apply btn border border-red-200 bg-white text-red-700 hover:bg-red-50 active:bg-red-100;
+}
+
+/* Lien ou bouton court : la zone à toucher dépasse le texte sans changer la mise en page. */
+@utility tap {
+    @apply relative cursor-pointer underline-offset-2 hover:underline;
+
+    &::after {
+        position: absolute;
+        inset: -0.875rem -0.5rem;
+        content: '';
+    }
+}
+
+@utility link {
+    @apply tap text-primary active:text-primary-dark;
+}
+
+/* Titre d'un <details> : flèche qui pivote à l'ouverture. */
+@utility disclosure {
+    @apply flex min-h-11 cursor-pointer list-none items-center gap-2 text-sm font-semibold;
+
+    &::-webkit-details-marker {
+        display: none;
+    }
+
+    &::before {
+        @apply size-4 shrink-0 bg-current transition-transform duration-150;
+        content: '';
+        mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m9 6 6 6-6 6'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+
+    details[open] > &::before {
+        rotate: 90deg;
+    }
 }
 
 [x-cloak] { display: none !important; }

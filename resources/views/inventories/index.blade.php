@@ -39,7 +39,7 @@
                 <li>
                     <a href="{{ route('inventaires.show', $inventory) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                         <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-medium text-slate-900">{{ $inventory->shop->displayName() }}</p>
+                            <p class="text-sm font-medium text-slate-900">{{ $inventory->shop->displayName() }}</p>
                             <p class="mt-0.5 text-xs text-slate-500">Validé le {{ $inventory->validated_at->format('d/m/Y à H:i') }} par {{ $inventory->validator->name }}</p>
                         </div>
                         <span @class(['rounded px-2 py-0.5 text-xs font-semibold', 'bg-amber-100 text-amber-900' => $inventory->gaps_count, 'bg-green-100 text-green-800' => ! $inventory->gaps_count])>

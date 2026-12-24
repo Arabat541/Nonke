@@ -14,7 +14,7 @@
         @csrf @method('PATCH')
         <ul class="divide-y divide-slate-100 rounded-field border border-slate-200 bg-white text-sm">
             @foreach ($plan->sale->items as $item)
-                <li class="flex justify-between gap-3 px-4 py-3"><span class="min-w-0 truncate text-slate-900">{{ $item->label }}</span><span class="shrink-0 tabular text-slate-900">{{ $item->quantity }} × {{ fcfa($item->unit_price) }}</span></li>
+                <li class="flex justify-between gap-3 px-4 py-3"><span class="min-w-0 text-slate-900">{{ $item->label }}</span><span class="shrink-0 tabular text-slate-900">{{ $item->quantity }} × {{ fcfa($item->unit_price) }}</span></li>
             @endforeach
         </ul>
         @include('credits._terms')

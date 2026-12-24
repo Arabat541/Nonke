@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Actions\Suppliers\CorrectSupplierAccount;
+use App\Enums\DeviceStatus;
 use App\Models\Activity;
+use App\Models\Device;
 use App\Models\Purchase;
 use App\Models\Shop;
 use App\Models\Supplier;
@@ -118,15 +120,15 @@ class DashboardTest extends TestCase
         $gerant = $this->gerantA;
         $gerant->givePermissionTo('fournisseurs.payer');
         $this->dashboardAs($gerant)
-            ->assertSeeInOrder(['À payer dans les 7 jours', fcfa(30000), 'Fournisseurs en retard', '1', fcfa(43000)])
+            ->assertSeeInOrder(['1', 'Fournisseur en retard', fcfa(43000), '2', 'Fournisseurs à payer dans les 7 jours', fcfa(30000)])
             ->assertSee('href="'.route('arrivages.index', ['etat' => 'en_retard']).'"', false)
             ->assertDontSee(fcfa(943000));
-        $this->dashboardAs($this->patron, $this->b)->assertSeeInOrder(['À payer dans les 7 jours', fcfa(80000), 'Fournisseurs en retard', '1', fcfa(900000)]);
-        $this->dashboardAs($this->patron)->assertSeeInOrder(['À payer dans les 7 jours', fcfa(110000), 'Fournisseurs en retard', '2', fcfa(943000)]);
+        $this->dashboardAs($this->patron, $this->b)->assertSeeInOrder(['1', 'Fournisseur en retard', fcfa(900000), '1', 'Fournisseur à payer dans les 7 jours', fcfa(80000)]);
+        $this->dashboardAs($this->patron)->assertSeeInOrder(['2', 'Fournisseurs en retard', fcfa(943000), 'à payer dans les 7 jours', fcfa(110000)]);
 
         // Sans droit aux montants : ni chiffre, ni carte.
         $this->assertFalse($this->gerantB->canAny(['marges.voir', 'fournisseurs.payer']));
-        $this->dashboardAs($this->gerantB)->assertDontSee('À payer dans les 7 jours')->assertDontSee('Fournisseurs en retard')->assertDontSee(fcfa(900000));
+        $this->dashboardAs($this->gerantB)->assertDontSee('dans les 7 jours')->assertDontSee('Fournisseur en retard')->assertDontSee('Fournisseurs en retard')->assertDontSee(fcfa(900000));
     }
 
     /** L'avoir d'une boutique ne réduit jamais la dette d'une autre, dans la vue « toutes ». */
@@ -139,8 +141,8 @@ class DashboardTest extends TestCase
         app(CorrectSupplierAccount::class)->handle($this->patron, $paid, -30000, 'Remise accordée', (string) Str::uuid());
         $this->assertSame(30000, SupplierAccount::credit($this->b->id, $this->grossiste->id));
 
-        $this->dashboardAs($this->patron)->assertSeeInOrder(['Fournisseurs en retard', '1', fcfa(40000)])->assertDontSee('À payer dans les 7 jours');
-        $this->dashboardAs($this->patron, $this->b)->assertDontSee('Fournisseurs en retard');
+        $this->dashboardAs($this->patron)->assertSeeInOrder(['1', 'Fournisseur en retard', fcfa(40000)])->assertDontSee('dans les 7 jours');
+        $this->dashboardAs($this->patron, $this->b)->assertDontSee('Fournisseur en retard')->assertDontSee('Fournisseurs en retard');
     }
 
     public function test_accueil_retours_en_alerte(): void
@@ -153,7 +155,7 @@ class DashboardTest extends TestCase
         $this->sendBack([$this->boughtDevice()->imei]);
 
         $link = 'href="'.route('retours-fournisseur.index').'"';
-        $this->dashboardAs($this->gerantA)->assertSee($link, false)->assertSeeInOrder(['Retours fournisseur en alerte', '2'])
+        $this->dashboardAs($this->gerantA)->assertSee($link, false)->assertSeeInOrder(['2', 'Retours fournisseur en alerte'])
             ->assertViewHas('suppliers', fn (array $s) => $s['returnsAlert'] === 2);
         $this->dashboardAs($this->patron)->assertViewHas('suppliers', fn (array $s) => $s['returnsAlert'] === 3);
         $this->dashboardAs($this->patron, $this->b)->assertViewHas('suppliers', fn (array $s) => $s['returnsAlert'] === 1);
@@ -180,5 +182,30 @@ class DashboardTest extends TestCase
             $this->invoiceDue('2026-12-24', 1000, $this->b, $this->supplier());
         }
         $this->assertSame($few, $count());
+    }
+
+    public function test_a_faire_du_plus_urgent_au_moins_urgent_et_accorde(): void
+    {
+        $this->dashboardAs($this->gerantA)->assertSee('Rien en attente pour le moment.');
+
+        Device::factory()->for($this->a)->count(2)->create(['status' => DeviceStatus::AReparer]);
+        $this->invoiceDue(now()->subDay()->toDateString(), 40000);
+
+        $home = $this->dashboardAs($this->patron, $this->a)->assertSeeInOrder(['Fournisseur en retard', 'Appareils à réparer'])->assertDontSee('Rien en attente');
+        $this->assertTask($home, 1, 'Fournisseur en retard');
+        $this->assertTask($home, 2, 'Appareils à réparer');
+    }
+
+    /** Un patron qui voit toutes les boutiques en choisit une sur place, puis revient au même écran. */
+    public function test_ecrans_d_une_seule_boutique_proposent_de_la_choisir(): void
+    {
+        $this->actingAs($this->patron);
+        foreach (['ventes.create', 'trocs.create', 'credits.create', 'caisse.index'] as $route) {
+            $this->get(route($route))->assertOk()->assertSee('Choisissez ')
+                ->assertSee('name="shop_id" value="'.$this->a->id.'"', false)->assertSee('name="shop_id" value="'.$this->b->id.'"', false);
+        }
+
+        $this->from(route('ventes.create'))->post(route('shop-context.update'), ['shop_id' => $this->a->id])->assertRedirect(route('ventes.create'));
+        $this->get(route('ventes.create'))->assertOk()->assertDontSee('Choisissez la boutique')->assertSee('Panier');
     }
 }

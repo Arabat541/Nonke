@@ -5,7 +5,7 @@
     <x-page-header title="Crédits" subtitle="Contrats de la boutique, échéances et retards.">
         @can('credits.creer')
             <x-slot:actions>
-                <a href="{{ route('credits.create') }}" class="btn-primary px-3 sm:px-5" aria-label="Nouveau crédit"><x-icon name="plus" /><span class="hidden sm:inline">Nouveau crédit</span></a>
+                <a href="{{ route('credits.create') }}" class="btn-primary" aria-label="Nouveau crédit"><x-icon name="plus" /><span class="sm:hidden">Crédit</span><span class="hidden sm:inline">Nouveau crédit</span></a>
             </x-slot:actions>
         @endcan
     </x-page-header>
@@ -17,14 +17,9 @@
     </form>
 
     @if ($q === '')
-        <nav class="mb-4 flex gap-1 overflow-x-auto rounded-field border border-slate-200 bg-white p-1" aria-label="Onglets">
-            @foreach ($tabs as $key => $label)
-                <a href="{{ route('credits.index', ['onglet' => $key]) }}" @class(['flex h-10 shrink-0 items-center rounded px-4 text-sm font-medium', 'bg-primary text-white' => $tab === $key, 'text-slate-700 hover:bg-slate-50' => $tab !== $key])
-                   @if ($tab === $key) aria-current="page" @endif>{{ $label }}</a>
-            @endforeach
-        </nav>
+        <x-tabs :tabs="$tabs" :current="$tab" route="credits.index" />
     @else
-        <p class="mb-4 text-sm text-slate-600">Résultats pour « {{ $q }} ». <a href="{{ route('credits.index') }}" class="font-semibold text-primary hover:underline">Tout effacer</a></p>
+        <p class="mb-4 text-sm text-slate-600">Résultats pour « {{ $q }} ». <a href="{{ route('credits.index') }}" class="font-semibold link">Tout effacer</a></p>
     @endif
 
     @if ($plans->isEmpty())

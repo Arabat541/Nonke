@@ -1,5 +1,7 @@
 <x-layouts.app title="Factures fournisseurs">
-    <x-page-header title="Factures fournisseurs" />
+    <x-page-header title="Factures fournisseurs">
+        <x-slot:actions>@include('stock._new', ['active' => 'purchases'])</x-slot:actions>
+    </x-page-header>
     @include('stock._tabs', ['active' => 'purchases'])
 
     <form method="GET" action="{{ route('arrivages.index') }}" class="mb-4 space-y-2 rounded-field border border-slate-200 bg-white p-3">
@@ -18,7 +20,7 @@
             </select>
         @endif
         @if ($q !== '' || $state)
-            <a href="{{ route('arrivages.index') }}" class="inline-flex h-10 items-center text-sm font-medium text-slate-600 hover:underline">Effacer les filtres</a>
+            <a href="{{ route('arrivages.index') }}" class="inline-flex h-11 items-center text-sm font-medium text-slate-600 hover:underline">Effacer les filtres</a>
         @endif
     </form>
 

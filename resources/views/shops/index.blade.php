@@ -15,7 +15,7 @@
     @endif
 
     @if ($archived->isNotEmpty())
-        <h2 class="mt-8 mb-3 text-sm font-semibold uppercase tracking-wide text-slate-500">Archivées</h2>
+        <h2 class="mt-8 mb-3 text-base font-semibold text-slate-900">Archivées</h2>
         @include('shops._list', ['shops' => $archived])
     @endif
 </x-layouts.app>

@@ -3,10 +3,7 @@
     @include('sales._tabs', ['active' => 'vente'])
 
     @if ($needsShop)
-        <div class="rounded-field border border-dashed border-slate-300 bg-white px-4 py-8 text-center">
-            <p class="text-sm font-medium text-slate-900">Choisissez la boutique où se fait la vente.</p>
-            <p class="mt-1 text-sm text-slate-600">Utilisez le sélecteur en haut de l'écran : une vente se fait toujours dans une seule boutique.</p>
-        </div>
+        <x-choose-shop title="Choisissez la boutique où se fait la vente" hint="Une vente se fait toujours dans une seule boutique." />
     @else
         @if ($inventoryOpen)
             <div role="status" class="mb-4 rounded-field border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-900">
@@ -23,7 +20,7 @@
 
             <div x-show="restored" x-cloak class="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-field border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700">
                 <span>Vente reprise là où vous l'aviez laissée.</span>
-                <button type="button" class="font-semibold text-primary hover:underline" @click="clearDraft()">Tout effacer</button>
+                <button type="button" class="font-semibold link" @click="clearDraft()">Tout effacer</button>
             </div>
             @foreach (['shop', 'sale'] as $key)
                 @error($key)<div role="alert" class="mb-4 rounded-field border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $message }}</div>@enderror
@@ -39,7 +36,7 @@
                         <li>
                             <button type="button" class="flex w-full items-center gap-3 px-3 py-3 text-left hover:bg-slate-50" @click="add(r)">
                                 <span class="min-w-0 flex-1">
-                                    <span class="block truncate text-sm font-medium text-slate-900" x-text="r.label"></span>
+                                    <span class="block text-sm font-medium text-slate-900" x-text="r.label"></span>
                                     <span class="block text-xs text-slate-500 tabular" x-text="r.imei ? 'IMEI ' + r.imei : r.quantity + ' en stock'"></span>
                                 </span>
                                 <span class="text-sm tabular text-slate-900" x-text="formatFcfa(r.sale_price)"></span>
@@ -58,7 +55,7 @@
                         <li class="px-4 py-3">
                             <div class="flex items-start gap-3">
                                 <div class="min-w-0 flex-1">
-                                    <p class="truncate text-sm font-medium text-slate-900" x-text="item.label"></p>
+                                    <p class="text-sm font-medium text-slate-900" x-text="item.label"></p>
                                     <p class="text-xs text-slate-500 tabular" x-text="item.imei ? 'IMEI ' + item.imei : formatFcfa(item.price) + ' l\'unité'"></p>
                                 </div>
                                 <p class="text-sm font-medium tabular text-slate-900" x-text="formatFcfa(item.price * (parseInt(item.quantity, 10) || 0))"></p>
@@ -71,7 +68,7 @@
                                     </div>
                                 </template>
                                 <span x-show="item.type === 'device'"></span>
-                                <button type="button" class="text-sm font-medium text-red-700 hover:underline" @click="remove(item)">Retirer</button>
+                                <button type="button" class="text-sm font-medium text-red-700 tap" @click="remove(item)">Retirer</button>
                             </div>
                             <p class="field-error" x-show="lineError(item)" x-text="lineError(item)"></p>
                         </li>

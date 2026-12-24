@@ -1,6 +1,6 @@
 {{-- Correction de compte par le patron, avec le reste dû et l'avoir avant et après. --}}
 <details class="mt-4 border-t border-slate-200 pt-4" @if ($errors->has('correction.*')) open @endif>
-    <summary class="cursor-pointer text-sm font-semibold text-slate-900">Corriger le compte</summary>
+    <summary class="disclosure text-slate-900">Corriger le compte</summary>
     <script type="application/json" id="correction-config">{!! json_encode($correction, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE) !!}</script>
     <form method="POST" action="{{ route('arrivages.correction', $purchase) }}" class="mt-3 space-y-4"
           x-data="supplierCorrectionForm(JSON.parse(document.getElementById('correction-config').textContent))" @submit="sending = true">

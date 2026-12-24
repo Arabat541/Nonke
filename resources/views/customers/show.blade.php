@@ -34,7 +34,7 @@
                         <p class="font-medium text-slate-900">{{ $identity->type->label() }} n° {{ $identity->number }}</p>
                         <p @class(['mt-0.5 text-xs tabular', 'text-slate-500' => ! $identity->isExpired(), 'font-medium text-amber-800' => $identity->isExpired()])>{{ $identity->isExpired() ? 'Expirée le' : 'Valable jusqu\'au' }} {{ $identity->expires_on->format('d/m/Y') }}@if (auth()->user()->isPatron()) · {{ $identity->shop->displayName() }}@endif</p>
                     </div>
-                    <a href="{{ route('pieces.photo', $identity) }}" target="_blank" class="shrink-0 font-semibold text-primary hover:underline">Voir la photo</a>
+                    <a href="{{ route('pieces.photo', $identity) }}" target="_blank" class="shrink-0 font-semibold link">Voir la photo</a>
                 </li>
             @endforeach
         </ul>
@@ -49,8 +49,8 @@
                 <li>
                     <a href="{{ route('ventes.show', $sale) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                         <div class="min-w-0 flex-1">
-                            <p class="truncate text-sm font-medium text-slate-900">{{ $sale->displayNumber() }}@if ($sale->tradeIn) <x-sales.trade-badge />@endif</p>
-                            <p class="mt-0.5 truncate text-xs text-slate-500 tabular">{{ ($sale->paid_at ?? $sale->created_at)->format('d/m/Y H:i') }}@if (auth()->user()->isPatron()) · {{ $sale->shop->displayName() }}@endif</p>
+                            <p class="text-sm font-medium text-slate-900">{{ $sale->displayNumber() }}@if ($sale->tradeIn) <x-sales.trade-badge />@endif</p>
+                            <p class="mt-0.5 text-xs text-slate-500 tabular">{{ ($sale->paid_at ?? $sale->created_at)->format('d/m/Y H:i') }}@if (auth()->user()->isPatron()) · {{ $sale->shop->displayName() }}@endif</p>
                         </div>
                         <div class="text-right">
                             <p class="text-sm font-medium tabular text-slate-900">{{ fcfa($sale->total) }}</p>

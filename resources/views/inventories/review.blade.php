@@ -18,7 +18,7 @@
                     <li class="px-4 py-3">
                         <div class="flex items-center gap-3">
                             <div class="min-w-0 flex-1">
-                                <p class="truncate text-sm font-medium text-slate-900">@if (isset($line['return_id']) && auth()->user()->can('fournisseurs.retourner'))<a href="{{ route('retours-fournisseur.show', $line['return_id']) }}" class="text-primary hover:underline">{{ $line['label'] }}</a>@else{{ $line['label'] }}@endif</p>
+                                <p class="text-sm font-medium text-slate-900">@if (isset($line['return_id']) && auth()->user()->can('fournisseurs.retourner'))<a href="{{ route('retours-fournisseur.show', $line['return_id']) }}" class="link">{{ $line['label'] }}</a>@else{{ $line['label'] }}@endif</p>
                                 <p class="text-xs text-slate-500 tabular">
                                     @if ($line['imei']) IMEI {{ $line['imei'] }} · @endif
                                     @switch($line['outcome'])

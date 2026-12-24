@@ -18,7 +18,7 @@
             <span class="mr-1 text-slate-500">Trier par</span>
             @foreach (['nom' => 'Nom', 'solde' => 'Reste dû', 'retard' => 'Retard'] as $key => $label)
                 <a href="{{ route('fournisseurs.index', array_filter(['q' => $q, 'tri' => $key === 'nom' ? null : $key])) }}"
-                   @class(['flex h-10 items-center rounded px-3 font-medium', 'bg-primary-light text-primary-dark' => $sort === $key, 'text-slate-700 hover:bg-slate-100' => $sort !== $key])
+                   @class(['flex h-11 items-center rounded px-3 font-medium', 'bg-primary-light text-primary-dark' => $sort === $key, 'text-slate-700 hover:bg-slate-100' => $sort !== $key])
                    @if ($sort === $key) aria-current="true" @endif>{{ $label }}</a>
             @endforeach
         </nav>
@@ -35,8 +35,8 @@
                 <li>
                     <a href="{{ route('fournisseurs.show', $s) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                         <div class="min-w-0 flex-1">
-                            <p @class(['truncate text-sm font-medium', 'text-slate-900' => ! $s->isArchived(), 'text-slate-500' => $s->isArchived()])>{{ $s->name }}@if ($s->isArchived()) <span class="font-normal">(archivé)</span>@endif</p>
-                            <p class="mt-0.5 truncate text-xs text-slate-500 tabular">{{ collect([\App\Support\Phone::format($s->phone), $s->city])->filter()->implode(' · ') }}</p>
+                            <p @class(['text-sm font-medium', 'text-slate-900' => ! $s->isArchived(), 'text-slate-500' => $s->isArchived()])>{{ $s->name }}@if ($s->isArchived()) <span class="font-normal">(archivé)</span>@endif</p>
+                            <p class="mt-0.5 text-xs text-slate-500 tabular">{{ collect([\App\Support\Phone::format($s->phone), $s->city])->filter()->implode(' · ') }}</p>
                         </div>
                         @if ($showMoney)
                             <div class="shrink-0 text-right text-sm tabular">

@@ -17,12 +17,12 @@
             @error('rhythm')<p class="field-error">{{ $message }}</p>@enderror
         </div>
         <x-field name="next_due_on" label="Prochaine échéance" type="date" :value="$expense->next_due_on?->toDateString()" required />
-        <label class="flex items-start gap-3 text-sm text-slate-700">
-            <input type="checkbox" name="approvable_by_manager" value="1" class="mt-0.5 size-5 shrink-0 accent-primary" @checked(old('approvable_by_manager', $expense->approvable_by_manager))>
+        <label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-slate-700">
+            <input type="checkbox" name="approvable_by_manager" value="1" class="size-5 shrink-0 accent-primary" @checked(old('approvable_by_manager', $expense->approvable_by_manager))>
             <span>Le gérant peut l'approuver (au montant prévu seulement)</span>
         </label>
-        <label class="flex items-start gap-3 text-sm text-slate-700">
-            <input type="checkbox" name="active" value="1" class="mt-0.5 size-5 shrink-0 accent-primary" @checked(old('active', $expense->active))>
+        <label class="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-slate-700">
+            <input type="checkbox" name="active" value="1" class="size-5 shrink-0 accent-primary" @checked(old('active', $expense->active))>
             <span>Active</span>
         </label>
         <button type="submit" class="btn-primary w-full sm:w-auto" :disabled="sending">Enregistrer</button>

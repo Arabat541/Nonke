@@ -3,8 +3,8 @@
 <li>
     <a href="{{ route('credits.show', $plan) }}" class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
         <div class="min-w-0 flex-1">
-            <p class="truncate text-sm font-medium text-slate-900">{{ $showCustomer ? $plan->customer->name : $plan->displayNumber() }}</p>
-            <p class="mt-0.5 truncate text-xs text-slate-500">
+            <p class="text-sm font-medium text-slate-900">{{ $showCustomer ? $plan->customer->name : $plan->displayNumber() }}</p>
+            <p class="mt-0.5 text-xs text-slate-500">
                 @if ($showCustomer){{ $plan->displayNumber() }} · @endif{{ trim($plan->device->phoneModel->label().' '.$plan->device->storage) }}@if ($showShop) · {{ $plan->shop->displayName() }}@endif
             </p>
             @if ($plan->isLate())

@@ -42,8 +42,8 @@
         @foreach ($lines as $line)
             <li class="flex items-center gap-3 px-4 py-3">
                 <div class="min-w-0 flex-1">
-                    <p class="truncate text-sm font-medium text-slate-900">
-                        @if ($line['url'])<a href="{{ $line['url'] }}" class="hover:underline">{{ $line['label'] }}</a>@else{{ $line['label'] }}@endif
+                    <p class="text-sm font-medium text-slate-900">
+                        @if ($line['url'])<a href="{{ $line['url'] }}" class="tap underline decoration-slate-300">{{ $line['label'] }}</a>@else{{ $line['label'] }}@endif
                     </p>
                     <p class="mt-0.5 text-xs text-slate-500 tabular">
                         @if ($line['device']) IMEI {{ $line['imei'] }} @else {{ $line['sent'] }} envoyé{{ $line['sent'] > 1 ? 's' : '' }} @endif

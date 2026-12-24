@@ -1,5 +1,7 @@
 <x-layouts.app title="Retours fournisseur">
-    <x-page-header title="Retours fournisseur" />
+    <x-page-header title="Retours fournisseur">
+        <x-slot:actions>@include('stock._new', ['active' => 'returns'])</x-slot:actions>
+    </x-page-header>
     @include('stock._tabs', ['active' => 'returns'])
 
     <nav class="mb-4 flex gap-4 border-b border-slate-200" aria-label="Retours">
