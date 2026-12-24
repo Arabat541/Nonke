@@ -1,58 +1,101 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Nonké
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Application de gestion pour un réseau de boutiques de téléphones en Côte d'Ivoire : vente au comptant, troc avec complément en argent et vente à crédit. Une seule application sert toutes les boutiques ; chacune a son stock, ses ventes et sa caisse.
 
-## About Laravel
+L'interface est en français, pensée d'abord pour le téléphone. Les montants sont en FCFA, sans décimales.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Fonctions
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **Stock** : appareils suivis un par un par IMEI, accessoires par quantité, transferts entre boutiques, inventaires.
+- **Ventes** : vente au comptant, remise plafonnée avec validation, garantie, ticket 58 mm et reçu PDF.
+- **Troc** : formulaire d'état, prix de reprise suggéré, complément payé par le client.
+- **Crédit** : acompte, échéancier, contrat PDF, retards et pénalités.
+- **Caisse** : tiroir et coffre, dépenses, clôture en trois temps (comptage, vérification, clôture).
+- **SAV** : réparation, échange ou remboursement sous garantie.
+- **Fournisseurs** : factures, dettes, paiements, retours et avoirs.
+- **Rapports** : bénéfice, stock, dettes, évolution de l'activité, exports PDF et Excel.
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Trois rôles : le **patron** voit toutes les boutiques ; le **gérant** et le **vendeur** ne voient que la leur. Le patron règle les droits de chaque compte.
 
-## Learning Laravel
+## État du projet
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+Les étapes 1 à 9 sur 10 sont terminées. Il reste l'étape 10 : durcissement et mise en service. L'application n'est pas encore utilisée en boutique.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Technique
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+Laravel 13, PHP 8.3, MySQL 8.4, Blade, Alpine.js 3, Tailwind CSS 4 et Vite.
 
-## Agentic Development
+## Installation locale
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Il faut PHP 8.3, Composer, Node.js 22 et MySQL 8.4.
 
-```bash
-composer require laravel/boost --dev
+1. Créer deux bases MySQL vides, `nonke` pour l'application et `nonke_test` pour les tests :
 
-php artisan boost:install
-```
+   ```sql
+   CREATE DATABASE nonke;
+   CREATE DATABASE nonke_test;
+   ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+2. Installer les dépendances et préparer la configuration :
 
-## Contributing
+   ```sh
+   composer install
+   npm install
+   cp .env.example .env
+   php artisan key:generate
+   ```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+3. Vérifier les lignes `DB_*` du fichier `.env`, puis créer les tables, les droits et les réglages :
 
-## Code of Conduct
+   ```sh
+   php artisan migrate --seed
+   php artisan storage:link
+   npm run build
+   ```
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+4. Ajouter les données d'essai (en local seulement, sur une base neuve) :
 
-## Security Vulnerabilities
+   ```sh
+   php artisan db:seed --class=DemoSeeder
+   ```
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+   Sans données d'essai, créer le premier compte avec `php artisan nonke:create-patron`.
 
-## License
+5. Lancer l'application, puis ouvrir <http://localhost:8000> :
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+   ```sh
+   php artisan serve
+   ```
+
+Avec les données d'essai, le patron se connecte avec le numéro `0101010101` et le mot de passe `password`.
+
+Les exports de rapports passent par une file d'attente. En local, `php artisan schedule:work` la traite.
+
+## Développement
+
+| Action | Commande |
+| --- | --- |
+| Lancer tous les tests (base `nonke_test`) | `php artisan test` |
+| Lancer une classe ou un test | `php artisan test --filter=Nom` |
+| Mettre le code en forme | `php vendor/bin/pint` |
+| Recompiler l'interface à chaque changement | `npm run dev` |
+
+Chaque étape a sa branche, ses tests et sa pull request.
+
+## Production
+
+L'hébergement prévu est Hostinger, avec PHP 8.3.
+
+- Seul le dossier `public/` est exposé sur le web.
+- Dans `.env` : `APP_ENV=production`, `APP_DEBUG=false` et `SESSION_SECURE_COOKIE=true`.
+- Une seule tâche cron, chaque minute : `php artisan schedule:run`. Elle traite aussi la file d'attente.
+- `php artisan db:seed` n'installe que les droits et les réglages. Ne jamais lancer `DemoSeeder` en production.
+- Le premier compte se crée avec `php artisan nonke:create-patron`.
+
+Ne jamais mettre dans ce dépôt, qui est public, un mot de passe, une clé ou un fichier client.
+
+## Documentation
+
+- [SPEC.md](SPEC.md) : règles métier et décisions validées. En cas de doute, c'est elle qui fait foi.
+- [CLAUDE.md](CLAUDE.md) : choix techniques et règles à respecter dans le code (en anglais).
+- [Conceptions](docs/superpowers/specs/) et [plans](docs/superpowers/plans/) de chaque étape.
